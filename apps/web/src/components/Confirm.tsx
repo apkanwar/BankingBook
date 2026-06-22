@@ -56,7 +56,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
       {children}
       {state && (
         <div
-          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/30 p-4"
+          className="fixed inset-0 z-60 flex items-center justify-center bg-black/30 p-4"
           onClick={() => close(false)}
         >
           <div

@@ -1,0 +1,5 @@
+{
+  "//": "apps/web uses Tailwind v4; apps/mobile uses NativeWind (Tailwind v3), which requires @tailwind base/components/utilities. The workspace Tailwind extension assumes v4 everywhere and flags the mobile global.css — silence that one lint so it isn't a false error.",
+  "tailwindCSS.lint.invalidTailwindDirective": "ignore",
+  "css.lint.unknownAtRules": "ignore"
+}

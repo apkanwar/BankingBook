@@ -1,0 +1,101 @@
+import { Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { formatCAD, formatPercent } from '@budgetbee/ui';
+
+import { Card, EmptyText, Screen, StatCard } from '@/components/ui';
+import { DonutChart, BarChart, Legend } from '@/components/charts';
+import { NotificationsBell } from '@/components/NotificationsBell';
+import { useStore, categoryColor } from '@/lib/store';
+
+export default function Yearly() {
+  const store = useStore();
+  const { totals, categoryTotals, monthly } = store.yearSummary;
+
+  const savingsRate = totals.income ? (totals.savings / totals.income) * 100 : 0;
+  const expenseRate = totals.income ? (totals.expenses / totals.income) * 100 : 0;
+  const donut = categoryTotals.map((c) => ({
+    label: c.category,
+    value: c.total,
+    color: categoryColor(store.categories, c.category),
+  }));
+
+  return (
+    <Screen>
+      <View className="flex-row items-center justify-between">
+        <Text className="text-2xl font-bold text-gray-900">Yearly</Text>
+        <NotificationsBell />
+      </View>
+      <View className="flex-row items-center justify-between rounded-xl border border-gray-200 bg-white px-2 py-1.5">
+        <Pressable onPress={() => store.setYear(store.year - 1)} hitSlop={10} className="p-1">
+          <Ionicons name="chevron-back" size={20} color="#6b7280" />
+        </Pressable>
+        <Text className="text-base font-semibold text-gray-900">{store.year} Overview</Text>
+        <Pressable onPress={() => store.setYear(store.year + 1)} hitSlop={10} className="p-1">
+          <Ionicons name="chevron-forward" size={20} color="#6b7280" />
+        </Pressable>
+      </View>
+      <Text className="text-sm text-gray-500">
+        Year-to-date across {monthly.length} {monthly.length === 1 ? 'month' : 'months'}
+      </Text>
+
+      {monthly.length === 0 ? (
+        <Card>
+          <EmptyText>No activity recorded for {store.year} yet.</EmptyText>
+        </Card>
+      ) : (
+        <>
+          <View className="flex-row gap-4">
+            <StatCard label="Income" value={formatCAD(totals.income)} tone="info" />
+            <StatCard label="Saved" value={formatCAD(totals.savings)} tone="good" />
+          </View>
+          <View className="flex-row gap-4">
+            <StatCard label="Spent" value={formatCAD(totals.expenses)} tone="bad" />
+            <StatCard
+              label="Savings Rate"
+              value={formatPercent(savingsRate)}
+              tone="good"
+              sub={`spent ${formatPercent(expenseRate)}`}
+            />
+          </View>
+
+          <Card title="Expenses by Category (Year)">
+            {donut.length === 0 ? (
+              <EmptyText>No expenses this year.</EmptyText>
+            ) : (
+              <View className="items-center gap-4">
+                <DonutChart data={donut} centerValue={formatCAD(totals.expenses)} centerLabel="spent" />
+                <Legend data={donut} formatValue={formatCAD} />
+              </View>
+            )}
+          </Card>
+
+          <Card title="Income · Saved · Spent (Year)">
+            <BarChart
+              data={[
+                { label: 'Income', value: totals.income, color: '#4F86C6' },
+                { label: 'Saved', value: totals.savings, color: '#2ECC71' },
+                { label: 'Spent', value: totals.expenses, color: '#E74C3C' },
+              ]}
+              formatValue={formatCAD}
+            />
+          </Card>
+
+          <Card title="Monthly Breakdown">
+            {monthly.map((m) => (
+              <View key={m.month} className="flex-row items-center border-b border-gray-100 py-2.5">
+                <View className="flex-1">
+                  <Text className="text-sm font-medium text-gray-800">{m.month}</Text>
+                  <Text className="text-xs text-gray-400">Income {formatCAD(m.income)}</Text>
+                </View>
+                <View className="items-end">
+                  <Text className="text-sm text-emerald-600">Saved {formatCAD(m.savings)}</Text>
+                  <Text className="text-sm text-red-500">Spent {formatCAD(m.expenses)}</Text>
+                </View>
+              </View>
+            ))}
+          </Card>
+        </>
+      )}
+    </Screen>
+  );
+}
