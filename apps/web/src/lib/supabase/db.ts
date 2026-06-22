@@ -1,0 +1,517 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createClient } from "./client";
+
+/* ------------------------------------------------------------------ */
+/* Row types — mirror supabase/migrations columns for the tables the   */
+/* web store reads/writes. (Hand-written; swap for generated types     */
+/* once `supabase gen types typescript` is wired up.)                  */
+/* ------------------------------------------------------------------ */
+
+export interface DbCategory {
+  id: string;
+  user_id: string | null;
+  name: string;
+  kind: "expense" | "income" | "savings";
+  color: string;
+  icon: string | null;
+  sort_order: number;
+  is_archived: boolean;
+}
+
+export interface DbTemplate {
+  id: string;
+  user_id: string;
+  type: "income" | "expense";
+  category_id: string | null;
+  label: string;
+  amount: number;
+  day_of_month: number | null;
+  start_date: string;
+  end_date: string | null;
+  is_active: boolean;
+}
+
+export interface DbRevision {
+  id: string;
+  template_id: string;
+  effective_month: string; // YYYY-MM-01
+  is_active: boolean;
+  label: string;
+  category_id: string | null;
+  amount: number;
+  day_of_month: number;
+}
+
+export interface DbExpense {
+  id: string;
+  user_id: string;
+  date: string;
+  category_id: string;
+  description: string;
+  amount: number;
+  type: "one_time" | "recurring" | "plan";
+  origin: string;
+  notes: string | null;
+}
+
+export interface DbPlan {
+  id: string;
+  user_id: string;
+  name: string;
+  category_id: string | null;
+  status: "active" | "paid" | "cancelled";
+  notes: string | null;
+  start_date: string | null;
+  end_date: string | null;
+}
+
+export interface DbPlanItem {
+  id: string;
+  plan_id: string;
+  label: string;
+  amount: number;
+  category_id: string | null;
+}
+
+export interface DbPlanOverride {
+  plan_id: string;
+  expense_ref: string;
+}
+
+export interface DbPlanPayment {
+  id: string;
+  plan_id: string;
+  date: string;
+  amount: number;
+  expense_id: string | null;
+}
+
+export interface DbMonthSettings {
+  id: string;
+  user_id: string;
+  month: string; // YYYY-MM-01
+  savings_percent_override: number | null;
+  is_closed: boolean;
+}
+
+export interface DbMerchantRule {
+  id: string;
+  match: string;
+  name: string;
+  category: string;
+}
+
+export interface DbProfile {
+  id: string;
+  default_currency: string;
+  locale: string;
+  default_savings_percent: number;
+  auto_sweep_remaining: boolean;
+  merchant_rules?: DbMerchantRule[];
+}
+
+export interface DbNotification {
+  id: string;
+  user_id: string;
+  title: string;
+  body: string;
+  created_at: string;
+  read_at: string | null;
+}
+
+export type Db = SupabaseClient;
+
+/** YYYY-MM (monthKey) → YYYY-MM-01 (the date stored in Postgres). */
+export const monthFirst = (monthKey: string) => `${monthKey}-01`;
+
+/* ------------------------------------------------------------------ */
+/* Bulk load: everything the signed-in user owns, in parallel.         */
+/* ------------------------------------------------------------------ */
+
+export interface AuthIdentity {
+  email: string;
+  name: string;
+  avatarUrl: string | null;
+  createdAt: string; // ISO timestamp of account creation
+}
+
+export interface RawData {
+  userId: string;
+  identity: AuthIdentity;
+  profile: DbProfile | null;
+  categories: DbCategory[];
+  templates: DbTemplate[];
+  revisions: DbRevision[];
+  expenses: DbExpense[];
+  plans: DbPlan[];
+  planItems: DbPlanItem[];
+  planPayments: DbPlanPayment[];
+  planOverrides: DbPlanOverride[];
+  monthSettings: DbMonthSettings[];
+  notifications: DbNotification[];
+}
+
+/** Loads the full dataset for the current user. Returns null if signed out. */
+export async function fetchAll(supabase: Db): Promise<RawData | null> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+
+  const meta = user.user_metadata ?? {};
+  const identity: AuthIdentity = {
+    email: user.email ?? "",
+    name:
+      (meta.full_name as string) ||
+      (meta.name as string) ||
+      (user.email ? user.email.split("@")[0]! : "Member"),
+    avatarUrl:
+      (meta.avatar_url as string) || (meta.picture as string) || null,
+    createdAt: user.created_at,
+  };
+
+  const [
+    profile,
+    categories,
+    templates,
+    revisions,
+    expenses,
+    plans,
+    planItems,
+    planPayments,
+    planOverrides,
+    monthSettings,
+    notifications,
+  ] = await Promise.all([
+    supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
+    supabase.from("categories").select("*"), // RLS returns system + own
+    supabase.from("recurring_templates").select("*"),
+    supabase.from("recurring_revisions").select("*"),
+    supabase.from("expenses").select("*").eq("type", "one_time"),
+    supabase.from("payment_plans").select("*"),
+    supabase.from("payment_plan_items").select("*"),
+    supabase.from("payment_plan_payments").select("*"),
+    supabase.from("payment_plan_expense_overrides").select("*"),
+    supabase.from("month_settings").select("*"),
+    supabase
+      .from("notifications")
+      .select("*")
+      .order("created_at", { ascending: false }),
+  ]);
+
+  return {
+    userId: user.id,
+    identity,
+    profile: (profile.data as DbProfile | null) ?? null,
+    categories: (categories.data as DbCategory[]) ?? [],
+    templates: (templates.data as DbTemplate[]) ?? [],
+    revisions: (revisions.data as DbRevision[]) ?? [],
+    expenses: (expenses.data as DbExpense[]) ?? [],
+    plans: (plans.data as DbPlan[]) ?? [],
+    planItems: (planItems.data as DbPlanItem[]) ?? [],
+    planPayments: (planPayments.data as DbPlanPayment[]) ?? [],
+    planOverrides: (planOverrides.data as DbPlanOverride[]) ?? [],
+    monthSettings: (monthSettings.data as DbMonthSettings[]) ?? [],
+    notifications: (notifications.data as DbNotification[]) ?? [],
+  };
+}
+
+/** Singleton browser client for the store. */
+let browser: Db | null = null;
+export function db(): Db {
+  if (!browser) browser = createClient();
+  return browser;
+}
+
+/* ------------------------------------------------------------------ */
+/* Write-through persistence. The store updates local state            */
+/* optimistically (with client-generated UUIDs) and calls these        */
+/* fire-and-forget; failures are logged, not surfaced.                 */
+/* ------------------------------------------------------------------ */
+
+type Result = { error: { message: string } | null };
+
+function log(ctx: string) {
+  return (res: Result) => {
+    if (res.error) console.error(`[budget:${ctx}]`, res.error.message);
+  };
+}
+
+export interface NewSeries {
+  id: string;
+  userId: string;
+  type: "income" | "expense";
+  monthKey: string;
+  label: string;
+  amount: number;
+  day: number;
+  categoryId: string | null;
+  endMonth?: string | null;
+}
+
+/** Insert a recurring series (template anchor + first revision). */
+export function pNewSeries(s: Db, n: NewSeries) {
+  const month = monthFirst(n.monthKey);
+  void s
+    .from("recurring_templates")
+    .insert({
+      id: n.id,
+      user_id: n.userId,
+      type: n.type,
+      category_id: n.categoryId,
+      label: n.label,
+      amount: n.amount,
+      day_of_month: n.day,
+      start_date: month,
+      end_date: n.endMonth ? monthFirst(n.endMonth) : null,
+      is_active: true,
+    })
+    .then(log("template.insert"));
+  pRevision(s, { templateId: n.id, ...n });
+}
+
+/** Set/clear a recurring series' end date (YYYY-MM end month, or null). */
+export function pUpdateTemplateEnd(s: Db, templateId: string, endMonth: string | null) {
+  void s
+    .from("recurring_templates")
+    .update({ end_date: endMonth ? monthFirst(endMonth) : null })
+    .eq("id", templateId)
+    .then(log("template.end"));
+}
+
+export interface RevisionPatch {
+  templateId: string;
+  monthKey: string;
+  active?: boolean;
+  label: string;
+  amount: number;
+  day: number;
+  categoryId: string | null;
+}
+
+/** Upsert the revision effective at monthKey (unique on template+month). */
+export function pRevision(s: Db, r: RevisionPatch) {
+  void s
+    .from("recurring_revisions")
+    .upsert(
+      {
+        template_id: r.templateId,
+        effective_month: monthFirst(r.monthKey),
+        is_active: r.active ?? true,
+        label: r.label,
+        category_id: r.categoryId,
+        amount: r.amount,
+        day_of_month: r.day,
+      },
+      { onConflict: "template_id,effective_month" },
+    )
+    .then(log("revision.upsert"));
+}
+
+export function pInsertExpense(
+  s: Db,
+  e: {
+    id: string;
+    userId: string;
+    date: string;
+    categoryId: string;
+    description: string;
+    amount: number;
+    origin?: "manual" | "import";
+  },
+) {
+  void s
+    .from("expenses")
+    .insert({
+      id: e.id,
+      user_id: e.userId,
+      date: e.date,
+      category_id: e.categoryId,
+      description: e.description,
+      amount: e.amount,
+      type: "one_time",
+      origin: e.origin ?? "manual",
+    })
+    .then(log("expense.insert"));
+}
+
+export function pUpdateExpense(
+  s: Db,
+  id: string,
+  patch: { date?: string; category_id?: string; description?: string; amount?: number },
+) {
+  void s.from("expenses").update(patch).eq("id", id).then(log("expense.update"));
+}
+
+export function pDelete(s: Db, table: string, id: string) {
+  void s.from(table).delete().eq("id", id).then(log(`${table}.delete`));
+}
+
+export function pInsertCategory(
+  s: Db,
+  c: { id: string; userId: string; name: string; color: string; sortOrder: number },
+) {
+  void s
+    .from("categories")
+    .insert({
+      id: c.id,
+      user_id: c.userId,
+      name: c.name,
+      kind: "expense",
+      color: c.color,
+      sort_order: c.sortOrder,
+    })
+    .then(log("category.insert"));
+}
+
+export function pInsertPlan(
+  s: Db,
+  p: {
+    id: string;
+    userId: string;
+    name: string;
+    categoryId: string | null;
+    startDate?: string | null;
+    endDate?: string | null;
+  },
+) {
+  void s
+    .from("payment_plans")
+    .insert({
+      id: p.id,
+      user_id: p.userId,
+      name: p.name,
+      category_id: p.categoryId,
+      status: "active",
+      start_date: p.startDate ?? null,
+      end_date: p.endDate ?? null,
+    })
+    .then(log("plan.insert"));
+}
+
+export function pInsertPlanItem(
+  s: Db,
+  i: { id: string; planId: string; label: string; amount: number; categoryId: string | null },
+) {
+  void s
+    .from("payment_plan_items")
+    .insert({ id: i.id, plan_id: i.planId, label: i.label, amount: i.amount, category_id: i.categoryId })
+    .then(log("planItem.insert"));
+}
+
+/** Sets a plan's optional trip window (YYYY-MM-DD strings, or null to clear). */
+export function pUpdatePlanDates(
+  s: Db,
+  planId: string,
+  start: string | null,
+  end: string | null,
+) {
+  void s
+    .from("payment_plans")
+    .update({ start_date: start, end_date: end })
+    .eq("id", planId)
+    .then(log("plan.updateDates"));
+}
+
+export function pInsertPlanOverride(s: Db, planId: string, ref: string) {
+  void s
+    .from("payment_plan_expense_overrides")
+    .insert({ plan_id: planId, expense_ref: ref })
+    .then(log("planOverride.insert"));
+}
+
+export function pDeletePlanOverride(s: Db, planId: string, ref: string) {
+  void s
+    .from("payment_plan_expense_overrides")
+    .delete()
+    .eq("plan_id", planId)
+    .eq("expense_ref", ref)
+    .then(log("planOverride.delete"));
+}
+
+export function pInsertPlanPayment(
+  s: Db,
+  p: { id: string; planId: string; date: string; amount: number },
+) {
+  void s
+    .from("payment_plan_payments")
+    .insert({ id: p.id, plan_id: p.planId, date: p.date, amount: p.amount })
+    .then(log("planPayment.insert"));
+}
+
+export function pUpdatePlanPayment(
+  s: Db,
+  id: string,
+  patch: { date?: string; amount?: number },
+) {
+  void s.from("payment_plan_payments").update(patch).eq("id", id).then(log("planPayment.update"));
+}
+
+export function pUpdatePlanItem(
+  s: Db,
+  id: string,
+  patch: { label?: string; amount?: number; categoryId?: string | null },
+) {
+  const row: Record<string, unknown> = {};
+  if (patch.label !== undefined) row.label = patch.label;
+  if (patch.amount !== undefined) row.amount = patch.amount;
+  if (patch.categoryId !== undefined) row.category_id = patch.categoryId;
+  void s.from("payment_plan_items").update(row).eq("id", id).then(log("planItem.update"));
+}
+
+export function pProfilePercent(s: Db, userId: string, percent: number) {
+  void s
+    .from("profiles")
+    .update({ default_savings_percent: percent })
+    .eq("id", userId)
+    .then(log("profile.update"));
+}
+
+export function pUpdateProfile(
+  s: Db,
+  userId: string,
+  patch: {
+    default_currency?: string;
+    locale?: string;
+    merchant_rules?: DbMerchantRule[];
+  },
+) {
+  void s.from("profiles").update(patch).eq("id", userId).then(log("profile.update"));
+}
+
+export function pMarkNotificationsRead(s: Db, userId: string) {
+  void s
+    .from("notifications")
+    .update({ read_at: new Date().toISOString() })
+    .eq("user_id", userId)
+    .is("read_at", null)
+    .then(log("notifications.markRead"));
+}
+
+/** Deletes all of the user's notifications (keeps the table lean). */
+export function pClearNotifications(s: Db, userId: string) {
+  void s
+    .from("notifications")
+    .delete()
+    .eq("user_id", userId)
+    .then(log("notifications.clear"));
+}
+
+export function pMonthOverride(s: Db, userId: string, monthKey: string, percent: number | null) {
+  if (percent === null) {
+    void s
+      .from("month_settings")
+      .delete()
+      .eq("user_id", userId)
+      .eq("month", monthFirst(monthKey))
+      .then(log("monthSetting.delete"));
+    return;
+  }
+  void s
+    .from("month_settings")
+    .upsert(
+      { user_id: userId, month: monthFirst(monthKey), savings_percent_override: percent },
+      { onConflict: "user_id,month" },
+    )
+    .then(log("monthSetting.upsert"));
+}

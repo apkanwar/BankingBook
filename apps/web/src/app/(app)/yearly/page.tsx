@@ -1,0 +1,137 @@
+"use client";
+
+import { formatCAD, formatPercent } from "@budgetbee/ui";
+import { Card } from "@/components/Card";
+import { StatCard } from "@/components/StatCard";
+import { DonutChart } from "@/components/charts/DonutChart";
+import { BarChart } from "@/components/charts/BarChart";
+import { useStore, categoryColor } from "@/lib/store";
+
+export default function Yearly() {
+  const store = useStore();
+  const { totals, categoryTotals, monthly } = store.yearSummary;
+
+  const totalExpenses = totals.expenses;
+  const savingsRate = totals.income ? (totals.savings / totals.income) * 100 : 0;
+  const expenseRate = totals.income ? (totals.expenses / totals.income) * 100 : 0;
+
+  const donut = categoryTotals.map((c) => ({
+    label: c.category,
+    value: c.total,
+    color: categoryColor(store.categories, c.category),
+  }));
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">
+          {store.year} Overview
+        </h1>
+        <p className="text-sm text-gray-500">
+          Year-to-date across {monthly.length}{" "}
+          {monthly.length === 1 ? "month" : "months"}
+        </p>
+      </div>
+
+      {monthly.length === 0 ? (
+        <Card>
+          <p className="py-10 text-center text-sm text-gray-400">
+            No activity recorded for {store.year} yet.
+          </p>
+        </Card>
+      ) : (
+        <>
+          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <StatCard label="Income" value={formatCAD(totals.income)} tone="info" />
+            <StatCard label="Saved" value={formatCAD(totals.savings)} tone="good" />
+            <StatCard label="Spent" value={formatCAD(totals.expenses)} tone="bad" />
+            <StatCard
+              label="Savings Rate"
+              value={formatPercent(savingsRate)}
+              tone="good"
+              sub={`spent ${formatPercent(expenseRate)}`}
+            />
+          </div>
+
+          <div className="grid gap-6 lg:grid-cols-2">
+            <Card title="Expenses by Category (Year)">
+              {donut.length === 0 ? (
+                <p className="py-6 text-center text-sm text-gray-400">
+                  No expenses this year.
+                </p>
+              ) : (
+                <div className="flex items-center gap-6">
+                  <DonutChart
+                    data={donut}
+                    centerValue={formatCAD(totalExpenses)}
+                    centerLabel="spent"
+                  />
+                  <ul className="flex-1 space-y-1 text-sm">
+                    {donut.map((slice) => (
+                      <li key={slice.label} className="flex items-center gap-2">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{ background: slice.color }}
+                        />
+                        <span className="flex-1 truncate text-gray-600">
+                          {slice.label}
+                        </span>
+                        <span className="w-20 text-right font-medium tabular-nums">
+                          {formatCAD(slice.value)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </Card>
+
+            <Card title="Income · Saved · Spent (Year)">
+              <BarChart
+                data={[
+                  { label: "Income", value: totals.income, color: "#4F86C6" },
+                  { label: "Saved", value: totals.savings, color: "#2ECC71" },
+                  { label: "Spent", value: totals.expenses, color: "#E74C3C" },
+                ]}
+                formatValue={(n) => formatCAD(n)}
+              />
+            </Card>
+          </div>
+
+          <Card title="Monthly Breakdown">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
+                  <th className="pb-2 font-medium">Month</th>
+                  <th className="pb-2 text-right font-medium">Income</th>
+                  <th className="pb-2 text-right font-medium">Saved</th>
+                  <th className="pb-2 text-right font-medium">Spent</th>
+                  <th className="pb-2 text-right font-medium">Rate</th>
+                </tr>
+              </thead>
+              <tbody>
+                {monthly.map((m) => (
+                  <tr key={m.month} className="border-t border-gray-100">
+                    <td className="py-2 font-medium">{m.month}</td>
+                    <td className="py-2 text-right tabular-nums">
+                      {formatCAD(m.income)}
+                    </td>
+                    <td className="py-2 text-right tabular-nums text-emerald-600">
+                      {formatCAD(m.savings)}
+                    </td>
+                    <td className="py-2 text-right tabular-nums text-red-500">
+                      {formatCAD(m.expenses)}
+                    </td>
+                    <td className="py-2 text-right tabular-nums text-gray-500">
+                      {formatPercent(m.income ? (m.savings / m.income) * 100 : 0)}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

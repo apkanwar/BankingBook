@@ -1,0 +1,8 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+
+# native build deps that shouldn't run install scripts automatically
+ignoredBuiltDependencies:
+  - sharp
+  - unrs-resolver

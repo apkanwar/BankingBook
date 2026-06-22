@@ -1,0 +1,160 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import { Bell, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
+import { useStore } from "@/lib/store";
+import { ExpenseModal } from "./ExpenseModal";
+import { IncomeModal } from "./IncomeModal";
+import { PlanModal } from "./PlanModal";
+import { ImportExpensesModal } from "./ImportExpensesModal";
+import { NotificationsDrawer } from "./NotificationsDrawer";
+
+const MONTHS = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+type AddModal = "expense" | "income" | "plan";
+
+export function TopBar() {
+  const store = useStore();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [modal, setModal] = useState<AddModal | null>(null);
+  const [showUpload, setShowUpload] = useState(false);
+  const [showNotifs, setShowNotifs] = useState(false);
+  const [modKey] = useState(() =>
+    typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
+      ? "⌘"
+      : "Ctrl",
+  );
+
+  const open = (m: AddModal) => {
+    setModal(m);
+    setMenuOpen(false);
+  };
+
+  // Global add shortcuts: ⌘/Ctrl + Shift + E / I / P, and U to import.
+  useEffect(() => {
+    function onKey(e: KeyboardEvent) {
+      if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey) return;
+      const k = e.key.toLowerCase();
+      if (k === "u") {
+        e.preventDefault();
+        setShowUpload(true);
+        setMenuOpen(false);
+        return;
+      }
+      const target: AddModal | null =
+        k === "e" ? "expense" : k === "i" ? "income" : k === "p" ? "plan" : null;
+      if (target) {
+        e.preventDefault();
+        setModal(target);
+        setMenuOpen(false);
+      }
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, []);
+
+  return (
+    <div className="flex items-center justify-between border-b border-gray-200 bg-white px-8 py-3">
+      <div className="flex items-center gap-2">
+        <select
+          value={store.month}
+          onChange={(e) => store.setMonth(Number(e.target.value))}
+          className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium"
+        >
+          {store.availableMonths.map((mn) => (
+            <option key={mn} value={mn}>
+              {MONTHS[mn - 1]}
+            </option>
+          ))}
+        </select>
+        <select
+          value={store.year}
+          onChange={(e) => store.setYear(Number(e.target.value))}
+          className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium"
+        >
+          {store.availableYears.map((y) => (
+            <option key={y} value={y}>
+              {y}
+            </option>
+          ))}
+        </select>
+      </div>
+
+      <div className="flex items-center gap-2">
+        <button
+          onClick={() => setShowNotifs(true)}
+          className="relative rounded-lg border border-gray-200 p-2 hover:bg-gray-50"
+          aria-label="Notifications"
+        >
+          <Bell className="h-4 w-4" />
+          {store.unreadCount > 0 && (
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">
+              {store.unreadCount}
+            </span>
+          )}
+        </button>
+
+        <div className="relative">
+          <button
+            onClick={() => setMenuOpen((o) => !o)}
+            className="flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-brand-dark hover:brightness-95"
+            aria-label="Add"
+          >
+            <Plus className="h-4 w-4" />
+            Add
+          </button>
+          {menuOpen && (
+            <>
+              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+              <div className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                <MenuItem icon={Receipt} label="Expense" shortcut={`${modKey}⇧E`} onClick={() => open("expense")} />
+                <MenuItem icon={Wallet} label="Income" shortcut={`${modKey}⇧I`} onClick={() => open("income")} />
+                <MenuItem icon={Target} label="Payment Plan" shortcut={`${modKey}⇧P`} onClick={() => open("plan")} />
+              </div>
+            </>
+          )}
+        </div>
+      </div>
+
+      {modal === "expense" && (
+        <ExpenseModal
+          onClose={() => setModal(null)}
+          onSwitchToUpload={() => {
+            setModal(null);
+            setShowUpload(true);
+          }}
+        />
+      )}
+      {modal === "income" && <IncomeModal onClose={() => setModal(null)} />}
+      {modal === "plan" && <PlanModal onClose={() => setModal(null)} />}
+      {showUpload && <ImportExpensesModal onClose={() => setShowUpload(false)} />}
+      {showNotifs && <NotificationsDrawer onClose={() => setShowNotifs(false)} />}
+    </div>
+  );
+}
+
+function MenuItem({
+  icon: Icon,
+  label,
+  shortcut,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  shortcut: string;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      onClick={onClick}
+      className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
+    >
+      <Icon className="h-4 w-4 text-gray-400" />
+      <span className="flex-1">{label}</span>
+      <span className="text-xs text-gray-400">{shortcut}</span>
+    </button>
+  );
+}
