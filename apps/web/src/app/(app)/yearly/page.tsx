@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCAD, formatPercent } from "@budgetbee/ui";
+import { formatCAD, formatPercent } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { DonutChart } from "@/components/charts/DonutChart";

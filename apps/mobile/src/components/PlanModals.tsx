@@ -10,9 +10,12 @@ import { useStore, type PlanItem, type PlanPayment } from '@/lib/store';
 export function PlanFormModal({
   visible,
   onClose,
+  embedded,
 }: {
   visible: boolean;
   onClose: () => void;
+  /** Render just the form body (no Sheet wrapper) for use inside a modal route. */
+  embedded?: boolean;
 }) {
   const store = useStore();
   const [name, setName] = useState('');
@@ -32,8 +35,8 @@ export function PlanFormModal({
     onClose();
   }
 
-  return (
-    <Sheet visible={visible} onClose={onClose} title="New Payment Plan">
+  const body = (
+    <>
       <Field label="Name">
         <Input value={name} onChangeText={setName} placeholder="e.g. Japan Trip" />
       </Field>
@@ -55,6 +58,13 @@ export function PlanFormModal({
       <View className="mt-2">
         <Button title="Create Plan" onPress={save} />
       </View>
+    </>
+  );
+
+  if (embedded) return body;
+  return (
+    <Sheet visible={visible} onClose={onClose} title="New Payment Plan">
+      {body}
     </Sheet>
   );
 }

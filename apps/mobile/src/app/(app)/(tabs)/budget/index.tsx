@@ -1,0 +1,54 @@
+import { Pressable, Text, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
+
+import { Screen } from '@/components/ui';
+import { AppHeader } from '@/components/AppHeader';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+function MenuCard({
+  icon,
+  label,
+  onPress,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className="mb-3 flex-row items-center gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-4 active:opacity-70"
+      style={{
+        shadowColor: '#000',
+        shadowOpacity: 0.04,
+        shadowRadius: 8,
+        shadowOffset: { width: 0, height: 2 },
+        elevation: 2,
+      }}
+    >
+      <Ionicons name={icon} size={22} color="#111827" />
+      <Text className="flex-1 text-base font-semibold text-gray-900">{label}</Text>
+      <Ionicons name="chevron-forward" size={18} color="#d1d5db" />
+    </Pressable>
+  );
+}
+
+export default function Budget() {
+  const router = useRouter();
+  const go = (href: Href) => () => router.push(href);
+
+  return (
+    <Screen>
+      <AppHeader title="Details" />
+
+      <View className="mt-1">
+        <MenuCard icon="receipt-outline" label="Expenses" onPress={go('/budget/expenses')} />
+        <MenuCard icon="wallet-outline" label="Income" onPress={go('/budget/income')} />
+        <MenuCard icon="flag-outline" label="Plans" onPress={go('/budget/plans')} />
+        <MenuCard icon="calendar-outline" label="Year" onPress={go('/budget/year')} />
+      </View>
+    </Screen>
+  );
+}

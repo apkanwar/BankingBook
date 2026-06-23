@@ -8,7 +8,7 @@ import { inputClass, iconDelete } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
 
 export default function Profile() {
-  const { user, currency, setCurrency, locale, setLocale } = useStore();
+  const { user } = useStore();
   const memberSince = user
     ? new Intl.DateTimeFormat("en-CA", {
         month: "long",
@@ -32,37 +32,6 @@ export default function Profile() {
       </Card>
 
       <MerchantRules />
-
-      <Card title="Currency & Region">
-          <div className="grid grid-cols-2 gap-4 text-sm">
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-gray-500">
-                Currency
-              </span>
-              <select
-                value={currency}
-                onChange={(e) => setCurrency(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 px-3 py-2"
-              >
-                <option value="CAD">CAD — Canadian Dollar</option>
-                <option value="USD">USD — US Dollar</option>
-              </select>
-            </label>
-            <label className="block">
-              <span className="mb-1 block text-xs font-medium text-gray-500">
-                Locale
-              </span>
-              <select
-                value={locale}
-                onChange={(e) => setLocale(e.target.value)}
-                className="w-full rounded-lg border border-gray-200 px-3 py-2"
-              >
-                <option value="en-CA">en-CA</option>
-                <option value="fr-CA">fr-CA</option>
-              </select>
-            </label>
-          </div>
-        </Card>
 
       <div className="flex gap-3">
         <form action="/auth/signout" method="post">

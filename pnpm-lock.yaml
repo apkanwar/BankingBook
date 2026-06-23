@@ -17,10 +17,10 @@ importers:
 
   apps/mobile:
     dependencies:
-      '@budgetbee/core':
+      '@bankingbook/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@budgetbee/ui':
+      '@bankingbook/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@expo/ui':
@@ -147,10 +147,10 @@ importers:
 
   apps/web:
     dependencies:
-      '@budgetbee/core':
+      '@bankingbook/core':
         specifier: workspace:*
         version: link:../../packages/core
-      '@budgetbee/ui':
+      '@bankingbook/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@supabase/ssr':

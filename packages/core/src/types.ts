@@ -39,8 +39,6 @@ const percent = z.number().min(0).max(100);
 
 export const Profile = z.object({
   id: uuid,
-  defaultCurrency: z.string().default("CAD"),
-  locale: z.string().default("en-CA"),
   defaultSavingsPercent: percent.default(50),
   autoSweepRemaining: z.boolean().default(true),
 });

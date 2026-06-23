@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import { formatCAD } from "@budgetbee/ui";
+import { formatCAD } from "@bankingbook/ui";
 import { Card } from "./Card";
 import {
   Modal,

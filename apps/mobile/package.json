@@ -1,10 +1,10 @@
 {
-  "name": "@budgetbee/mobile",
+  "name": "@bankingbook/mobile",
   "main": "expo-router/entry",
   "version": "1.0.0",
   "dependencies": {
-    "@budgetbee/core": "workspace:*",
-    "@budgetbee/ui": "workspace:*",
+    "@bankingbook/core": "workspace:*",
+    "@bankingbook/ui": "workspace:*",
     "@expo/ui": "~56.0.18",
     "@expo/vector-icons": "^15.1.1",
     "@react-native-async-storage/async-storage": "2.2.0",

@@ -1,26 +1,58 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { planTotals } from '@budgetbee/core';
+import { planTotals } from '@bankingbook/core';
 
 import { Button, Field, Input, Sheet, confirmDelete } from './ui';
 import { CategoryPicker } from './CategoryPicker';
 import { DateField } from './DateField';
 import { useStore, type ExpenseRow, type ExpenseType } from '@/lib/store';
 
+const pad = (n: number) => String(n).padStart(2, '0');
+function todayStr(): string {
+  const d = new Date();
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+}
+
 const TYPES: { value: ExpenseType; label: string }[] = [
   { value: 'one_time', label: 'One-time' },
   { value: 'recurring', label: 'Recurring' },
-  { value: 'plan', label: 'Plan payoff' },
+  { value: 'plan', label: 'Plan' },
 ];
+
+function TypeField({ value, onChange }: { value: ExpenseType; onChange: (v: ExpenseType) => void }) {
+  return (
+    <View className="flex-row gap-2">
+      {TYPES.map((t) => {
+        const sel = value === t.value;
+        return (
+          <Pressable
+            key={t.value}
+            onPress={() => onChange(t.value)}
+            className={`flex-1 items-center rounded-lg border py-2 ${
+              sel ? 'border-brand bg-amber-50' : 'border-gray-200'
+            }`}
+          >
+            <Text className={`text-sm ${sel ? 'font-medium text-amber-700' : 'text-gray-600'}`}>
+              {t.label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
 
 export function ExpenseFormModal({
   visible,
   onClose,
   edit,
+  embedded,
 }: {
   visible: boolean;
   onClose: () => void;
   edit?: ExpenseRow;
+  /** Render just the form body (no Sheet wrapper) for use inside a modal route. */
+  embedded?: boolean;
 }) {
   const store = useStore();
   const isEdit = !!edit;
@@ -43,7 +75,7 @@ export function ExpenseFormModal({
   const [description, setDescription] = useState(edit ? edit.description : '');
   const [category, setCategory] = useState(edit ? edit.category : 'Food');
   const [amount, setAmount] = useState(edit ? String(edit.amount) : '');
-  const [date, setDate] = useState(edit ? edit.date : `${store.monthKey}-01`);
+  const [date, setDate] = useState(edit ? edit.date : todayStr());
   const [planId, setPlanId] = useState(editPlanId ?? availablePlans[0]?.id ?? '');
   const [endMonth, setEndMonth] = useState(edit && edit.endMonth ? edit.endMonth : '');
 
@@ -87,27 +119,10 @@ export function ExpenseFormModal({
     }
   }
 
-  return (
-    <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Expense' : 'Add Expense'}>
+  const body = (
+    <>
       <Field label="Type">
-        <View className="flex-row gap-2">
-          {TYPES.map((t) => {
-            const sel = type === t.value;
-            return (
-              <Pressable
-                key={t.value}
-                onPress={() => setType(t.value)}
-                className={`flex-1 items-center rounded-lg border py-2 ${
-                  sel ? 'border-brand bg-amber-50' : 'border-gray-200'
-                }`}
-              >
-                <Text className={`text-sm ${sel ? 'font-medium text-amber-700' : 'text-gray-600'}`}>
-                  {t.label}
-                </Text>
-              </Pressable>
-            );
-          })}
-        </View>
+        <TypeField value={type} onChange={setType} />
       </Field>
 
       {type === 'plan' ? (
@@ -177,6 +192,13 @@ export function ExpenseFormModal({
         <Button title={isEdit ? 'Save Changes' : 'Add Expense'} onPress={save} />
         {isEdit ? <Button title="Delete" variant="danger" onPress={remove} /> : null}
       </View>
+    </>
+  );
+
+  if (embedded) return body;
+  return (
+    <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Expense' : 'Add Expense'}>
+      {body}
     </Sheet>
   );
 }

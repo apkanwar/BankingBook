@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import * as Crypto from "expo-crypto";
-import { monthSummary } from "@budgetbee/core";
+import { monthSummary } from "@bankingbook/core";
 import {
   db,
   fetchAll,
@@ -235,11 +235,6 @@ interface Store {
   availableYears: number[];
   availableMonths: number[];
 
-  currency: string;
-  setCurrency: (c: string) => void;
-  locale: string;
-  setLocale: (l: string) => void;
-
   merchantRules: MerchantRule[];
   addMerchantRule: (rule: Omit<MerchantRule, "id">) => void;
   deleteMerchantRule: (id: string) => void;
@@ -327,8 +322,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
   const [defaultSavingsPercent, setDefaultSavingsPercent] = useState(50);
-  const [currency, setCurrency] = useState("CAD");
-  const [locale, setLocale] = useState("en-CA");
   const [merchantRules, setMerchantRules] = useState<MerchantRule[]>([]);
   const [savingsOverrides, setSavingsOverrides] = useState<
     Record<string, number>
@@ -379,8 +372,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
 
       if (raw.profile) {
         setDefaultSavingsPercent(Number(raw.profile.default_savings_percent));
-        setCurrency(raw.profile.default_currency);
-        setLocale(raw.profile.locale);
         setMerchantRules(raw.profile.merchant_rules ?? []);
       }
 
@@ -737,16 +728,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       user,
       availableYears,
       availableMonths,
-      currency,
-      setCurrency: (c) => {
-        setCurrency(c);
-        if (uoid) pUpdateProfile(supabase, uoid, { default_currency: c });
-      },
-      locale,
-      setLocale: (l) => {
-        setLocale(l);
-        if (uoid) pUpdateProfile(supabase, uoid, { locale: l });
-      },
       merchantRules,
       addMerchantRule: (rule) => {
         const next = [...merchantRules, { id: uid(), ...rule }];
@@ -1282,7 +1263,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       unreadCount: notifications.filter((n) => !n.read).length,
     };
   }, [
-    supabase, loading, user, currency, locale, merchantRules,
+    supabase, loading, user, merchantRules,
     year, month, monthKey, defaultSavingsPercent, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
   ]);

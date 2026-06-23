@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { Pencil, Trash2 } from "lucide-react";
-import { formatCAD } from "@budgetbee/ui";
+import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { ExpenseModal } from "@/components/ExpenseModal";
 import { btnSecondary, btnDanger, iconEdit, iconDelete } from "@/components/Modal";
@@ -106,13 +106,21 @@ export default function Expenses() {
   const [edit, setEdit] = useState<ExpenseRow | null>(null);
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [search, setSearch] = useState("");
 
   const rows = store.monthExpenseRows;
-  const sortDesc = (a: ExpenseRow, b: ExpenseRow) => b.date.localeCompare(a.date);
-  const recurring = rows.filter((e) => e.type === "recurring").sort(sortDesc);
-  const oneTime = rows.filter((e) => e.type === "one_time").sort(sortDesc);
-  const plan = rows.filter((e) => e.type === "plan").sort(sortDesc);
   const total = rows.reduce((s, e) => s + e.amount, 0);
+  const q = search.trim().toLowerCase();
+  const filtered = q
+    ? rows.filter(
+        (e) =>
+          e.description.toLowerCase().includes(q) || e.category.toLowerCase().includes(q),
+      )
+    : rows;
+  const sortDesc = (a: ExpenseRow, b: ExpenseRow) => b.date.localeCompare(a.date);
+  const recurring = filtered.filter((e) => e.type === "recurring").sort(sortDesc);
+  const oneTime = filtered.filter((e) => e.type === "one_time").sort(sortDesc);
+  const plan = filtered.filter((e) => e.type === "plan").sort(sortDesc);
 
   // Flat display order (matches Section render order) for shift-range select.
   const orderedIds = [...recurring, ...oneTime, ...plan].map((r) => r.id);
@@ -140,9 +148,9 @@ export default function Expenses() {
     setSelected(new Set());
   }
 
-  const allSelected = rows.length > 0 && selected.size === rows.length;
+  const allSelected = filtered.length > 0 && filtered.every((r) => selected.has(r.id));
   function toggleAll() {
-    setSelected(allSelected ? new Set() : new Set(rows.map((r) => r.id)));
+    setSelected(allSelected ? new Set() : new Set(filtered.map((r) => r.id)));
   }
 
   async function deleteOne(e: ExpenseRow) {
@@ -181,34 +189,52 @@ export default function Expenses() {
             {MONTH_NAMES[store.month - 1]} {store.year} · {formatCAD(total)} across {rows.length} expenses
           </p>
         </div>
-        {rows.length > 0 &&
-          (selecting ? (
-            <div className="flex items-center gap-2">
-              <button onClick={toggleAll} className={btnSecondary}>
-                {allSelected ? "Deselect all" : "Select all"}
+        {rows.length > 0 && (
+          <div className="flex items-center gap-2">
+            <input
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search"
+              className="w-56 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none bg-white"
+            />
+            {selecting ? (
+              <>
+                <button onClick={toggleAll} className={btnSecondary}>
+                  {allSelected ? "Deselect all" : "Select all"}
+                </button>
+                <button
+                  onClick={deleteSelected}
+                  disabled={selected.size === 0}
+                  className={btnDanger}
+                >
+                  Delete Selected ({selected.size})
+                </button>
+                <button onClick={exitSelect} className={btnSecondary}>
+                  Cancel
+                </button>
+              </>
+            ) : (
+              <button onClick={() => setSelecting(true)} className={btnSecondary}>
+                Select
               </button>
-              <button
-                onClick={deleteSelected}
-                disabled={selected.size === 0}
-                className={btnDanger}
-              >
-                Delete Selected ({selected.size})
-              </button>
-              <button onClick={exitSelect} className={btnSecondary}>
-                Cancel
-              </button>
-            </div>
-          ) : (
-            <button onClick={() => setSelecting(true)} className={btnSecondary}>
-              Select
-            </button>
-          ))}
+            )}
+          </div>
+        )}
       </div>
 
       {rows.length === 0 && (
         <Card>
           <p className="py-8 text-center text-sm text-gray-400">
             No expenses this month. Use “+ Add expense” at the top to add one.
+          </p>
+        </Card>
+      )}
+
+      {rows.length > 0 && filtered.length === 0 && (
+        <Card>
+          <p className="py-8 text-center text-sm text-gray-400">
+            No expenses match “{search}”.
           </p>
         </Card>
       )}

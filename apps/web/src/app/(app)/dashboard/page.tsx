@@ -3,8 +3,8 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Trash2, ArrowUpRight } from "lucide-react";
-import { monthSummary } from "@budgetbee/core";
-import { formatCAD, formatPercent } from "@budgetbee/ui";
+import { monthSummary } from "@bankingbook/core";
+import { formatCAD, formatPercent } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -169,7 +169,7 @@ export default function Dashboard() {
                         color={paidOff ? "#10B981" : "#f5b301"}
                       />
                     </div>
-                    <div className="mt-1 text-xs text-gray-400">
+                    <div className="mt-1 text-right text-xs text-gray-400">
                       {paidOff ? "Paid off 🎉" : `Remaining ${formatCAD(totalCost - paidUpTo)}`}
                     </div>
                   </li>

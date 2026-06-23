@@ -1,14 +1,15 @@
 import { Pressable, Text, View } from 'react-native';
+import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { formatCAD, formatPercent } from '@budgetbee/ui';
+import { formatCAD, formatPercent } from '@bankingbook/ui';
 
-import { Card, EmptyText, Screen, StatCard } from '@/components/ui';
+import { Card, DetailHeader, EmptyText, Screen, StatCard } from '@/components/ui';
 import { DonutChart, BarChart, Legend } from '@/components/charts';
-import { NotificationsBell } from '@/components/NotificationsBell';
 import { useStore, categoryColor } from '@/lib/store';
 
 export default function Yearly() {
   const store = useStore();
+  const router = useRouter();
   const { totals, categoryTotals, monthly } = store.yearSummary;
 
   const savingsRate = totals.income ? (totals.savings / totals.income) * 100 : 0;
@@ -21,10 +22,7 @@ export default function Yearly() {
 
   return (
     <Screen>
-      <View className="flex-row items-center justify-between">
-        <Text className="text-2xl font-bold text-gray-900">Yearly</Text>
-        <NotificationsBell />
-      </View>
+      <DetailHeader title="Yearly" onBack={() => router.back()} />
       <View className="flex-row items-center justify-between rounded-xl border border-gray-200 bg-white px-2 py-1.5">
         <Pressable onPress={() => store.setYear(store.year - 1)} hitSlop={10} className="p-1">
           <Ionicons name="chevron-back" size={20} color="#6b7280" />
@@ -58,7 +56,7 @@ export default function Yearly() {
             />
           </View>
 
-          <Card title="Expenses by Category (Year)">
+          <Card title="Expenses by Category">
             {donut.length === 0 ? (
               <EmptyText>No expenses this year.</EmptyText>
             ) : (
@@ -69,7 +67,7 @@ export default function Yearly() {
             )}
           </Card>
 
-          <Card title="Income · Saved · Spent (Year)">
+          <Card title="Income · Saved · Spent">
             <BarChart
               data={[
                 { label: 'Income', value: totals.income, color: '#4F86C6' },
@@ -81,8 +79,13 @@ export default function Yearly() {
           </Card>
 
           <Card title="Monthly Breakdown">
-            {monthly.map((m) => (
-              <View key={m.month} className="flex-row items-center border-b border-gray-100 py-2.5">
+            {monthly.map((m, i) => (
+              <View
+                key={m.month}
+                className={`flex-row items-center py-2.5 ${
+                  i < monthly.length - 1 ? 'border-b border-gray-100' : ''
+                }`}
+              >
                 <View className="flex-1">
                   <Text className="text-sm font-medium text-gray-800">{m.month}</Text>
                   <Text className="text-xs text-gray-400">Income {formatCAD(m.income)}</Text>

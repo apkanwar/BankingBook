@@ -9,10 +9,13 @@ export function IncomeFormModal({
   visible,
   onClose,
   edit,
+  embedded,
 }: {
   visible: boolean;
   onClose: () => void;
   edit?: Income;
+  /** Render just the form body (no Sheet wrapper) for use inside a modal route. */
+  embedded?: boolean;
 }) {
   const store = useStore();
   const isEdit = !!edit;
@@ -39,8 +42,8 @@ export function IncomeFormModal({
     }
   }
 
-  return (
-    <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Income' : 'Add Income'}>
+  const body = (
+    <>
       <Field label="Source">
         <Input value={source} onChangeText={setSource} placeholder="e.g. Paycheque" />
       </Field>
@@ -61,6 +64,13 @@ export function IncomeFormModal({
         <Button title={isEdit ? 'Save Changes' : 'Add Income'} onPress={save} />
         {isEdit ? <Button title="Delete" variant="danger" onPress={remove} /> : null}
       </View>
+    </>
+  );
+
+  if (embedded) return body;
+  return (
+    <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Income' : 'Add Income'}>
+      {body}
     </Sheet>
   );
 }

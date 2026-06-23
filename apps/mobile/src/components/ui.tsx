@@ -1,23 +1,38 @@
-import type { ReactNode } from 'react';
+import { useEffect, useRef, type ReactNode } from 'react';
 import {
   Alert,
+  Animated,
+  Easing,
+  KeyboardAvoidingView,
   Modal as RNModal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   type TextInputProps,
+  useWindowDimensions,
   View,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
+import { GlassIconButton } from './glass';
+
 /** Full-screen scrollable surface with the app's gray background. */
-export function Screen({ children }: { children: ReactNode }) {
+export function Screen({ children, modal }: { children: ReactNode; modal?: boolean }) {
+  // Modal presentations get no top safe-area inset, so add breathing room.
+  // `automaticallyAdjustKeyboardInsets` keeps focused inputs (e.g. Merchant
+  // Rules) scrollable above the keyboard instead of being covered.
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-gray-50">
-      <ScrollView className="flex-1" keyboardShouldPersistTaps="handled">
-        <View className="gap-4 p-4 pb-28">{children}</View>
+      <ScrollView
+        className="flex-1"
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="interactive"
+        automaticallyAdjustKeyboardInsets
+      >
+        <View className={`gap-4 p-4 pb-32 ${modal ? 'pt-8' : ''}`}>{children}</View>
       </ScrollView>
     </SafeAreaView>
   );
@@ -90,27 +105,46 @@ export function Sheet({
   title: string;
   children: ReactNode;
 }) {
+  // Bottom sheet (iOS + Android) — RN content stays fully interactive.
+  // The dim tint just appears (no slide); only the sheet slides up, so we drive
+  // the slide ourselves and tell RN's Modal not to animate.
+  const { height } = useWindowDimensions();
+  const translateY = useRef(new Animated.Value(height)).current;
+  useEffect(() => {
+    if (!visible) return;
+    translateY.setValue(height);
+    Animated.timing(translateY, {
+      toValue: 0,
+      duration: 280,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [visible, translateY, height]);
+
   return (
-    <RNModal
-      visible={visible}
-      transparent
-      animationType="slide"
-      onRequestClose={onClose}
-    >
-      <Pressable className="flex-1 justify-end bg-black/40" onPress={onClose}>
-        <Pressable
-          className="rounded-t-3xl bg-white p-5 pb-10"
-          onPress={() => {}}
-        >
-          <View className="mb-4 flex-row items-center justify-between">
-            <Text className="text-lg font-semibold text-gray-900">{title}</Text>
-            <Pressable onPress={onClose} hitSlop={10}>
-              <Ionicons name="close" size={22} color="#9ca3af" />
+    <RNModal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+      <View className="flex-1 justify-end bg-black/40">
+        <Pressable className="absolute inset-0" onPress={onClose} />
+        <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+          <Animated.View style={{ transform: [{ translateY }] }}>
+            <Pressable
+              style={{ maxHeight: height * 0.88 }}
+              className="rounded-t-3xl bg-white px-8 pb-10 pt-3"
+              onPress={() => {}}
+            >
+              <View className="mb-3 items-center">
+                <View className="h-1.5 w-10 rounded-full bg-gray-300" />
+              </View>
+              <View className="mb-4 pt-8 flex-row items-center justify-center">
+                <Text className="text-2xl font-semibold text-gray-900">{title}</Text>
+              </View>
+              <ScrollView className="mb-4" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+                {children}
+              </ScrollView>
             </Pressable>
-          </View>
-          {children}
-        </Pressable>
-      </Pressable>
+          </Animated.View>
+        </KeyboardAvoidingView>
+      </View>
     </RNModal>
   );
 }
@@ -128,7 +162,9 @@ export function Input({ className = '', ...props }: TextInputProps & { className
   return (
     <TextInput
       placeholderTextColor="#9ca3af"
+      textAlignVertical="center"
       className={`rounded-lg border border-gray-200 px-3 py-2.5 text-base text-gray-900 ${className}`}
+      style={{ includeFontPadding: false, lineHeight: 16 }}
       {...props}
     />
   );
@@ -154,7 +190,7 @@ export function Button({
       ? 'bg-brand'
       : variant === 'danger'
         ? 'bg-red-500'
-        : 'border border-blue-200 bg-white';
+        : 'bg-white';
   const fg =
     variant === 'primary'
       ? 'text-brand-dark'
@@ -181,6 +217,41 @@ export function AddButton({ onPress }: { onPress: () => void }) {
       className="h-9 w-9 items-center justify-center rounded-full bg-brand active:opacity-80"
     >
       <Ionicons name="add" size={22} color="#1f2933" />
+    </Pressable>
+  );
+}
+
+/** Glass back button + centered title for pushed detail screens (modal-style). */
+export function DetailHeader({
+  title,
+  onBack,
+  right,
+}: {
+  title: string;
+  onBack: () => void;
+  right?: ReactNode;
+}) {
+  // Back on the left, controls on the right, title centered as an overlay that
+  // ignores touches so it never shifts as the right controls grow.
+  return (
+    <View className="h-10 flex-row items-center justify-between">
+      <GlassIconButton icon="chevron-back" onPress={onBack} />
+      <View pointerEvents="none" className="inset-0 items-center justify-center">
+        <Text className="text-2xl font-bold text-gray-900" numberOfLines={1}>
+          {title}
+        </Text>
+      </View>
+      {right ?? <View className="w-10" />}
+    </View>
+  );
+}
+
+/** Back chevron + label row for pushed detail screens. */
+export function BackRow({ label = 'Back', onPress }: { label?: string; onPress: () => void }) {
+  return (
+    <Pressable onPress={onPress} hitSlop={8} className="flex-row items-center gap-1 active:opacity-60">
+      <Ionicons name="chevron-back" size={20} color="#6b7280" />
+      <Text className="text-sm font-medium text-gray-500">{label}</Text>
     </Pressable>
   );
 }

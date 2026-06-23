@@ -3,7 +3,7 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import { readAsStringAsync } from 'expo-file-system/legacy';
-import { formatCAD } from '@budgetbee/ui';
+import { formatCAD } from '@bankingbook/ui';
 
 import { Button, Input, Sheet } from './ui';
 import { CategoryPicker } from './CategoryPicker';

@@ -22,7 +22,7 @@ supabase/
   seed.sql                   system default categories
 ```
 
-Both apps import `@budgetbee/core` and `@budgetbee/ui`, so the money math
+Both apps import `@bankingbook/core` and `@bankingbook/ui`, so the money math
 exists in exactly one place and can never drift between platforms.
 
 ## Commands
@@ -31,7 +31,7 @@ exists in exactly one place and can never drift between platforms.
 pnpm install          # install everything
 pnpm web              # run the Next.js web app
 pnpm mobile           # run the Expo app (then i / a / w)
-pnpm --filter @budgetbee/core test   # budget-math tests
+pnpm --filter @bankingbook/core test   # budget-math tests
 pnpm typecheck        # typecheck all packages
 pnpm build            # build everything
 ```

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { FileUp } from "lucide-react";
-import { planTotals } from "@budgetbee/core";
+import { planTotals } from "@bankingbook/core";
 import { Modal, Field, inputClass } from "./Modal";
 import { Combobox } from "./Combobox";
 import { useStore, categoryColor, type ExpenseRow, type ExpenseType } from "@/lib/store";
@@ -105,11 +105,10 @@ export function ExpenseModal({
                 key={t.value}
                 type="button"
                 onClick={() => setType(t.value)}
-                className={`flex-1 rounded-lg border px-3 py-2 text-sm ${
-                  type === t.value
+                className={`flex-1 rounded-lg border px-3 py-2 text-sm ${type === t.value
                     ? "border-amber-400 bg-amber-50 text-amber-700"
                     : "border-gray-200 text-gray-600"
-                }`}
+                  }`}
               >
                 {t.label}
               </button>
@@ -162,17 +161,19 @@ export function ExpenseModal({
           </>
         )}
 
+
+        <Field label="Amount">
+          <input
+            className={inputClass}
+            type="number"
+            step="0.01"
+            placeholder="0.00"
+            value={amount}
+            onChange={(e) => setAmount(e.target.value)}
+          />
+        </Field>
+
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Amount">
-            <input
-              className={inputClass}
-              type="number"
-              step="0.01"
-              placeholder="0.00"
-              value={amount}
-              onChange={(e) => setAmount(e.target.value)}
-            />
-          </Field>
           <Field label="Date">
             <input
               className={inputClass}
@@ -181,21 +182,20 @@ export function ExpenseModal({
               onChange={(e) => setDate(e.target.value)}
             />
           </Field>
+          {type === "recurring" && (
+            <Field label="Ends (optional)">
+              <input
+                className={inputClass}
+                type="month"
+                value={endMonth}
+                onChange={(e) => setEndMonth(e.target.value)}
+              />
+              <p className="mt-1 text-xs text-gray-400">
+                Leave blank to keep going every month.
+              </p>
+            </Field>
+          )}
         </div>
-
-        {type === "recurring" && (
-          <Field label="Ends (optional)">
-            <input
-              className={inputClass}
-              type="month"
-              value={endMonth}
-              onChange={(e) => setEndMonth(e.target.value)}
-            />
-            <p className="mt-1 text-xs text-gray-400">
-              Leave blank to keep going every month.
-            </p>
-          </Field>
-        )}
 
         <div className="flex justify-end gap-2 pt-2">
           <button

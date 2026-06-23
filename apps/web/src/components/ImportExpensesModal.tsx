@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { X, Upload, Trash2 } from "lucide-react";
-import { formatCAD } from "@budgetbee/ui";
+import { formatCAD } from "@bankingbook/ui";
 import { Combobox } from "./Combobox";
 import { inputClass } from "./Modal";
 import { useStore, categoryColor } from "@/lib/store";

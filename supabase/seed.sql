@@ -1,4 +1,4 @@
--- System default categories (user_id = null). Mirrors @budgetbee/core DEFAULT_CATEGORIES.
+-- System default categories (user_id = null). Mirrors @bankingbook/core DEFAULT_CATEGORIES.
 insert into categories (user_id, name, kind, color, sort_order) values
   (null, 'Bills',            'expense', '#4F86C6',  0),
   (null, 'Business',         'expense', '#9B59B6',  1),

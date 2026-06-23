@@ -2,18 +2,20 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { formatCAD } from '@budgetbee/ui';
+import { formatCAD } from '@bankingbook/ui';
 
 import {
-  AddButton,
   Button,
   Card,
+  DetailHeader,
   EmptyText,
   Field,
+  Input,
   Screen,
   StatCard,
   confirmDelete,
 } from '@/components/ui';
+import { GlassIconButton } from '@/components/glass';
 import { CostFormModal, PayoffFormModal } from '@/components/PlanModals';
 import { ExpenseFormModal } from '@/components/ExpenseFormModal';
 import { DateField } from '@/components/DateField';
@@ -39,15 +41,43 @@ export default function PlanDetail() {
   const [payoffModal, setPayoffModal] = useState<{ edit?: PlanPayment } | null>(null);
   const [editExpense, setEditExpense] = useState<ExpenseRow | null>(null);
 
+  // Inline add fields for costs + payoffs.
+  const [costLabel, setCostLabel] = useState('');
+  const [costAmount, setCostAmount] = useState('');
+  const [payoffDate, setPayoffDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [payoffAmount, setPayoffAmount] = useState('');
+
   if (!plan) {
     return (
       <Screen>
-        <BackRow onPress={() => router.back()} />
+        <DetailHeader title="Details" onBack={() => router.back()} />
         <Card>
           <EmptyText>This plan no longer exists.</EmptyText>
         </Card>
       </Screen>
     );
+  }
+
+  async function removePlan() {
+    if (await confirmDelete(`Delete plan "${plan!.name}"?`)) {
+      store.deletePlan(plan!.id);
+      router.back();
+    }
+  }
+
+  function addCost() {
+    const amt = parseFloat(costAmount);
+    if (!costLabel.trim() || !amt) return;
+    store.addPlanItem(plan!.id, { label: costLabel.trim(), amount: amt, category: plan!.category });
+    setCostLabel('');
+    setCostAmount('');
+  }
+
+  function addPayoff() {
+    const amt = parseFloat(payoffAmount);
+    if (!amt) return;
+    store.addPlanPayment(plan!.id, { date: payoffDate, amount: amt });
+    setPayoffAmount('');
   }
 
   const hasTrip = !!(plan.startDate && plan.endDate);
@@ -81,27 +111,20 @@ export default function PlanDetail() {
 
   return (
     <Screen>
-      <BackRow onPress={() => router.back()} />
+      <DetailHeader
+        title={plan.name}
+        onBack={() => router.back()}
+        right={<GlassIconButton icon="trash-outline" onPress={removePlan} />}
+      />
 
-      <View className="flex-row items-center gap-2">
+      <Text className="text-xs font-bold text-gray-900"></Text>
+      <View className="-mt-2 flex-row items-center justify-center gap-2">
         <View
-          className="h-3.5 w-3.5 rounded-full"
+          className="h-3 w-3 rounded-full"
           style={{ backgroundColor: categoryColor(store.categories, plan.category) }}
         />
-        <Text className="flex-1 text-2xl font-bold text-gray-900">{plan.name}</Text>
-        <Pressable
-          onPress={async () => {
-            if (await confirmDelete(`Delete plan "${plan.name}"?`)) {
-              store.deletePlan(plan.id);
-              router.back();
-            }
-          }}
-          hitSlop={8}
-        >
-          <Ionicons name="trash-outline" size={20} color="#ef4444" />
-        </Pressable>
+        <Text className="text-gray-500">{plan.category}</Text>
       </View>
-      <Text className="-mt-2 text-sm text-gray-500">{plan.category}</Text>
 
       <Card title="Trip Dates">
         <Text className="mb-3 text-xs text-gray-500">
@@ -111,18 +134,18 @@ export default function PlanDetail() {
         <View className="flex-row gap-3">
           <View className="flex-1">
             <Field label="From">
-              <DateField value={startD} onChange={setStartD} clearable placeholder="—" />
+              <DateField value={startD} onChange={setStartD} placeholder="—" />
             </Field>
           </View>
           <View className="flex-1">
             <Field label="To">
-              <DateField value={endD} onChange={setEndD} clearable placeholder="—" />
+              <DateField value={endD} onChange={setEndD} placeholder="—" />
             </Field>
           </View>
         </View>
         <View className="flex-row gap-2">
           <View className="flex-1">
-            <Button title="Save dates" onPress={() => store.setPlanDates(plan.id, startD || null, endD || null)} />
+            <Button title="Save Dates" onPress={() => store.setPlanDates(plan.id, startD || null, endD || null)} />
           </View>
           {hasTrip ? (
             <Button
@@ -159,19 +182,17 @@ export default function PlanDetail() {
       </Card>
 
       {/* Costs */}
-      <Card>
-        <View className="mb-2 flex-row items-center justify-between">
-          <Text className="text-sm font-semibold text-gray-900">Costs</Text>
-          <AddButton onPress={() => setCostModal({})} />
-        </View>
+      <Card title="Costs">
         {plan.items.length === 0 ? (
           <EmptyText>No costs yet.</EmptyText>
         ) : (
-          plan.items.map((i) => (
+          plan.items.map((i, idx) => (
             <Pressable
               key={i.id}
               onPress={() => setCostModal({ edit: i })}
-              className="flex-row items-center gap-2 border-b border-gray-100 py-2 active:opacity-60"
+              className={`flex-row items-center gap-2 py-2 active:opacity-60 ${
+                idx < plan.items.length - 1 ? 'border-b border-gray-100' : ''
+              }`}
             >
               {i.category ? (
                 <View className="h-2 w-2 rounded-full" style={{ backgroundColor: categoryColor(store.categories, i.category) }} />
@@ -181,30 +202,78 @@ export default function PlanDetail() {
             </Pressable>
           ))
         )}
+        <View className="mt-3 gap-2">
+          <View className="flex-row gap-2">
+            <View className="flex-1">
+              <Input value={costLabel} onChangeText={setCostLabel} placeholder="Item" />
+            </View>
+            <View className="flex-1">
+              <Input
+                value={costAmount}
+                onChangeText={setCostAmount}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+              />
+            </View>
+          </View>
+          <Pressable
+            onPress={addCost}
+            disabled={!costLabel.trim() || !parseFloat(costAmount)}
+            className={`flex-row items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 active:opacity-80 ${
+              !costLabel.trim() || !parseFloat(costAmount) ? 'opacity-40' : ''
+            }`}
+          >
+            <Ionicons name="add" size={20} color="#1f2933" />
+            <Text className="text-base font-semibold text-brand-dark">Add</Text>
+          </Pressable>
+        </View>
       </Card>
 
       {/* Payoffs */}
-      <Card>
-        <View className="mb-2 flex-row items-center justify-between">
-          <Text className="text-sm font-semibold text-gray-900">Payoffs</Text>
-          <AddButton onPress={() => setPayoffModal({})} />
-        </View>
+      <Card title="Payoffs">
         {plan.payments.length === 0 ? (
           <EmptyText>No payoffs yet.</EmptyText>
         ) : (
           [...plan.payments]
             .sort((a, b) => a.date.localeCompare(b.date))
-            .map((p) => (
+            .map((p, idx, arr) => (
               <Pressable
                 key={p.id}
                 onPress={() => setPayoffModal({ edit: p })}
-                className="flex-row items-center gap-2 border-b border-gray-100 py-2 active:opacity-60"
+                className={`flex-row items-center gap-2 py-2 active:opacity-60 ${
+                  idx < arr.length - 1 ? 'border-b border-gray-100' : ''
+                }`}
               >
                 <Text className="flex-1 text-sm text-gray-500">{p.date}</Text>
                 <Text className="text-sm font-medium text-gray-900">{formatCAD(p.amount)}</Text>
               </Pressable>
             ))
         )}
+        <View className="mt-3 gap-2">
+          <View className="flex-row gap-2">
+            <View className="flex-1">
+              <DateField value={payoffDate} onChange={setPayoffDate} />
+            </View>
+            <View className="flex-1">
+              <Input
+                value={payoffAmount}
+                onChangeText={setPayoffAmount}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+              />
+            </View>
+          </View>
+          <Pressable
+            onPress={addPayoff}
+            disabled={!parseFloat(payoffAmount)}
+            className={`flex-row items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 active:opacity-80 ${
+              !parseFloat(payoffAmount) ? 'opacity-40' : ''
+            }`}
+          >
+            <Ionicons name="add" size={20} color="#1f2933" />
+            <Text className="text-base font-semibold text-brand-dark">Add</Text>
+          </Pressable>
+        </View>
       </Card>
 
       {/* Trip expenses */}
@@ -213,10 +282,15 @@ export default function PlanDetail() {
           {tripRows.length === 0 ? (
             <EmptyText>No expenses logged between these dates.</EmptyText>
           ) : (
-            tripRows.map((r) => {
+            tripRows.map((r, i) => {
               const included = isIncluded(r);
               return (
-                <View key={r.id} className="flex-row items-center gap-2 border-b border-gray-100 py-2">
+                <View
+                  key={r.id}
+                  className={`flex-row items-center gap-2 py-2 ${
+                    i < tripRows.length - 1 ? 'border-b border-gray-100' : ''
+                  }`}
+                >
                   <Pressable
                     onPress={() =>
                       store.setTripExpenseOverride(plan.id, r.id, !included !== defaultIncluded(r))
@@ -261,14 +335,5 @@ export default function PlanDetail() {
         <ExpenseFormModal visible edit={editExpense} onClose={() => setEditExpense(null)} />
       ) : null}
     </Screen>
-  );
-}
-
-function BackRow({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={8} className="flex-row items-center gap-1 active:opacity-60">
-      <Ionicons name="chevron-back" size={20} color="#6b7280" />
-      <Text className="text-sm font-medium text-gray-500">Payment Plans</Text>
-    </Pressable>
   );
 }

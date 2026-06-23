@@ -24,8 +24,8 @@ export default function Login() {
   return (
     <SafeAreaView className="flex-1 bg-white">
       <View className="flex-1 items-center justify-center gap-3 px-8">
-        <Text className="text-6xl">🐝</Text>
-        <Text className="text-3xl font-bold text-brand-dark">BudgetBee</Text>
+        <Text className="text-6xl">📒</Text>
+        <Text className="text-3xl font-bold text-brand-dark">BankingBook</Text>
         <Text className="mb-8 text-center text-base text-gray-500">
           Zero-based budgeting that makes every dollar count.
         </Text>

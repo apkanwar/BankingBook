@@ -1,6 +1,6 @@
-/** BudgetBee brand + chart tokens shared across web and mobile. */
+/** BankingBook brand + chart tokens shared across web and mobile. */
 export const colors = {
-  brand: "#F5B301", // BudgetBee yellow
+  brand: "#F5B301", // BankingBook yellow
   brandDark: "#1F2933",
   positive: "#2ECC71",
   negative: "#E74C3C",
@@ -11,7 +11,7 @@ export const colors = {
   textMuted: "#67727E",
 } as const;
 
-/** Category name -> chart color, kept in sync with @budgetbee/core DEFAULT_CATEGORIES. */
+/** Category name -> chart color, kept in sync with @bankingbook/core DEFAULT_CATEGORIES. */
 export const categoryColors: Record<string, string> = {
   Bills: "#4F86C6",
   Business: "#9B59B6",

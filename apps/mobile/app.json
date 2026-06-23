@@ -1,21 +1,21 @@
 {
   "expo": {
-    "name": "BudgetBee",
+    "name": "BankingBook",
     "slug": "budgetbee",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
-    "scheme": "budgetbee",
+    "scheme": "bankingbook",
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
-      "bundleIdentifier": "com.rezpointinc.budgetbee",
+      "bundleIdentifier": "com.rezpointinc.bankingbook",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.rezpointinc.budgetbee",
+      "package": "com.rezpointinc.bankingbook",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
         "foregroundImage": "./assets/images/android-icon-foreground.png",

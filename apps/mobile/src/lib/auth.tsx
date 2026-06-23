@@ -38,7 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   async function signInWithGoogle() {
-    // Deep link back into the app: budgetbee://auth/callback. This must be in
+    // Deep link back into the app: bankingbook://auth/callback. This must be in
     // Supabase Auth → URL Configuration → Redirect URLs.
     const redirectTo = Linking.createURL("auth/callback");
     const { data, error } = await supabase.auth.signInWithOAuth({

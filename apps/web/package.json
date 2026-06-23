@@ -1,5 +1,5 @@
 {
-  "name": "@budgetbee/web",
+  "name": "@bankingbook/web",
   "version": "0.1.0",
   "private": true,
   "scripts": {
@@ -10,8 +10,8 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@budgetbee/core": "workspace:*",
-    "@budgetbee/ui": "workspace:*",
+    "@bankingbook/core": "workspace:*",
+    "@bankingbook/ui": "workspace:*",
     "@supabase/ssr": "^0.5.2",
     "@supabase/supabase-js": "^2.47.10",
     "lucide-react": "^1.21.0",

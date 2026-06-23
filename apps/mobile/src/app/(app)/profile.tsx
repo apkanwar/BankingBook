@@ -1,40 +1,12 @@
 import { Image, Pressable, Text, View } from 'react-native';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Button, Card, Screen } from '@/components/ui';
+import { GlassCloseButton } from '@/components/glass';
 import { MerchantRulesCard } from '@/components/MerchantRulesCard';
-import { NotificationsBell } from '@/components/NotificationsBell';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
-
-function Choice({
-  options,
-  value,
-  onChange,
-}: {
-  options: string[];
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <View className="flex-row gap-2">
-      {options.map((o) => {
-        const sel = o === value;
-        return (
-          <Pressable
-            key={o}
-            onPress={() => onChange(o)}
-            className={`flex-1 items-center rounded-lg border py-2 ${
-              sel ? 'border-brand bg-amber-50' : 'border-gray-200'
-            }`}
-          >
-            <Text className={`text-sm ${sel ? 'font-medium text-amber-700' : 'text-gray-600'}`}>{o}</Text>
-          </Pressable>
-        );
-      })}
-    </View>
-  );
-}
 
 export default function Profile() {
   const store = useStore();
@@ -48,10 +20,11 @@ export default function Profile() {
     : '—';
 
   return (
-    <Screen>
-      <View className="flex-row items-center justify-between">
-        <Text className="text-2xl font-bold text-gray-900">Profile</Text>
-        <NotificationsBell />
+    <Screen modal>
+      <View className="flex-row items-center">
+        <GlassCloseButton onPress={() => router.back()} />
+        <Text className="flex-1 text-center text-2xl font-bold text-gray-900">Profile</Text>
+        <View className="w-10" />
       </View>
 
       <Card>
@@ -92,13 +65,6 @@ export default function Profile() {
         <Text className="mt-2 text-xs text-gray-400">
           Applied to months where you haven&apos;t set a custom goal.
         </Text>
-      </Card>
-
-      <Card title="Currency & Region">
-        <Text className="mb-1 text-xs font-medium text-gray-500">Currency</Text>
-        <Choice options={['CAD', 'USD']} value={store.currency} onChange={store.setCurrency} />
-        <Text className="mb-1 mt-3 text-xs font-medium text-gray-500">Locale</Text>
-        <Choice options={['en-CA', 'fr-CA']} value={store.locale} onChange={store.setLocale} />
       </Card>
 
       <MerchantRulesCard />

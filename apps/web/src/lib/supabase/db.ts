@@ -103,8 +103,6 @@ export interface DbMerchantRule {
 
 export interface DbProfile {
   id: string;
-  default_currency: string;
-  locale: string;
   default_savings_percent: number;
   auto_sweep_remaining: boolean;
   merchant_rules?: DbMerchantRule[];
@@ -471,8 +469,6 @@ export function pUpdateProfile(
   s: Db,
   userId: string,
   patch: {
-    default_currency?: string;
-    locale?: string;
     merchant_rules?: DbMerchantRule[];
   },
 ) {

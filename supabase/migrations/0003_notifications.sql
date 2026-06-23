@@ -32,7 +32,7 @@ begin
   insert into public.notifications (user_id, title, body)
   values (
     new.id,
-    'Welcome to BudgetBee 🐝',
+    'Welcome to BankingBook 📒',
     'Welcome to your brand new budgeting app! Add your income and expenses to start telling every dollar where to go.'
   );
   return new;
@@ -42,7 +42,7 @@ $$;
 -- Backfill: give existing users who have no notifications the welcome row.
 insert into public.notifications (user_id, title, body)
 select p.id,
-       'Welcome to BudgetBee 🐝',
+       'Welcome to BankingBook 📒',
        'Welcome to your brand new budgeting app! Add your income and expenses to start telling every dollar where to go.'
 from public.profiles p
 where not exists (

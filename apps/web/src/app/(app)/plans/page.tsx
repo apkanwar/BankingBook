@@ -2,8 +2,8 @@
 
 import Link from "next/link";
 import { Trash2, ArrowUpRight } from "lucide-react";
-import { planTotals } from "@budgetbee/core";
-import { formatCAD } from "@budgetbee/ui";
+import { planTotals } from "@bankingbook/core";
+import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { ProgressBar } from "@/components/ProgressBar";
 import { PlanCosts, PlanPayoffs } from "@/components/PlanItems";

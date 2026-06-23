@@ -1,12 +1,12 @@
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { monthSummary } from '@budgetbee/core';
-import { formatCAD, formatPercent } from '@budgetbee/ui';
+import { monthSummary } from '@bankingbook/core';
+import { formatCAD, formatPercent } from '@bankingbook/ui';
 
 import { Card, EmptyText, ProgressBar, Screen, StatCard } from '@/components/ui';
-import { DonutChart, BarChart, Legend } from '@/components/charts';
+import { DonutChart, Legend } from '@/components/charts';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
-import { NotificationsBell } from '@/components/NotificationsBell';
+import { AppHeader } from '@/components/AppHeader';
 import { useStore, categoryColor, type PaymentPlan } from '@/lib/store';
 
 /** A plan's totals as of `monthKey`: paid-to-date and the month it completes. */
@@ -68,20 +68,8 @@ export default function Dashboard() {
 
   return (
     <Screen>
-      <View className="flex-row items-center gap-2">
-        <View className="flex-1">
-          <MonthSwitcher />
-        </View>
-        <NotificationsBell />
-      </View>
-
-      <Text className="text-sm text-gray-500">
-        {expenses === 0
-          ? 'No expenses yet — add one to get started.'
-          : summary.onTrack
-            ? `On track — ${formatCAD(summary.spendableLeft)} left to spend`
-            : `Over budget by ${formatCAD(-summary.spendableLeft)}`}
-      </Text>
+      <AppHeader title="Home" />
+      <MonthSwitcher />
 
       <View className="flex-row gap-4">
         <StatCard
@@ -110,19 +98,6 @@ export default function Dashboard() {
         )}
       </Card>
 
-      {income > 0 || expenses > 0 ? (
-        <Card title="Income · Saved · Spent">
-          <BarChart
-            data={[
-              { label: 'Income', value: income, color: '#4F86C6' },
-              { label: 'Saved', value: summary.actualSavings, color: '#2ECC71' },
-              { label: 'Spent', value: expenses, color: '#E74C3C' },
-            ]}
-            formatValue={formatCAD}
-          />
-        </Card>
-      ) : null}
-
       <Card title="Payment Plans">
         {visiblePlans.length === 0 ? (
           <EmptyText>No active payment plans.</EmptyText>
@@ -141,7 +116,7 @@ export default function Dashboard() {
                     </Text>
                   </View>
                   <ProgressBar pct={pct} color={paidOff ? '#10B981' : '#f5b301'} />
-                  <Text className="text-xs text-gray-400">
+                  <Text className="text-right text-xs text-gray-400">
                     {paidOff ? 'Paid off 🎉' : `Remaining ${formatCAD(totalCost - paidUpTo)}`}
                   </Text>
                 </View>

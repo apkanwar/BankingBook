@@ -25,7 +25,7 @@ function RootNavigator() {
 
   useEffect(() => {
     if (loading) return;
-    const inApp = (segments as string[])[0] === '(tabs)';
+    const inApp = (segments as string[])[0] === '(app)';
     if (!session && inApp) {
       router.replace('/login');
     } else if (session && !inApp) {
@@ -35,7 +35,7 @@ function RootNavigator() {
 
   return (
     <Stack screenOptions={{ headerShown: false }}>
-      <Stack.Screen name="(tabs)" />
+      <Stack.Screen name="(app)" />
       <Stack.Screen name="login" />
     </Stack>
   );

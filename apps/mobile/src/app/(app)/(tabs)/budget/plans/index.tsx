@@ -1,29 +1,19 @@
-import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { planTotals } from '@budgetbee/core';
-import { formatCAD } from '@budgetbee/ui';
+import { planTotals } from '@bankingbook/core';
+import { formatCAD } from '@bankingbook/ui';
 
-import { AddButton, Card, EmptyText, ProgressBar, Screen } from '@/components/ui';
-import { NotificationsBell } from '@/components/NotificationsBell';
-import { PlanFormModal } from '@/components/PlanModals';
+import { Card, DetailHeader, EmptyText, ProgressBar, Screen } from '@/components/ui';
 import { useStore, categoryColor } from '@/lib/store';
 
 export default function Plans() {
   const store = useStore();
   const router = useRouter();
-  const [adding, setAdding] = useState(false);
 
   return (
     <Screen>
-      <View className="flex-row items-center justify-between">
-        <Text className="text-2xl font-bold text-gray-900">Payment Plans</Text>
-        <View className="flex-row items-center gap-2">
-          <NotificationsBell />
-          <AddButton onPress={() => setAdding(true)} />
-        </View>
-      </View>
+      <DetailHeader title="Payment Plans" onBack={() => router.back()} />
 
       {store.plans.length === 0 ? (
         <Card>
@@ -40,7 +30,7 @@ export default function Plans() {
           return (
             <Pressable
               key={plan.id}
-              onPress={() => router.push(`/plans/${plan.id}`)}
+              onPress={() => router.push(`/budget/plans/${plan.id}`)}
               className="active:opacity-70"
             >
               <Card>
@@ -64,8 +54,6 @@ export default function Plans() {
           );
         })
       )}
-
-      {adding ? <PlanFormModal visible onClose={() => setAdding(false)} /> : null}
     </Screen>
   );
 }

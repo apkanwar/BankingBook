@@ -1,5 +1,5 @@
 /**
- * BudgetBee's single source of truth for all money math.
+ * BankingBook's single source of truth for all money math.
  * Imported by both apps/web and apps/mobile so the numbers can never drift.
  *
  * Budget identity (zero-based):

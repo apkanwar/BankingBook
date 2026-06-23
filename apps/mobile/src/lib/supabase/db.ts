@@ -3,7 +3,7 @@ import { supabase } from "./client";
 
 /* ------------------------------------------------------------------ */
 /* Row types — mirror supabase/migrations columns. Ported from the web */
-/* app; kept in sync by hand (mobile-local store, shared @budgetbee/core */
+/* app; kept in sync by hand (mobile-local store, shared @bankingbook/core */
 /* for the money math).                                                 */
 /* ------------------------------------------------------------------ */
 
@@ -103,8 +103,6 @@ export interface DbMerchantRule {
 
 export interface DbProfile {
   id: string;
-  default_currency: string;
-  locale: string;
   default_savings_percent: number;
   auto_sweep_remaining: boolean;
   merchant_rules?: DbMerchantRule[];
@@ -468,8 +466,6 @@ export function pUpdateProfile(
   s: Db,
   userId: string,
   patch: {
-    default_currency?: string;
-    locale?: string;
     merchant_rules?: DbMerchantRule[];
   },
 ) {

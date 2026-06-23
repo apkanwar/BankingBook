@@ -6,12 +6,12 @@ const FEATURES = [
   {
     Icon: Target,
     title: "Zero-Based Budgeting",
-    body: "Every dollar gets a job. Set a savings % and BudgetBee turns it into a spending cap — underspend sweeps straight into savings.",
+    body: "Every dollar gets a job. Set a savings % and BankingBook turns it into a spending cap — underspend sweeps straight into savings.",
   },
   {
     Icon: Upload,
     title: "Import from Your Bank",
-    body: "No bank linking in Canada? No problem. Drop in a CSV or OFX export from Amex, TD, or BMO and BudgetBee sorts the dates, amounts, and categories for you.",
+    body: "No bank linking in Canada? No problem. Drop in a CSV or OFX export from Amex, TD, or BMO and BankingBook sorts the dates, amounts, and categories for you.",
   },
   {
     Icon: Smartphone,
@@ -38,8 +38,8 @@ export default async function Landing() {
     <div className="flex min-h-screen flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
         <div className="flex items-center gap-2">
-          <span className="text-2xl">🐝</span>
-          <span className="text-lg font-bold tracking-tight">BudgetBee</span>
+          <span className="text-2xl">📒</span>
+          <span className="text-lg font-bold tracking-tight">BankingBook</span>
         </div>
         <nav className="flex items-center gap-3">
           {user ? (
@@ -84,7 +84,7 @@ export default async function Landing() {
             Tell every dollar where to go.
           </h1>
           <p className="mt-5 max-w-xl text-lg text-gray-500">
-            BudgetBee brings the zero-based spreadsheet method into a seamless
+            BankingBook brings the zero-based spreadsheet method into a seamless
             app — plan your month, hit your savings goal, and see exactly where
             your money went.
           </p>
@@ -115,7 +115,7 @@ export default async function Landing() {
       </main>
 
       <footer className="border-t border-gray-200 py-6 text-center text-sm text-gray-400">
-        🐝 BudgetBee — Zero-Based Budgeting for Canadians
+        📒 BankingBook — Zero-Based Budgeting for Canadians
       </footer>
     </div>
   );

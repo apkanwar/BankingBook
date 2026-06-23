@@ -25,8 +25,8 @@ export function Sidebar() {
   return (
     <aside className="flex w-60 shrink-0 flex-col border-r border-gray-200 bg-white">
       <Link href="/" className="flex items-center gap-2 px-6 py-5">
-        <span className="text-2xl">🐝</span>
-        <span className="text-lg font-bold tracking-tight">BudgetBee</span>
+        <span className="text-2xl">📒</span>
+        <span className="text-lg font-bold tracking-tight">BankingBook</span>
       </Link>
 
       <nav className="flex-1 space-y-1 px-3">
