@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
 
 import { useAuth } from '@/lib/auth';
 
@@ -24,8 +25,11 @@ export default function Login() {
   return (
     <SafeAreaView className="flex-1 bg-white">
       <View className="flex-1 items-center justify-center gap-3 px-8">
-        <Text className="text-6xl">📒</Text>
-        <Text className="text-3xl font-bold text-brand-dark">BankingBook</Text>
+        <Image
+          source={require('../../assets/images/logo.png')}
+          style={{ width: 240, height: 80 }}
+          resizeMode="contain"
+        />
         <Text className="mb-8 text-center text-base text-gray-500">
           Zero-based budgeting that makes every dollar count.
         </Text>
@@ -38,9 +42,12 @@ export default function Login() {
           {busy ? (
             <ActivityIndicator color="#1f2933" />
           ) : (
-            <Text className="text-base font-semibold text-brand-dark">
-              Continue with Google
-            </Text>
+            <>
+              <Ionicons name="logo-google" size={18} color="#1f2933" />
+              <Text className="text-base font-semibold text-brand-dark">
+                Continue with Google
+              </Text>
+            </>
           )}
         </Pressable>
 
