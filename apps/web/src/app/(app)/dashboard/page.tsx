@@ -145,7 +145,7 @@ export default function Dashboard() {
             <Empty>No active payment plans.</Empty>
           ) : (
             <ul className="space-y-4">
-              {visiblePlans.map((plan) => {
+              {visiblePlans.slice(0, 2).map((plan) => {
                 const { totalCost, paidUpTo } = planAsOf(plan, store.monthKey);
                 const paidOff = totalCost > 0 && paidUpTo >= totalCost;
                 return (

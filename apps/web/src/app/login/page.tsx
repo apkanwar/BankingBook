@@ -1,6 +1,7 @@
 "use client";
 
 import { Suspense, useState } from "react";
+import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
@@ -34,9 +35,8 @@ function LoginForm() {
   return (
     <div className="flex min-h-screen flex-col items-center justify-center px-6">
       <div className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
-        <div className="flex items-center justify-center gap-2">
-          <span className="text-2xl">📒</span>
-          <span className="text-lg font-bold tracking-tight">BankingBook</span>
+        <div className="flex items-center justify-center">
+          <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-12 w-auto" />
         </div>
         <h1 className="mt-6 text-center text-2xl font-bold tracking-tight">
           Welcome back

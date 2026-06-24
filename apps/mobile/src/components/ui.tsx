@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import {
   Alert,
   Animated,
@@ -109,7 +109,7 @@ export function Sheet({
   // The dim tint just appears (no slide); only the sheet slides up, so we drive
   // the slide ourselves and tell RN's Modal not to animate.
   const { height } = useWindowDimensions();
-  const translateY = useRef(new Animated.Value(height)).current;
+  const [translateY] = useState(() => new Animated.Value(height));
   useEffect(() => {
     if (!visible) return;
     translateY.setValue(height);
@@ -129,7 +129,7 @@ export function Sheet({
           <Animated.View style={{ transform: [{ translateY }] }}>
             <Pressable
               style={{ maxHeight: height * 0.88 }}
-              className="rounded-t-3xl bg-white px-8 pb-10 pt-3"
+              className="rounded-t-3xl bg-white px-8 pb-14 pt-4"
               onPress={() => {}}
             >
               <View className="mb-3 items-center">

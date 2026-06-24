@@ -1,12 +1,6 @@
 import { useState } from 'react';
 import { Modal, Platform, Pressable, Text, View } from 'react-native';
-import { requireOptionalNativeModule } from 'expo-modules-core';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { DatePicker, Host } from '@expo/ui/swift-ui';
-import { clipShape, datePickerStyle, frame } from '@expo/ui/swift-ui/modifiers';
-
-// @expo/ui is a native module; fall back to the community picker if it's missing.
-const HAS_EXPO_UI = !!requireOptionalNativeModule('ExpoUI');
 
 type Mode = 'date' | 'month';
 
@@ -40,18 +34,21 @@ function ClearButton({ onPress }: { onPress: () => void }) {
   );
 }
 
-/** iOS: native SwiftUI compact date picker. */
+/** iOS: native compact UIDatePicker (a real RN view, so it lays out cleanly). */
 function IOSDateField({ value, onChange, mode = 'date', clearable }: Props) {
   return (
     <View className="flex-row items-center gap-2">
-      <Host matchContents colorScheme="light" style={{ flexShrink: 1 }}>
-        <DatePicker
-          selection={toDate(value)}
-          displayedComponents={['date']}
-          onDateChange={(d) => onChange(fromDate(d, mode))}
-          modifiers={[datePickerStyle('compact'), clipShape('roundedRectangle', 8), frame({ height: 38 })]}
-        />
-      </Host>
+      <DateTimePicker
+        value={toDate(value)}
+        mode="date"
+        display="compact"
+        themeVariant="light"
+        accentColor="#1f2933"
+        onChange={(_event, d) => {
+          if (d) onChange(fromDate(d, mode));
+        }}
+        style={{ alignSelf: 'flex-start' }}
+      />
       {clearable && value ? <ClearButton onPress={() => onChange('')} /> : null}
     </View>
   );
@@ -122,9 +119,9 @@ function LegacyDateField({ value, onChange, mode = 'date', placeholder = 'Select
   );
 }
 
-/** iOS uses the native @expo/ui picker; Android keeps the community picker. */
+/** iOS uses the native compact picker inline; Android keeps the modal picker. */
 export function DateField(props: Props) {
-  if (Platform.OS === 'ios' && HAS_EXPO_UI) {
+  if (Platform.OS === 'ios') {
     return <IOSDateField {...props} />;
   }
   return <LegacyDateField {...props} />;

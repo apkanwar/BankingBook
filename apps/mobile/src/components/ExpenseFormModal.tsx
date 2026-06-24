@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import { planTotals } from '@bankingbook/core';
 
 import { Button, Field, Input, Sheet, confirmDelete } from './ui';
@@ -38,6 +39,58 @@ function TypeField({ value, onChange }: { value: ExpenseType; onChange: (v: Expe
           </Pressable>
         );
       })}
+    </View>
+  );
+}
+
+/** Tappable select box (iOS + Android) that expands to a list of plans. */
+function PlanSelect({
+  plans,
+  value,
+  onChange,
+}: {
+  plans: { id: string; name: string }[];
+  value: string;
+  onChange: (id: string) => void;
+}) {
+  const [open, setOpen] = useState(false);
+  if (plans.length === 0) {
+    return <Text className="text-sm text-gray-400">No active plans.</Text>;
+  }
+  const selected = plans.find((p) => p.id === value);
+  return (
+    <View>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        className="flex-row items-center justify-between rounded-lg border border-gray-200 px-3 py-2.5"
+      >
+        <Text className={`text-base ${selected ? 'text-gray-900' : 'text-gray-400'}`}>
+          {selected ? selected.name : 'Select a plan'}
+        </Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color="#9ca3af" />
+      </Pressable>
+      {open ? (
+        <View className="mt-1 overflow-hidden rounded-lg border border-gray-200">
+          {plans.map((p) => {
+            const sel = p.id === value;
+            return (
+              <Pressable
+                key={p.id}
+                onPress={() => {
+                  onChange(p.id);
+                  setOpen(false);
+                }}
+                className={`flex-row items-center justify-between border-b border-gray-100 px-3 py-2.5 active:bg-gray-50 ${
+                  sel ? 'bg-amber-50' : ''
+                }`}
+              >
+                <Text className="text-sm text-gray-800">{p.name}</Text>
+                {sel ? <Ionicons name="checkmark" size={16} color="#b45309" /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
 }
@@ -127,27 +180,7 @@ export function ExpenseFormModal({
 
       {type === 'plan' ? (
         <Field label="Payment Plan">
-          {availablePlans.length === 0 ? (
-            <Text className="text-sm text-gray-400">No active plans.</Text>
-          ) : (
-            <View className="gap-2">
-              {availablePlans.map((p) => {
-                const sel = p.id === planId;
-                return (
-                  <Pressable
-                    key={p.id}
-                    onPress={() => setPlanId(p.id)}
-                    className={`flex-row items-center justify-between rounded-lg border px-3 py-2.5 ${
-                      sel ? 'border-brand bg-amber-50' : 'border-gray-200'
-                    }`}
-                  >
-                    <Text className="text-sm text-gray-800">{p.name}</Text>
-                    {sel ? <Text className="text-xs font-medium text-amber-700">✓</Text> : null}
-                  </Pressable>
-                );
-              })}
-            </View>
-          )}
+          <PlanSelect plans={availablePlans} value={planId} onChange={setPlanId} />
         </Field>
       ) : (
         <>
@@ -164,29 +197,43 @@ export function ExpenseFormModal({
         </>
       )}
 
-      <View className="flex-row gap-3">
-        <View className="flex-1">
-          <Field label="Amount">
-            <Input
-              value={amount}
-              onChangeText={setAmount}
-              keyboardType="decimal-pad"
-              placeholder="0.00"
-            />
-          </Field>
-        </View>
-        <View className="flex-1">
-          <Field label="Date">
-            <DateField value={date} onChange={setDate} />
-          </Field>
-        </View>
-      </View>
-
       {type === 'recurring' ? (
-        <Field label="Ends (optional)">
-          <DateField value={endMonth} onChange={setEndMonth} mode="month" clearable placeholder="keep going" />
-        </Field>
-      ) : null}
+        <>
+          <View className="flex-row gap-3">
+            <View className="flex-1">
+              <Field label="Date">
+                <DateField value={date} onChange={setDate} />
+              </Field>
+            </View>
+            <View className="flex-1">
+              <Field label="Ends (optional)">
+                <DateField value={endMonth} onChange={setEndMonth} mode="month" clearable placeholder="Infinite" />
+              </Field>
+            </View>
+          </View>
+          <Field label="Amount">
+            <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
+          </Field>
+        </>
+      ) : (
+        <View className="flex-row gap-3">
+          <View className="flex-1">
+            <Field label="Amount">
+              <Input
+                value={amount}
+                onChangeText={setAmount}
+                keyboardType="decimal-pad"
+                placeholder="0.00"
+              />
+            </Field>
+          </View>
+          <View className="flex-1">
+            <Field label="Date">
+              <DateField value={date} onChange={setDate} />
+            </Field>
+          </View>
+        </View>
+      )}
 
       <View className="mt-2 gap-2">
         <Button title={isEdit ? 'Save Changes' : 'Add Expense'} onPress={save} />

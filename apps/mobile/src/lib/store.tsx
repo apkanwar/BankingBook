@@ -313,7 +313,11 @@ const Ctx = createContext<Store | null>(null);
 
 export function BudgetProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => db(), []);
-  const userId = useRef<string | null>(null);
+  // Reactive (not a ref): the actions memo derives `uoid` from this, and under
+  // the React Compiler a ref read wouldn't re-trigger the memo after hydration,
+  // leaving `uoid` stuck at null so every insert (guarded by `if (uoid)`) is
+  // silently skipped while update/delete-by-id still work.
+  const [authId, setAuthId] = useState<string | null>(null);
   const catIdByName = useRef<Map<string, string>>(new Map());
   const usedColors = useRef<Set<string>>(new Set());
 
@@ -346,7 +350,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setLoading(false);
         return;
       }
-      userId.current = raw.userId;
+      setAuthId(raw.userId);
       setUser({
         name: raw.identity.name,
         email: raw.identity.email,
@@ -514,7 +518,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   }, [supabase]);
 
   const value = useMemo<Store>(() => {
-    const uoid = userId.current;
+    const uoid = authId;
     const catId = (name: string) => catIdByName.current.get(name) ?? null;
 
     // Years selectable in the UI: the current year by default, expanding to
@@ -1263,7 +1267,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       unreadCount: notifications.filter((n) => !n.read).length,
     };
   }, [
-    supabase, loading, user, merchantRules,
+    supabase, authId, loading, user, merchantRules,
     year, month, monthKey, defaultSavingsPercent, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
   ]);

@@ -1,4 +1,5 @@
 import Link from "next/link";
+import Image from "next/image";
 import { Target, Upload, Smartphone } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 
@@ -37,9 +38,8 @@ export default async function Landing() {
   return (
     <div className="flex min-h-screen flex-col">
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-        <div className="flex items-center gap-2">
-          <span className="text-2xl">📒</span>
-          <span className="text-lg font-bold tracking-tight">BankingBook</span>
+        <div className="flex items-center">
+          <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-12 w-auto" />
         </div>
         <nav className="flex items-center gap-3">
           {user ? (
@@ -114,8 +114,8 @@ export default async function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-gray-200 py-6 text-center text-sm text-gray-400">
-        📒 BankingBook — Zero-Based Budgeting for Canadians
+      <footer className="border-t border-gray-200 py-6 text-center text-sm text-black">
+        <p className="mt-1">© {new Date().getFullYear()} RezPoint Inc.</p>
       </footer>
     </div>
   );

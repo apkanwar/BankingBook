@@ -4,11 +4,11 @@
     "slug": "budgetbee",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/appIcon.png",
     "scheme": "bankingbook",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon",
+      "icon": "./assets/images/appIcon.png",
       "bundleIdentifier": "com.rezpointinc.bankingbook",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
@@ -18,9 +18,7 @@
       "package": "com.rezpointinc.bankingbook",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/appIcon.png"
       },
       "predictiveBackGestureEnabled": false
     },
