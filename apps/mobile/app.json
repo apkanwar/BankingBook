@@ -17,8 +17,8 @@
     "android": {
       "package": "com.rezpointinc.bankingbook",
       "adaptiveIcon": {
-        "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/appIcon.png"
+        "backgroundColor": "#FFFFFF",
+        "foregroundImage": "./assets/images/android-icon.png"
       },
       "predictiveBackGestureEnabled": false
     },
