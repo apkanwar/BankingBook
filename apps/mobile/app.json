@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "BankingBook",
-    "slug": "budgetbee",
+    "slug": "bankingbook",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/appIcon.png",
@@ -9,13 +9,13 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/images/appIcon.png",
-      "bundleIdentifier": "com.rezpointinc.bankingbook",
+      "bundleIdentifier": "com.rezpoint.bankingbook",
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "com.rezpointinc.bankingbook",
+      "package": "com.rezpoint.bankingbook",
       "adaptiveIcon": {
         "backgroundColor": "#FFFFFF",
         "foregroundImage": "./assets/images/android-icon.png"
@@ -47,8 +47,9 @@
     "extra": {
       "router": {},
       "eas": {
-        "projectId": "fc3d396f-908c-4686-9004-f6c81e47f71a"
+        "projectId": "105bf0e3-87e0-4cb4-8de3-785b16051546"
       }
-    }
+    },
+    "owner": "atinderpaulk"
   }
 }
