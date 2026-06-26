@@ -1,21 +1,16 @@
-import { Image, Pressable, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
+import { Avatar } from './Avatar';
 import { GlassSurface, DARK_TINT } from './glass';
 import { useStore } from '@/lib/store';
 
 const PILL = 44; // shared size for the profile + bell circles
 
-/**
- * Top app header: a dark liquid-glass profile circle (opens Profile) on the left
- * and a matching dark glass bell (opens Notifications) on the right, with an
- * optional screen title. Both are icon-only circles of equal size.
- */
 export function AppHeader({ title }: { title?: string }) {
   const store = useStore();
   const user = store.user;
-  const initial = (user?.name ?? '?').charAt(0).toUpperCase();
 
   return (
     <View className="mt-1 gap-3">
@@ -28,11 +23,7 @@ export function AppHeader({ title }: { title?: string }) {
             style={{ width: PILL, height: PILL, borderRadius: 999 }}
           >
             <View className="flex-1 items-center justify-center">
-              {user?.avatarUrl ? (
-                <Image source={{ uri: user.avatarUrl }} className="h-10 w-10 rounded-full" />
-              ) : (
-                <Text className="text-base font-semibold text-white">{initial}</Text>
-              )}
+              {user ? <Avatar name={user.avatar} size={32} /> : null}
             </View>
           </GlassSurface>
         </Pressable>

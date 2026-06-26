@@ -1,8 +1,18 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import {
   Alert,
   Animated,
+  Dimensions,
   Easing,
+  Keyboard,
   KeyboardAvoidingView,
   Modal as RNModal,
   Platform,
@@ -19,21 +29,80 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { GlassIconButton } from './glass';
 
+// iOS auto-scrolls focused inputs above the keyboard via the ScrollView's
+// `automaticallyAdjustKeyboardInsets`; Android has no equivalent, so inputs near
+// the page bottom (Merchant Rules, plan cost rows) get covered. `Input` reports
+// its focus through this context and `Screen` scrolls it into view on Android.
+const FocusScrollContext = createContext<((node: TextInput | null) => void) | null>(null);
+
 /** Full-screen scrollable surface with the app's gray background. */
 export function Screen({ children, modal }: { children: ReactNode; modal?: boolean }) {
-  // Modal presentations get no top safe-area inset, so add breathing room.
-  // `automaticallyAdjustKeyboardInsets` keeps focused inputs (e.g. Merchant
-  // Rules) scrollable above the keyboard instead of being covered.
+  const scrollRef = useRef<ScrollView>(null);
+  const offsetY = useRef(0);
+  const kbHeight = useRef(0);
+  const focusedNode = useRef<TextInput | null>(null);
+  const [kbPad, setKbPad] = useState(0);
+
+  const scrollNodeIntoView = useCallback((node: TextInput | null) => {
+    if (Platform.OS !== 'android' || !node || kbHeight.current === 0) return;
+    // Let the keyboard + extra bottom padding settle before measuring.
+    setTimeout(() => {
+      node.measureInWindow((_x, y, _w, h) => {
+        const keyboardTop = Dimensions.get('window').height - kbHeight.current;
+        const margin = 24;
+        const overlap = y + h - (keyboardTop - margin);
+        if (overlap > 0) {
+          scrollRef.current?.scrollTo({ y: offsetY.current + overlap, animated: true });
+        }
+      });
+    }, 60);
+  }, []);
+
+  // Remember the focused input, and re-scroll when switching fields while the
+  // keyboard is already up (keyboardDidShow won't fire again then).
+  const registerFocus = useCallback(
+    (node: TextInput | null) => {
+      focusedNode.current = node;
+      scrollNodeIntoView(node);
+    },
+    [scrollNodeIntoView],
+  );
+
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) => {
+      kbHeight.current = e.endCoordinates.height;
+      setKbPad(e.endCoordinates.height);
+      scrollNodeIntoView(focusedNode.current);
+    });
+    const hide = Keyboard.addListener('keyboardDidHide', () => {
+      kbHeight.current = 0;
+      setKbPad(0);
+    });
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, [scrollNodeIntoView]);
+
   return (
     <SafeAreaView edges={['top']} className="flex-1 bg-gray-50">
-      <ScrollView
-        className="flex-1"
-        keyboardShouldPersistTaps="handled"
-        keyboardDismissMode="interactive"
-        automaticallyAdjustKeyboardInsets
-      >
-        <View className={`gap-4 p-4 pb-32 ${modal ? 'pt-8' : ''}`}>{children}</View>
-      </ScrollView>
+      <FocusScrollContext.Provider value={registerFocus}>
+        <ScrollView
+          ref={scrollRef}
+          className="flex-1"
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets
+          onScroll={(e) => {
+            offsetY.current = e.nativeEvent.contentOffset.y;
+          }}
+          scrollEventThrottle={16}
+          contentContainerStyle={{ paddingBottom: kbPad }}
+        >
+          <View className={`gap-4 p-4 pb-32 ${modal ? 'pt-8' : ''}`}>{children}</View>
+        </ScrollView>
+      </FocusScrollContext.Provider>
     </SafeAreaView>
   );
 }
@@ -121,14 +190,31 @@ export function Sheet({
     }).start();
   }, [visible, translateY, height]);
 
+  // Inside an RN Modal, Android's window doesn't resize for the keyboard, so
+  // KeyboardAvoidingView is a no-op there. Track the keyboard ourselves and lift
+  // the sheet above it (iOS keeps using KeyboardAvoidingView below).
+  const [keyboardHeight, setKeyboardHeight] = useState(0);
+  useEffect(() => {
+    if (Platform.OS !== 'android') return;
+    const show = Keyboard.addListener('keyboardDidShow', (e) =>
+      setKeyboardHeight(e.endCoordinates.height),
+    );
+    const hide = Keyboard.addListener('keyboardDidHide', () => setKeyboardHeight(0));
+    return () => {
+      show.remove();
+      hide.remove();
+    };
+  }, []);
+  const sheetMaxHeight = keyboardHeight > 0 ? height - keyboardHeight - 24 : height * 0.88;
+
   return (
     <RNModal visible={visible} transparent animationType="none" onRequestClose={onClose}>
-      <View className="flex-1 justify-end bg-black/40">
+      <View className="flex-1 justify-end bg-black/40" style={{ paddingBottom: keyboardHeight }}>
         <Pressable className="absolute inset-0" onPress={onClose} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Animated.View style={{ transform: [{ translateY }] }}>
             <Pressable
-              style={{ maxHeight: height * 0.88 }}
+              style={{ maxHeight: sheetMaxHeight }}
               className="rounded-t-3xl bg-white px-8 pb-14 pt-4"
               onPress={() => {}}
             >
@@ -158,13 +244,25 @@ export function Field({ label, children }: { label: string; children: ReactNode 
   );
 }
 
-export function Input({ className = '', ...props }: TextInputProps & { className?: string }) {
+export function Input({
+  className = '',
+  onFocus,
+  ...props
+}: TextInputProps & { className?: string }) {
+  const ref = useRef<TextInput>(null);
+  // Lets the enclosing Screen scroll this input above the keyboard on Android.
+  const registerFocus = useContext(FocusScrollContext);
   return (
     <TextInput
+      ref={ref}
       placeholderTextColor="#9ca3af"
       textAlignVertical="center"
       className={`rounded-lg border border-gray-200 px-3 py-2.5 text-base text-gray-900 ${className}`}
       style={{ includeFontPadding: false, lineHeight: 16 }}
+      onFocus={(e) => {
+        registerFocus?.(ref.current);
+        onFocus?.(e);
+      }}
       {...props}
     />
   );

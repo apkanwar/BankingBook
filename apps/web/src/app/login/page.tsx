@@ -15,21 +15,25 @@ export default function LoginPage() {
 
 function LoginForm() {
   const params = useSearchParams();
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<"google" | "apple" | null>(null);
   const hadError = params.get("error") !== null;
 
-  async function signInWithGoogle() {
-    setLoading(true);
+  async function signInWith(provider: "google" | "apple") {
+    setLoading(provider);
     const supabase = createClient();
     const next = params.get("next") ?? "/dashboard";
     const siteUrl = process.env.NEXT_PUBLIC_SITE_URL ?? window.location.origin;
     const { error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
+      provider,
       options: {
         redirectTo: `${siteUrl}/auth/callback?next=${encodeURIComponent(next)}`,
+        // `prompt` is Google-specific; always show its account chooser.
+        ...(provider === "google"
+          ? { queryParams: { prompt: "select_account" } }
+          : {}),
       },
     });
-    if (error) setLoading(false); // otherwise the browser navigates away
+    if (error) setLoading(null); // otherwise the browser navigates away
   }
 
   return (
@@ -38,10 +42,7 @@ function LoginForm() {
         <div className="flex items-center justify-center">
           <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-12 w-auto" />
         </div>
-        <h1 className="mt-6 text-center text-2xl font-bold tracking-tight">
-          Welcome back
-        </h1>
-        <p className="mt-2 text-center text-sm text-gray-500">
+        <p className="mt-4 mb-12 text-center text-sm text-gray-500">
           Sign in to plan every dollar.
         </p>
 
@@ -51,16 +52,41 @@ function LoginForm() {
           </p>
         )}
 
-        <button
-          onClick={signInWithGoogle}
-          disabled={loading}
-          className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl border border-gray-300 bg-white px-4 py-3 text-sm font-semibold text-gray-700 hover:bg-gray-50 disabled:opacity-60"
+        {/* Google's 4-color gradient as a 2px border: gradient fill on the
+            wrapper, padding shows it as a ring, white button sits inside. */}
+        <div
+          className={`mt-6 rounded-xl bg-[linear-gradient(to_right,#4285F4,#34A853,#FBBC05,#EA4335)] p-0.5 transition ${
+            loading !== null ? "opacity-60" : ""
+          }`}
         >
-          <GoogleMark />
-          {loading ? "Redirecting…" : "Continue with Google"}
+          <button
+            onClick={() => signInWith("google")}
+            disabled={loading !== null}
+            className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-white px-4 py-2.75 text-sm font-semibold text-gray-700 transition hover:bg-gray-100"
+          >
+            <GoogleMark />
+            {loading === "google" ? "Redirecting…" : "Continue with Google"}
+          </button>
+        </div>
+
+        <button
+          onClick={() => signInWith("apple")}
+          disabled={loading !== null}
+          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-900 disabled:opacity-60"
+        >
+          <AppleMark />
+          {loading === "apple" ? "Redirecting…" : "Continue with Apple"}
         </button>
       </div>
     </div>
+  );
+}
+
+function AppleMark() {
+  return (
+    <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden>
+      <path d="M17.05 12.04c-.03-2.5 2.04-3.7 2.13-3.76-1.16-1.7-2.97-1.93-3.61-1.96-1.54-.16-3 .9-3.78.9-.78 0-1.98-.88-3.25-.86-1.67.02-3.21.97-4.07 2.47-1.73 3-.44 7.45 1.24 9.89.82 1.19 1.8 2.53 3.08 2.48 1.23-.05 1.7-.8 3.19-.8 1.49 0 1.91.8 3.21.77 1.33-.02 2.17-1.21 2.98-2.41.94-1.38 1.33-2.72 1.35-2.79-.03-.01-2.6-1-2.62-3.96-.02-.01-.22 0-.22-.01M14.6 4.7c.68-.83 1.14-1.98 1.01-3.13-.98.04-2.17.65-2.88 1.48-.63.73-1.18 1.9-1.03 3.02 1.09.08 2.21-.55 2.9-1.37" />
+    </svg>
   );
 }
 

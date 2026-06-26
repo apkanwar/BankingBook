@@ -1,9 +1,12 @@
-import { Image, Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { AVATAR_PRESETS } from '@bankingbook/core';
 
-import { Button, Card, Screen } from '@/components/ui';
-import { GlassCloseButton } from '@/components/glass';
+import { Button, Card, Screen, Sheet } from '@/components/ui';
+import { Avatar } from '@/components/Avatar';
+import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { MerchantRulesCard } from '@/components/MerchantRulesCard';
 import { useAuth } from '@/lib/auth';
 import { useStore } from '@/lib/store';
@@ -12,6 +15,7 @@ export default function Profile() {
   const store = useStore();
   const { signOut } = useAuth();
   const user = store.user;
+  const [pickerOpen, setPickerOpen] = useState(false);
 
   const memberSince = user
     ? new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric' }).format(
@@ -24,20 +28,12 @@ export default function Profile() {
       <View className="flex-row items-center">
         <GlassCloseButton onPress={() => router.back()} />
         <Text className="flex-1 text-center text-2xl font-bold text-gray-900">Profile</Text>
-        <View className="w-10" />
+        <GlassIconButton icon="pencil" onPress={() => setPickerOpen(true)} />
       </View>
 
       <Card>
         <View className="items-center gap-2">
-          {user?.avatarUrl ? (
-            <Image source={{ uri: user.avatarUrl }} className="h-16 w-16 rounded-full" />
-          ) : (
-            <View className="h-16 w-16 items-center justify-center rounded-full bg-amber-100">
-              <Text className="text-2xl font-semibold text-amber-700">
-                {(user?.name ?? '?').charAt(0).toUpperCase()}
-              </Text>
-            </View>
-          )}
+          {user ? <Avatar name={user.avatar} size={72} /> : null}
           <Text className="text-lg font-semibold text-gray-900">{user?.name ?? '—'}</Text>
           <Text className="text-sm text-gray-500">{user?.email ?? ''}</Text>
           <Text className="text-xs text-gray-400">Member since {memberSince}</Text>
@@ -70,6 +66,31 @@ export default function Profile() {
       <MerchantRulesCard />
 
       <Button title="Sign Out" variant="danger" onPress={signOut} />
+
+      <Sheet
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        title="Choose Profile Picture"
+      >
+        <View className="flex-row flex-wrap">
+          {AVATAR_PRESETS.map((preset) => {
+            const selected = user?.avatar === preset;
+            return (
+              <View key={preset} className="w-1/4 items-center py-2">
+                <Pressable
+                  onPress={() => {
+                    store.setAvatar(preset);
+                    setPickerOpen(false);
+                  }}
+                  className={`rounded-full border-2 ${selected ? 'border-brand' : 'border-transparent'}`}
+                >
+                  <Avatar name={preset} size={60} />
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      </Sheet>
     </Screen>
   );
 }

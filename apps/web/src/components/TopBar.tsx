@@ -86,7 +86,7 @@ export function TopBar() {
       <div className="flex items-center gap-2">
         <button
           onClick={() => setShowNotifs(true)}
-          className="relative rounded-lg border border-gray-200 p-2 hover:bg-gray-50"
+          className="relative rounded-lg border border-gray-200 p-2 hover:bg-gray-100"
           aria-label="Notifications"
         >
           <Bell className="h-4 w-4" />

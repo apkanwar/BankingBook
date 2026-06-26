@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { monthSummary } from "@bankingbook/core";
+import { monthSummary, toAvatarPreset } from "@bankingbook/core";
 import type { MerchantRule } from "./import-transactions";
 import {
   db,
@@ -127,7 +127,7 @@ export interface AppNotification {
 export interface AppUser {
   name: string;
   email: string;
-  avatarUrl: string | null;
+  avatar: string; // preset name (see AVATAR_PRESETS)
   memberSince: string; // ISO timestamp
 }
 
@@ -227,6 +227,7 @@ interface Store {
   setMonth: (m: number) => void;
 
   user: AppUser | null;
+  setAvatar: (avatar: string) => void;
   availableYears: number[];
   availableMonths: number[];
 
@@ -345,7 +346,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setUser({
         name: raw.identity.name,
         email: raw.identity.email,
-        avatarUrl: raw.identity.avatarUrl,
+        avatar: toAvatarPreset(raw.profile?.avatar),
         memberSince: raw.identity.createdAt,
       });
 
@@ -721,6 +722,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setYear,
       setMonth,
       user,
+      setAvatar: (avatar) => {
+        setUser((u) => (u ? { ...u, avatar } : u));
+        if (uoid) pUpdateProfile(supabase, uoid, { avatar });
+      },
       availableYears,
       availableMonths,
       merchantRules,

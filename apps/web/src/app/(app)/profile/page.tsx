@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
+import Image from "next/image";
 import { Trash2, ChevronDown } from "lucide-react";
+import { AVATAR_PRESETS, toAvatarPreset } from "@bankingbook/core";
 import { Card } from "@/components/Card";
 import { Combobox } from "@/components/Combobox";
 import { inputClass, iconDelete } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
 
 export default function Profile() {
-  const { user } = useStore();
+  const { user, setAvatar } = useStore();
   const memberSince = user
     ? new Intl.DateTimeFormat("en-CA", {
         month: "long",
@@ -22,12 +24,46 @@ export default function Profile() {
 
       <Card>
         <div className="flex flex-col items-center gap-3 text-center">
-          <Avatar name={user?.name ?? ""} src={user?.avatarUrl ?? null} />
+          <Image
+            src={`/profile/${toAvatarPreset(user?.avatar)}.png`}
+            alt={user?.name ?? "Profile"}
+            width={72}
+            height={72}
+            className="h-18 w-18 rounded-full"
+          />
           <div>
             <div className="text-lg font-semibold">{user?.name ?? "—"}</div>
             <div className="text-sm text-gray-500">{user?.email ?? ""}</div>
           </div>
           <span className="text-xs text-gray-400">Member since {memberSince}</span>
+        </div>
+      </Card>
+
+      <Card title="Profile Picture">
+        <div className="flex flex-wrap gap-4">
+          {AVATAR_PRESETS.map((preset) => {
+            const selected = user?.avatar === preset;
+            return (
+              <button
+                key={preset}
+                onClick={() => setAvatar(preset)}
+                aria-label={`Use ${preset} avatar`}
+                className={`rounded-full border-2 transition ${
+                  selected
+                    ? "border-brand"
+                    : "border-transparent hover:border-gray-200"
+                }`}
+              >
+                <Image
+                  src={`/profile/${preset}.png`}
+                  alt={preset}
+                  width={56}
+                  height={56}
+                  className="h-14 w-14 rounded-full"
+                />
+              </button>
+            );
+          })}
         </div>
       </Card>
 
@@ -162,28 +198,3 @@ function MerchantRules() {
   );
 }
 
-function Avatar({ name, src }: { name: string; src: string | null }) {
-  const [failed, setFailed] = useState(false);
-  const initial = name.trim().charAt(0).toUpperCase() || "?";
-
-  if (src && !failed) {
-    return (
-      // eslint-disable-next-line @next/next/no-img-element
-      <img
-        src={src}
-        alt={name}
-        width={64}
-        height={64}
-        onError={() => setFailed(true)}
-        referrerPolicy="no-referrer"
-        className="h-16 w-16 rounded-full object-cover"
-      />
-    );
-  }
-
-  return (
-    <span className="flex h-16 w-16 items-center justify-center rounded-full bg-amber-100 text-2xl font-semibold text-amber-700">
-      {initial}
-    </span>
-  );
-}

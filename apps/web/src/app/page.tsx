@@ -1,6 +1,7 @@
 import Link from "next/link";
 import Image from "next/image";
 import { Target, Upload, Smartphone } from "lucide-react";
+import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
 
 const FEATURES = [
@@ -32,8 +33,12 @@ export default async function Landing() {
     (meta.full_name as string) ||
     (meta.name as string) ||
     (user?.email ? user.email.split("@")[0]! : "");
-  const avatarUrl =
-    (meta.avatar_url as string) || (meta.picture as string) || null;
+
+  // The avatar is a preset stored on the profile (no longer the Google photo).
+  const { data: profile } = user
+    ? await supabase.from("profiles").select("avatar").eq("id", user.id).maybeSingle()
+    : { data: null };
+  const avatar = toAvatarPreset(profile?.avatar as string | undefined);
 
   return (
     <div className="flex min-h-screen flex-col">
@@ -47,21 +52,13 @@ export default async function Landing() {
               href="/dashboard"
               className="flex items-center gap-2 rounded-full border border-gray-200 bg-white py-1 pl-1 pr-3 shadow-sm hover:bg-gray-50"
             >
-              {avatarUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img
-                  src={avatarUrl}
-                  alt={name}
-                  width={32}
-                  height={32}
-                  referrerPolicy="no-referrer"
-                  className="h-8 w-8 rounded-full object-cover"
-                />
-              ) : (
-                <span className="flex h-8 w-8 items-center justify-center rounded-full bg-amber-100 text-sm font-semibold text-amber-700">
-                  {name.charAt(0).toUpperCase() || "?"}
-                </span>
-              )}
+              <Image
+                src={`/profile/${avatar}.png`}
+                alt={name}
+                width={32}
+                height={32}
+                className="h-8 w-8 rounded-full"
+              />
               <span className="text-sm font-semibold">{name}</span>
             </Link>
           ) : (

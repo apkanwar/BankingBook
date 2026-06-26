@@ -5,8 +5,10 @@ import {
   useState,
   type ReactNode,
 } from "react";
+import { Platform } from "react-native";
 import * as WebBrowser from "expo-web-browser";
 import * as Linking from "expo-linking";
+import * as AppleAuthentication from "expo-apple-authentication";
 import type { Session } from "@supabase/supabase-js";
 import { supabase } from "./supabase/client";
 
@@ -17,6 +19,7 @@ interface AuthValue {
   session: Session | null;
   loading: boolean;
   signInWithGoogle: () => Promise<void>;
+  signInWithApple: () => Promise<void>;
   signOut: () => Promise<void>;
 }
 
@@ -37,19 +40,31 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, []);
 
-  async function signInWithGoogle() {
-    // Deep link back into the app: bankingbook://auth/callback. This must be in
-    // Supabase Auth → URL Configuration → Redirect URLs.
+  // Shared web OAuth flow (Google always; Apple on Android, where there's no
+  // native Sign in with Apple). Returns via the bankingbook://auth/callback deep
+  // link, which must be in Supabase → Auth → URL Configuration → Redirect URLs.
+  async function oauthSignIn(
+    provider: "google" | "apple",
+    queryParams?: Record<string, string>,
+  ) {
     const redirectTo = Linking.createURL("auth/callback");
     const { data, error } = await supabase.auth.signInWithOAuth({
-      provider: "google",
-      options: { redirectTo, skipBrowserRedirect: true },
+      provider,
+      options: {
+        redirectTo,
+        skipBrowserRedirect: true,
+        ...(queryParams ? { queryParams } : {}),
+      },
     });
     if (error) throw error;
 
     const result = await WebBrowser.openAuthSessionAsync(data.url, redirectTo);
     if (result.type !== "success") return;
     await createSessionFromUrl(result.url);
+  }
+
+  function signInWithGoogle() {
+    return oauthSignIn("google", { prompt: "select_account" });
   }
 
   /** Handle both PKCE (?code=) and implicit (#access_token=) redirect shapes. */
@@ -70,12 +85,37 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  /** Sign in with Apple — native sheet on iOS, web OAuth elsewhere (Android), so
+   *  users who switch ecosystems can still use their Apple ID. */
+  async function signInWithApple() {
+    if (Platform.OS !== "ios") {
+      await oauthSignIn("apple");
+      return;
+    }
+    const credential = await AppleAuthentication.signInAsync({
+      requestedScopes: [
+        AppleAuthentication.AppleAuthenticationScope.FULL_NAME,
+        AppleAuthentication.AppleAuthenticationScope.EMAIL,
+      ],
+    });
+    if (!credential.identityToken) {
+      throw new Error("No identity token returned from Apple.");
+    }
+    const { error } = await supabase.auth.signInWithIdToken({
+      provider: "apple",
+      token: credential.identityToken,
+    });
+    if (error) throw error;
+  }
+
   async function signOut() {
     await supabase.auth.signOut();
   }
 
   return (
-    <Ctx.Provider value={{ session, loading, signInWithGoogle, signOut }}>
+    <Ctx.Provider
+      value={{ session, loading, signInWithGoogle, signInWithApple, signOut }}
+    >
       {children}
     </Ctx.Provider>
   );

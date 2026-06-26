@@ -105,6 +105,7 @@ export interface DbProfile {
   id: string;
   default_savings_percent: number;
   auto_sweep_remaining: boolean;
+  avatar: string;
   merchant_rules?: DbMerchantRule[];
 }
 
@@ -129,7 +130,6 @@ export const monthFirst = (monthKey: string) => `${monthKey}-01`;
 export interface AuthIdentity {
   email: string;
   name: string;
-  avatarUrl: string | null;
   createdAt: string; // ISO timestamp of account creation
 }
 
@@ -163,7 +163,6 @@ export async function fetchAll(client: Db): Promise<RawData | null> {
       (meta.full_name as string) ||
       (meta.name as string) ||
       (user.email ? user.email.split("@")[0]! : "Member"),
-    avatarUrl: (meta.avatar_url as string) || (meta.picture as string) || null,
     createdAt: user.created_at,
   };
 
@@ -467,6 +466,7 @@ export function pUpdateProfile(
   userId: string,
   patch: {
     merchant_rules?: DbMerchantRule[];
+    avatar?: string;
   },
 ) {
   void s.from("profiles").update(patch).eq("id", userId).then(log("profile.update"));

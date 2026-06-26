@@ -1,10 +1,22 @@
+import { useEffect } from 'react';
 import { Stack } from 'expo-router';
+import * as SplashScreen from 'expo-splash-screen';
 
-import { BudgetProvider } from '@/lib/store';
+import { BudgetProvider, useStore } from '@/lib/store';
+
+/** Keep the native splash up until the budget store has hydrated. */
+function SplashHider() {
+  const { loading } = useStore();
+  useEffect(() => {
+    if (!loading) SplashScreen.hideAsync();
+  }, [loading]);
+  return null;
+}
 
 export default function AppLayout() {
   return (
     <BudgetProvider>
+      <SplashHider />
       <Stack screenOptions={{ headerShown: false }}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen

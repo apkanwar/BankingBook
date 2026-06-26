@@ -1,24 +1,39 @@
 import { useState } from 'react';
-import { ActivityIndicator, Image, Pressable, Text, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
+import * as AppleAuthentication from 'expo-apple-authentication';
 
 import { useAuth } from '@/lib/auth';
 
 export default function Login() {
-  const { signInWithGoogle } = useAuth();
-  const [busy, setBusy] = useState(false);
+  const { signInWithGoogle, signInWithApple } = useAuth();
+  const [busy, setBusy] = useState<'google' | 'apple' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  async function onSignIn() {
+  async function run(kind: 'google' | 'apple', fn: () => Promise<void>) {
     setError(null);
-    setBusy(true);
+    setBusy(kind);
     try {
-      await signInWithGoogle();
+      await fn();
     } catch (e) {
+      // Apple's native sheet throws ERR_REQUEST_CANCELED when the user dismisses
+      // it — that's not an error worth surfacing.
+      if (e && typeof e === 'object' && 'code' in e && e.code === 'ERR_REQUEST_CANCELED') {
+        return;
+      }
       setError(e instanceof Error ? e.message : 'Sign-in failed');
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   }
 
@@ -34,22 +49,59 @@ export default function Login() {
           Zero-based budgeting that makes every dollar count.
         </Text>
 
-        <Pressable
-          onPress={onSignIn}
-          disabled={busy}
-          className="w-full flex-row items-center justify-center gap-2 rounded-xl bg-brand px-5 py-3.5 active:opacity-80"
-        >
-          {busy ? (
-            <ActivityIndicator color="#1f2933" />
-          ) : (
-            <>
-              <Ionicons name="logo-google" size={18} color="#1f2933" />
-              <Text className="text-base font-semibold text-brand-dark">
-                Continue with Google
-              </Text>
-            </>
-          )}
-        </Pressable>
+        {/* Google's 4-color gradient as a 2px border (react-native-svg draws the
+            ring; the white button sits on top), matching the web login. */}
+        <View className="w-full" style={{ padding: 2 }}>
+          <Svg style={StyleSheet.absoluteFill}>
+            <Defs>
+              <SvgLinearGradient id="googleGrad" x1="0" y1="0" x2="1" y2="0">
+                <Stop offset="0" stopColor="#4285F4" />
+                <Stop offset="0.33" stopColor="#34A853" />
+                <Stop offset="0.66" stopColor="#FBBC05" />
+                <Stop offset="1" stopColor="#EA4335" />
+              </SvgLinearGradient>
+            </Defs>
+            <Rect x="0" y="0" width="100%" height="100%" rx="12" ry="12" fill="url(#googleGrad)" />
+          </Svg>
+          <Pressable
+            onPress={() => run('google', signInWithGoogle)}
+            disabled={busy !== null}
+            className="w-full flex-row items-center justify-center gap-2 rounded-[10px] bg-white px-5 py-3.5 active:bg-gray-50"
+          >
+            {busy !== null ? (
+              <ActivityIndicator color="#374151" />
+            ) : (
+              <>
+                <Image
+                  source={require('../../assets/google_logo.png')}
+                  style={{ width: 18, height: 18 }}
+                />
+                <Text className="text-base font-semibold text-gray-700">
+                  Continue with Google
+                </Text>
+              </>
+            )}
+          </Pressable>
+        </View>
+
+        {Platform.OS === 'ios' ? (
+          <AppleAuthentication.AppleAuthenticationButton
+            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+            cornerRadius={12}
+            style={{ width: '100%', height: 50 }}
+            onPress={() => run('apple', signInWithApple)}
+          />
+        ) : (
+          <Pressable
+            onPress={() => run('apple', signInWithApple)}
+            disabled={busy !== null}
+            className="w-full flex-row items-center justify-center gap-2 rounded-xl bg-black px-5 py-4 active:opacity-80"
+          >
+            <Ionicons name="logo-apple" size={18} color="#ffffff" />
+            <Text className="text-base font-semibold text-white">Continue with Apple</Text>
+          </Pressable>
+        )}
 
         {error ? (
           <Text className="mt-3 text-center text-sm text-red-500">{error}</Text>
