@@ -5,6 +5,8 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
+const PRIVACY_POLICY_URL = "https://www.rezpoint.xyz/projects/bankingbook/privacy-policy";
+
 export default function LoginPage() {
   return (
     <Suspense>
@@ -37,47 +39,62 @@ function LoginForm() {
   }
 
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center px-6">
-      <div className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
-        <div className="flex items-center justify-center">
-          <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-12 w-auto" />
-        </div>
-        <p className="mt-4 mb-12 text-center text-sm text-gray-500">
-          Sign in to plan every dollar.
-        </p>
-
-        {hadError && (
-          <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-center text-sm text-red-600">
-            Sign-in failed. Please try again.
+    <div className="flex min-h-screen flex-col items-center px-6 py-8">
+      <div className="flex w-full flex-1 items-center justify-center">
+        <div className="w-full max-w-sm rounded-2xl border border-gray-200 bg-white p-8 shadow-sm">
+          <div className="flex items-center justify-center">
+            <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-12 w-auto" />
+          </div>
+          <p className="mt-4 mb-12 text-center text-sm text-gray-500">
+            Sign in to plan every dollar.
           </p>
-        )}
 
-        {/* Google's 4-color gradient as a 2px border: gradient fill on the
-            wrapper, padding shows it as a ring, white button sits inside. */}
-        <div
-          className={`mt-6 rounded-xl bg-[linear-gradient(to_right,#4285F4,#34A853,#FBBC05,#EA4335)] p-0.5 transition ${
-            loading !== null ? "opacity-60" : ""
-          }`}
-        >
-          <button
-            onClick={() => signInWith("google")}
-            disabled={loading !== null}
-            className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-white px-4 py-2.75 text-sm font-semibold text-gray-700 transition hover:bg-gray-100"
+          {hadError && (
+            <p className="mt-4 rounded-lg bg-red-50 px-3 py-2 text-center text-sm text-red-600">
+              Sign-in failed. Please try again.
+            </p>
+          )}
+
+          {/* Google's 4-color gradient as a 2px border: gradient fill on the
+              wrapper, padding shows it as a ring, white button sits inside. */}
+          <div
+            className={`mt-6 rounded-xl bg-[linear-gradient(to_right,#4285F4,#34A853,#FBBC05,#EA4335)] p-0.5 transition ${
+              loading !== null ? "opacity-60" : ""
+            }`}
           >
-            <GoogleMark />
-            {loading === "google" ? "Redirecting…" : "Continue with Google"}
+            <button
+              onClick={() => signInWith("google")}
+              disabled={loading !== null}
+              className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-white px-4 py-2.75 text-sm font-semibold text-gray-700 transition hover:bg-gray-100"
+            >
+              <GoogleMark />
+              {loading === "google" ? "Redirecting…" : "Continue with Google"}
+            </button>
+          </div>
+
+          <button
+            onClick={() => signInWith("apple")}
+            disabled={loading !== null}
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-900 disabled:opacity-60"
+          >
+            <AppleMark />
+            {loading === "apple" ? "Redirecting…" : "Continue with Apple"}
           </button>
         </div>
-
-        <button
-          onClick={() => signInWith("apple")}
-          disabled={loading !== null}
-          className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-900 disabled:opacity-60"
-        >
-          <AppleMark />
-          {loading === "apple" ? "Redirecting…" : "Continue with Apple"}
-        </button>
       </div>
+
+      <p className="max-w-sm text-center text-xs leading-5 text-gray-500">
+        By signing in, you agree to our{" "}
+        <a
+          href={PRIVACY_POLICY_URL}
+          target="_blank"
+          rel="noreferrer"
+          className="font-medium text-gray-700 underline underline-offset-2"
+        >
+          Privacy Policy
+        </a>
+        .
+      </p>
     </div>
   );
 }

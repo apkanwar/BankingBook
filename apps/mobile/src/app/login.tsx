@@ -12,8 +12,11 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
 import * as AppleAuthentication from 'expo-apple-authentication';
+import * as WebBrowser from 'expo-web-browser';
 
 import { useAuth } from '@/lib/auth';
+
+const PRIVACY_POLICY_URL = 'https://www.rezpoint.xyz/projects/bankingbook/privacy-policy';
 
 export default function Login() {
   const { signInWithGoogle, signInWithApple } = useAuth();
@@ -37,75 +40,93 @@ export default function Login() {
     }
   }
 
+  function openPrivacyPolicy() {
+    void WebBrowser.openBrowserAsync(PRIVACY_POLICY_URL);
+  }
+
   return (
     <SafeAreaView className="flex-1 bg-white">
-      <View className="flex-1 items-center justify-center gap-3 px-8">
-        <Image
-          source={require('../../assets/images/logo.png')}
-          style={{ width: 240, height: 80 }}
-          resizeMode="contain"
-        />
-        <Text className="mb-8 text-center text-base text-gray-500">
-          Zero-based budgeting that makes every dollar count.
-        </Text>
+      <View className="flex-1 px-8 pb-4">
+        <View className="flex-1 items-center justify-center gap-3">
+          <Image
+            source={require('../../assets/images/logo.png')}
+            style={{ width: 240, height: 80 }}
+            resizeMode="contain"
+          />
+          <Text className="mb-8 text-center text-base text-gray-500">
+            Zero-based budgeting that makes every dollar count.
+          </Text>
 
-        {/* Google's 4-color gradient as a 2px border (react-native-svg draws the
-            ring; the white button sits on top), matching the web login. */}
-        <View className="w-full" style={{ padding: 2 }}>
-          <Svg style={StyleSheet.absoluteFill}>
-            <Defs>
-              <SvgLinearGradient id="googleGrad" x1="0" y1="0" x2="1" y2="0">
-                <Stop offset="0" stopColor="#4285F4" />
-                <Stop offset="0.33" stopColor="#34A853" />
-                <Stop offset="0.66" stopColor="#FBBC05" />
-                <Stop offset="1" stopColor="#EA4335" />
-              </SvgLinearGradient>
-            </Defs>
-            <Rect x="0" y="0" width="100%" height="100%" rx="12" ry="12" fill="url(#googleGrad)" />
-          </Svg>
-          <Pressable
-            onPress={() => run('google', signInWithGoogle)}
-            disabled={busy !== null}
-            className="w-full flex-row items-center justify-center gap-2 rounded-[10px] bg-white px-5 py-3.5 active:bg-gray-50"
-          >
-            {busy !== null ? (
-              <ActivityIndicator color="#374151" />
-            ) : (
-              <>
-                <Image
-                  source={require('../../assets/google_logo.png')}
-                  style={{ width: 18, height: 18 }}
-                />
-                <Text className="text-base font-semibold text-gray-700">
-                  Continue with Google
-                </Text>
-              </>
-            )}
-          </Pressable>
+          {/* Google's 4-color gradient as a 2px border (react-native-svg draws the
+              ring; the white button sits on top), matching the web login. */}
+          <View className="w-full" style={{ padding: 2 }}>
+            <Svg style={StyleSheet.absoluteFill}>
+              <Defs>
+                <SvgLinearGradient id="googleGrad" x1="0" y1="0" x2="1" y2="0">
+                  <Stop offset="0" stopColor="#4285F4" />
+                  <Stop offset="0.33" stopColor="#34A853" />
+                  <Stop offset="0.66" stopColor="#FBBC05" />
+                  <Stop offset="1" stopColor="#EA4335" />
+                </SvgLinearGradient>
+              </Defs>
+              <Rect x="0" y="0" width="100%" height="100%" rx="12" ry="12" fill="url(#googleGrad)" />
+            </Svg>
+            <Pressable
+              onPress={() => run('google', signInWithGoogle)}
+              disabled={busy !== null}
+              className="w-full flex-row items-center justify-center gap-2 rounded-[10px] bg-white px-5 py-3.5 active:bg-gray-50"
+            >
+              {busy !== null ? (
+                <ActivityIndicator color="#374151" />
+              ) : (
+                <>
+                  <Image
+                    source={require('../../assets/google_logo.png')}
+                    style={{ width: 18, height: 18 }}
+                  />
+                  <Text className="text-base font-semibold text-gray-700">
+                    Continue with Google
+                  </Text>
+                </>
+              )}
+            </Pressable>
+          </View>
+
+          {Platform.OS === 'ios' ? (
+            <AppleAuthentication.AppleAuthenticationButton
+              buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+              buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
+              cornerRadius={12}
+              style={{ width: '100%', height: 50 }}
+              onPress={() => run('apple', signInWithApple)}
+            />
+          ) : (
+            <Pressable
+              onPress={() => run('apple', signInWithApple)}
+              disabled={busy !== null}
+              className="w-full flex-row items-center justify-center gap-2 rounded-xl bg-black px-5 py-4 active:opacity-80"
+            >
+              <Ionicons name="logo-apple" size={18} color="#ffffff" />
+              <Text className="text-base font-semibold text-white">Continue with Apple</Text>
+            </Pressable>
+          )}
+
+          {error ? (
+            <Text className="mt-3 text-center text-sm text-red-500">{error}</Text>
+          ) : null}
         </View>
 
-        {Platform.OS === 'ios' ? (
-          <AppleAuthentication.AppleAuthenticationButton
-            buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
-            buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.BLACK}
-            cornerRadius={12}
-            style={{ width: '100%', height: 50 }}
-            onPress={() => run('apple', signInWithApple)}
-          />
-        ) : (
-          <Pressable
-            onPress={() => run('apple', signInWithApple)}
-            disabled={busy !== null}
-            className="w-full flex-row items-center justify-center gap-2 rounded-xl bg-black px-5 py-4 active:opacity-80"
+        <Text className="text-center text-xs leading-5 text-gray-500">
+          By signing in, you agree to our{' '}
+          <Text
+            accessibilityRole="link"
+            className="font-medium text-gray-700 underline"
+            onPress={openPrivacyPolicy}
           >
-            <Ionicons name="logo-apple" size={18} color="#ffffff" />
-            <Text className="text-base font-semibold text-white">Continue with Apple</Text>
-          </Pressable>
-        )}
-
-        {error ? (
-          <Text className="mt-3 text-center text-sm text-red-500">{error}</Text>
-        ) : null}
+            Privacy Policy
+          </Text>
+          .
+        </Text>
       </View>
     </SafeAreaView>
   );
