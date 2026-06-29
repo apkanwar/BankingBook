@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ExpenseModal } from "./ExpenseModal";
 import { IncomeModal } from "./IncomeModal";
@@ -31,6 +31,21 @@ export function TopBar() {
   const open = (m: AddModal) => {
     setModal(m);
     setMenuOpen(false);
+  };
+
+  // Step one month at a time, rolling the year over at the boundaries.
+  const stepMonth = (delta: number) => {
+    let m = store.month + delta;
+    let y = store.year;
+    if (m < 1) {
+      m = 12;
+      y -= 1;
+    } else if (m > 12) {
+      m = 1;
+      y += 1;
+    }
+    if (y !== store.year) store.setYear(y);
+    store.setMonth(m);
   };
 
   // Global add shortcuts: ⌘/Ctrl + Shift + E / I / P, and U to import.
@@ -81,6 +96,20 @@ export function TopBar() {
             </option>
           ))}
         </select>
+        <button
+          onClick={() => stepMonth(-1)}
+          className="rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100"
+          aria-label="Previous month"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <button
+          onClick={() => stepMonth(1)}
+          className="rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100"
+          aria-label="Next month"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
       </div>
 
       <div className="flex items-center gap-2">

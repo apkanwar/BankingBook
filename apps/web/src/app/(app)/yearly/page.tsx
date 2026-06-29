@@ -21,16 +21,42 @@ export default function Yearly() {
     color: categoryColor(store.categories, c.category),
   }));
 
+  const isCurrentYear = store.year === new Date().getFullYear();
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight">
-          {store.year} Overview
-        </h1>
-        <p className="text-sm text-gray-500">
-          Year-to-date across {monthly.length}{" "}
-          {monthly.length === 1 ? "month" : "months"}
-        </p>
+      <div className="flex items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold tracking-tight">
+            {store.year} Overview
+          </h1>
+          <p className="text-sm text-gray-500">
+            {store.yearToDate && isCurrentYear ? "Year-to-date" : "Full year"}{" "}
+            across {monthly.length}{" "}
+            {monthly.length === 1 ? "month" : "months"}
+          </p>
+        </div>
+
+        {isCurrentYear && (
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-600 select-none">
+            Full Year View
+            <button
+              type="button"
+              role="switch"
+              aria-checked={!store.yearToDate}
+              onClick={() => store.setYearToDate(!store.yearToDate)}
+              className={`relative h-6 w-11 rounded-full transition ${
+                store.yearToDate ? "bg-gray-200" : "bg-brand"
+              }`}
+            >
+              <span
+                className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
+                  store.yearToDate ? "" : "translate-x-5"
+                }`}
+              />
+            </button>
+          </label>
+        )}
       </div>
 
       {monthly.length === 0 ? (
