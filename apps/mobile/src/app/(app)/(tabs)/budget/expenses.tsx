@@ -17,8 +17,11 @@ export default function Expenses() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
+  const [sortAsc, setSortAsc] = useState(true); // start → end of month
 
-  const rows = [...store.monthExpenseRows].sort((a, b) => b.date.localeCompare(a.date));
+  const rows = [...store.monthExpenseRows].sort((a, b) =>
+    sortAsc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
+  );
   const total = rows.reduce((s, e) => s + e.amount, 0);
   const q = search.trim().toLowerCase();
   const filtered = q
@@ -109,21 +112,33 @@ export default function Expenses() {
       </Text>
 
       {rows.length > 0 ? (
-        <View className="flex-row items-center gap-2 rounded-lg border border-gray-200 bg-white px-3">
-          <Ionicons name="search" size={16} color="#9ca3af" />
-          <TextInput
-            value={search}
-            onChangeText={setSearch}
-            placeholder="Search expenses"
-            placeholderTextColor="#9ca3af"
-            className="flex-1 py-2.5 text-base text-gray-900"
-            style={{ lineHeight: 16 }}
-          />
-          {search ? (
-            <Pressable onPress={() => setSearch('')} hitSlop={8}>
-              <Ionicons name="close-circle" size={18} color="#d1d5db" />
-            </Pressable>
-          ) : null}
+        <View className="flex-row items-center gap-2">
+          <View className="flex-1 flex-row items-center gap-2 rounded-lg border border-gray-200 bg-white px-3">
+            <Ionicons name="search" size={16} color="#9ca3af" />
+            <TextInput
+              value={search}
+              onChangeText={setSearch}
+              placeholder="Search expenses"
+              placeholderTextColor="#9ca3af"
+              className="flex-1 py-2.5 text-base text-gray-900"
+              style={{ lineHeight: 16 }}
+            />
+            {search ? (
+              <Pressable onPress={() => setSearch('')} hitSlop={8}>
+                <Ionicons name="close-circle" size={18} color="#d1d5db" />
+              </Pressable>
+            ) : null}
+          </View>
+          <Pressable
+            onPress={() => setSortAsc((s) => !s)}
+            hitSlop={6}
+            className="h-10 flex-row items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 active:opacity-70"
+          >
+            <Ionicons name="swap-vertical" size={16} color="#6b7280" />
+            <Text className="text-xs text-gray-600">
+              {sortAsc ? 'Oldest' : 'Newest'}
+            </Text>
+          </Pressable>
         </View>
       ) : null}
 

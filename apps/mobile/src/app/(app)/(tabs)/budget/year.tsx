@@ -1,4 +1,4 @@
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { formatCAD, formatPercent } from '@bankingbook/ui';
@@ -12,6 +12,7 @@ export default function Yearly() {
   const router = useRouter();
   const { totals, categoryTotals, monthly } = store.yearSummary;
 
+  const isCurrentYear = store.year === new Date().getFullYear();
   const savingsRate = totals.income ? (totals.savings / totals.income) * 100 : 0;
   const expenseRate = totals.income ? (totals.expenses / totals.income) * 100 : 0;
   const donut = categoryTotals.map((c) => ({
@@ -32,9 +33,22 @@ export default function Yearly() {
           <Ionicons name="chevron-forward" size={20} color="#6b7280" />
         </Pressable>
       </View>
-      <Text className="text-sm text-gray-500">
-        Year-to-date across {monthly.length} {monthly.length === 1 ? 'month' : 'months'}
-      </Text>
+      <View className="flex-row items-center justify-between">
+        <Text className="text-sm text-gray-500">
+          {store.yearToDate && isCurrentYear ? 'Year-to-date' : 'Full year'} across{' '}
+          {monthly.length} {monthly.length === 1 ? 'month' : 'months'}
+        </Text>
+        {isCurrentYear ? (
+          <View className="flex-row items-center gap-2">
+            <Text className="text-sm font-medium text-gray-600">Full Year</Text>
+            <Switch
+              value={!store.yearToDate}
+              onValueChange={(on) => store.setYearToDate(!on)}
+              trackColor={{ true: '#f5b301' }}
+            />
+          </View>
+        ) : null}
+      </View>
 
       {monthly.length === 0 ? (
         <Card>

@@ -1,7 +1,7 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { Pencil, Trash2 } from "lucide-react";
+import { ArrowDownUp, Pencil, Trash2 } from "lucide-react";
 import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { ExpenseModal } from "@/components/ExpenseModal";
@@ -107,6 +107,7 @@ export default function Expenses() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
+  const [sortAsc, setSortAsc] = useState(true); // start → end of month
 
   const rows = store.monthExpenseRows;
   const total = rows.reduce((s, e) => s + e.amount, 0);
@@ -117,10 +118,11 @@ export default function Expenses() {
           e.description.toLowerCase().includes(q) || e.category.toLowerCase().includes(q),
       )
     : rows;
-  const sortDesc = (a: ExpenseRow, b: ExpenseRow) => b.date.localeCompare(a.date);
-  const recurring = filtered.filter((e) => e.type === "recurring").sort(sortDesc);
-  const oneTime = filtered.filter((e) => e.type === "one_time").sort(sortDesc);
-  const plan = filtered.filter((e) => e.type === "plan").sort(sortDesc);
+  const cmp = (a: ExpenseRow, b: ExpenseRow) =>
+    sortAsc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+  const recurring = filtered.filter((e) => e.type === "recurring").sort(cmp);
+  const oneTime = filtered.filter((e) => e.type === "one_time").sort(cmp);
+  const plan = filtered.filter((e) => e.type === "plan").sort(cmp);
 
   // Flat display order (matches Section render order) for shift-range select.
   const orderedIds = [...recurring, ...oneTime, ...plan].map((r) => r.id);
@@ -198,6 +200,14 @@ export default function Expenses() {
               placeholder="Search"
               className="w-56 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none bg-white"
             />
+            <button
+              onClick={() => setSortAsc((s) => !s)}
+              className={`${btnSecondary} inline-flex items-center gap-1.5`}
+              aria-label="Toggle date order"
+            >
+              <ArrowDownUp className="h-4 w-4" />
+              {sortAsc ? "Oldest first" : "Newest first"}
+            </button>
             {selecting ? (
               <>
                 <button onClick={toggleAll} className={btnSecondary}>

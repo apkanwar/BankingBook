@@ -45,7 +45,9 @@ export interface MonthSummary {
 export function monthSummary(m: MonthInputs): MonthSummary {
   const targetSavings = round2(m.income * (m.savingsPercent / 100));
   const expenseBudget = round2(m.income - targetSavings);
-  const spendableLeft = round2(expenseBudget - m.expenses);
+  // `|| 0` collapses negative zero (a sub-cent float overage that rounds to
+  // 0.00) to a clean positive 0, so it never renders as "-$0.00".
+  const spendableLeft = round2(expenseBudget - m.expenses) || 0;
   const sweep = Math.max(0, spendableLeft);
   const actualSavings = round2(m.explicitSavings + sweep);
   return {
@@ -55,7 +57,8 @@ export function monthSummary(m: MonthInputs): MonthSummary {
     sweep,
     actualSavings,
     savingsRate: m.income ? round2((actualSavings / m.income) * 100) : 0,
-    onTrack: m.expenses <= expenseBudget,
+    // Tied to the rounded value so a displayed 0.00 always reads as on-track.
+    onTrack: spendableLeft >= 0,
   };
 }
 

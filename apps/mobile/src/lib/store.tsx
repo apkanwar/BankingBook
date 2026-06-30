@@ -236,6 +236,11 @@ interface Store {
   availableYears: number[];
   availableMonths: number[];
 
+  /** Yearly view: when true (and viewing the current year), the rollup spans
+   *  Jan → current month only, instead of all 12 months. */
+  yearToDate: boolean;
+  setYearToDate: (v: boolean) => void;
+
   merchantRules: MerchantRule[];
   addMerchantRule: (rule: Omit<MerchantRule, "id">) => void;
   deleteMerchantRule: (id: string) => void;
@@ -326,6 +331,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<AppUser | null>(null);
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
+  const [yearToDate, setYearToDate] = useState(true);
   const [defaultSavingsPercent, setDefaultSavingsPercent] = useState(50);
   const [merchantRules, setMerchantRules] = useState<MerchantRule[]>([]);
   const [savingsOverrides, setSavingsOverrides] = useState<
@@ -671,7 +677,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     let yIncome = 0;
     let yExpenses = 0;
     let ySavings = 0;
-    for (let m = 1; m <= 12; m++) {
+    // Year-to-date stops at the current month when viewing the current year;
+    // otherwise the rollup spans the whole year.
+    const lastMonth =
+      yearToDate && year === currentYear ? new Date().getMonth() + 1 : 12;
+    for (let m = 1; m <= lastMonth; m++) {
       const mk = `${year}-${pad(m)}`;
       const inc = incomeForMonth(mk);
       const rows = expenseRowsForMonth(mk);
@@ -737,6 +747,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       },
       availableYears,
       availableMonths,
+      yearToDate,
+      setYearToDate,
       merchantRules,
       addMerchantRule: (rule) => {
         const next = [...merchantRules, { id: uid(), ...rule }];
@@ -1273,7 +1285,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     };
   }, [
     supabase, authId, loading, user, merchantRules,
-    year, month, monthKey, defaultSavingsPercent, savingsOverrides,
+    year, month, monthKey, yearToDate, defaultSavingsPercent, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
   ]);
 
