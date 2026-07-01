@@ -21,6 +21,7 @@ interface AuthValue {
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signOut: () => Promise<void>;
+  deleteAccount: () => Promise<void>;
 }
 
 const Ctx = createContext<AuthValue | null>(null);
@@ -112,9 +113,27 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     await supabase.auth.signOut();
   }
 
+  /** Permanently delete the signed-in user and all their data, then sign out.
+   *  The `delete_account` RPC (SECURITY DEFINER) removes the auth.users row,
+   *  which cascades to every table the user owns. We clear the now-dead session
+   *  locally (`scope:'local'` — no server round-trip for a deleted user), which
+   *  flips `session` to null and sends the app back to the login screen. */
+  async function deleteAccount() {
+    const { error } = await supabase.rpc("delete_account");
+    if (error) throw error;
+    await supabase.auth.signOut({ scope: "local" });
+  }
+
   return (
     <Ctx.Provider
-      value={{ session, loading, signInWithGoogle, signInWithApple, signOut }}
+      value={{
+        session,
+        loading,
+        signInWithGoogle,
+        signInWithApple,
+        signOut,
+        deleteAccount,
+      }}
     >
       {children}
     </Ctx.Provider>
