@@ -25,8 +25,10 @@ export default function Plans() {
             plan.items.map((i) => i.amount),
             plan.payments.map((p) => p.amount),
           );
-          const paidOff = t.totalCost > 0 && t.totalPaid >= t.totalCost;
-          const pct = t.totalCost > 0 ? Math.min(1, t.totalPaid / t.totalCost) : 0;
+          const hasCosts = t.totalCost > 0;
+          const paidOff = hasCosts && t.totalPaid >= t.totalCost;
+          const settled = !hasCosts || paidOff;
+          const pct = hasCosts ? Math.min(1, t.totalPaid / t.totalCost) : 1;
           return (
             <Pressable
               key={plan.id}
@@ -43,11 +45,15 @@ export default function Plans() {
                   <Text className="text-sm font-medium text-gray-900">{formatCAD(t.totalCost)}</Text>
                   <Ionicons name="chevron-forward" size={18} color="#d1d5db" />
                 </View>
-                <ProgressBar pct={pct} color={paidOff ? '#10B981' : '#f5b301'} />
+                {hasCosts ? (
+                  <ProgressBar pct={pct} color={settled ? '#10B981' : '#f5b301'} />
+                ) : null}
                 <Text className="mt-1 text-xs text-gray-500">
-                  {paidOff
-                    ? 'Paid off 🎉'
-                    : `${formatCAD(t.totalPaid)} paid · ${formatCAD(t.totalRemaining)} left`}
+                  {!hasCosts
+                    ? 'No Unpaid Expenses 🎉'
+                    : paidOff
+                      ? 'Paid off 🎉'
+                      : `${formatCAD(t.totalPaid)} paid · ${formatCAD(t.totalRemaining)} left`}
                 </Text>
               </Card>
             </Pressable>

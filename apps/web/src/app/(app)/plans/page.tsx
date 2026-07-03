@@ -49,7 +49,9 @@ function PlanCard({ plan }: { plan: PaymentPlan }) {
     plan.items.map((i) => i.amount),
     plan.payments.map((p) => p.amount),
   );
-  const paidOff = t.totalCost > 0 && t.totalPaid >= t.totalCost;
+  const hasCosts = t.totalCost > 0;
+  const paidOff = hasCosts && t.totalPaid >= t.totalCost;
+  const settled = !hasCosts || paidOff;
 
   return (
     <Card>
@@ -85,19 +87,23 @@ function PlanCard({ plan }: { plan: PaymentPlan }) {
       </div>
 
       <div className="flex items-center justify-between text-sm">
-        <span className={paidOff ? "font-medium text-emerald-600" : "text-gray-500"}>
-          {paidOff
-            ? "Paid off 🎉"
-            : `${formatCAD(t.totalPaid)} paid · ${formatCAD(t.totalRemaining)} left`}
+        <span className={settled ? "font-medium text-emerald-600" : "text-gray-500"}>
+          {!hasCosts
+            ? "No Unpaid Expenses 🎉"
+            : paidOff
+              ? "Paid off 🎉"
+              : `${formatCAD(t.totalPaid)} paid · ${formatCAD(t.totalRemaining)} left`}
         </span>
         <span className="font-medium tabular-nums">{formatCAD(t.totalCost)}</span>
       </div>
       <div className="mt-2">
-        <ProgressBar
-          value={t.totalPaid}
-          max={t.totalCost}
-          color={paidOff ? "#10B981" : "#f5b301"}
-        />
+        {hasCosts ? (
+          <ProgressBar
+            value={t.totalPaid}
+            max={t.totalCost}
+            color={settled ? "#10B981" : "#f5b301"}
+          />
+        ) : null}
       </div>
 
       <PlanCosts plan={plan} variant="subcard" />
