@@ -11,8 +11,29 @@ import { iconDelete } from "@/components/Modal";
 import { useConfirm } from "@/components/Confirm";
 import { useStore, categoryColor, type PaymentPlan } from "@/lib/store";
 
+// Order plans by lifecycle: unpaid balances first, then no-cost tracking plans
+// still ongoing, then paid-off accomplishments, then finished (no unpaid
+// expenses and the trip's end date has passed).
+function planRank(plan: PaymentPlan, today: string): number {
+  const t = planTotals(
+    plan.items.map((i) => i.amount),
+    plan.payments.map((p) => p.amount),
+  );
+  const hasCosts = t.totalCost > 0;
+  const paidOff = hasCosts && t.totalPaid >= t.totalCost;
+  const ended = plan.endDate != null && plan.endDate < today;
+  if (hasCosts && !paidOff) return 0; // unpaid
+  if (!hasCosts && !ended) return 1; // no unpaid expenses, ongoing
+  if (paidOff) return 2; // paid off
+  return 3; // no unpaid expenses, end date passed
+}
+
 export default function Plans() {
   const store = useStore();
+  const today = new Date().toISOString().slice(0, 10);
+  const plans = [...store.plans].sort(
+    (a, b) => planRank(a, today) - planRank(b, today),
+  );
 
   return (
     <div className="space-y-6">
@@ -31,11 +52,9 @@ export default function Plans() {
         </Card>
       )}
 
-      <div className="gap-6 lg:columns-2">
-        {store.plans.map((plan) => (
-          <div key={plan.id} className="mb-6 break-inside-avoid">
-            <PlanCard plan={plan} />
-          </div>
+      <div className="grid gap-6 lg:grid-cols-2">
+        {plans.map((plan) => (
+          <PlanCard key={plan.id} plan={plan} />
         ))}
       </div>
     </div>

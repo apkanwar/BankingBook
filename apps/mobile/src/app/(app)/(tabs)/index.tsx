@@ -59,8 +59,10 @@ export default function Dashboard() {
     }))
     .sort((a, b) => b.value - a.value);
 
+  // Plans with no costs (nothing to pay off) never appear here.
   const visiblePlans = store.plans.filter((plan) => {
-    const { completionMonth } = planAsOf(plan, store.monthKey);
+    const { totalCost, completionMonth } = planAsOf(plan, store.monthKey);
+    if (totalCost <= 0) return false;
     return completionMonth === null || store.monthKey <= completionMonth;
   });
 

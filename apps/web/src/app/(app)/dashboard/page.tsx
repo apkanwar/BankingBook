@@ -73,8 +73,10 @@ export default function Dashboard() {
 
   // Evaluate each plan AS OF the viewed month: show it while it still has a
   // balance that month, and in the month it gets paid off — but not after.
+  // Plans with no costs (nothing to pay off) never appear here.
   const visiblePlans = store.plans.filter((plan) => {
-    const { completionMonth } = planAsOf(plan, store.monthKey);
+    const { totalCost, completionMonth } = planAsOf(plan, store.monthKey);
+    if (totalCost <= 0) return false;
     return completionMonth === null || store.monthKey <= completionMonth;
   });
 
@@ -121,7 +123,7 @@ export default function Dashboard() {
             <ul className="divide-y divide-gray-100">
               {[...store.monthIncomes]
                 .sort((a, b) => b.date.localeCompare(a.date))
-                .slice(0, 2)
+                .slice(0, 3)
                 .map((i) => (
                   <li key={i.id} className="flex items-center gap-2 py-2 text-sm">
                     <span className="tabular-nums text-gray-400">{i.date.slice(5)}</span>
