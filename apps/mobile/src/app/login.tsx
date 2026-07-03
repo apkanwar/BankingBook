@@ -16,7 +16,7 @@ import * as WebBrowser from 'expo-web-browser';
 
 import { useAuth } from '@/lib/auth';
 
-const PRIVACY_POLICY_URL = 'https://www.rezpoint.xyz/projects/bankingbook/privacy-policy';
+const PRIVACY_POLICY_URL = 'https://bankingbook.app/privacy-policy';
 
 export default function Login() {
   const { signInWithGoogle, signInWithApple } = useAuth();

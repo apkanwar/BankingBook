@@ -40,9 +40,11 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/auth");
+  // Publicly reachable without an account (landing page + legal pages).
+  const isPublicRoute = pathname === "/" || pathname.startsWith("/privacy-policy");
 
   // Unauthenticated users hitting the protected app shell → login.
-  if (!user && !isAuthRoute && pathname !== "/") {
+  if (!user && !isAuthRoute && !isPublicRoute) {
     const url = request.nextUrl.clone();
     url.pathname = "/login";
     return NextResponse.redirect(url);

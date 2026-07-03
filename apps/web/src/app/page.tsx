@@ -111,8 +111,16 @@ export default async function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-gray-200 py-6 text-center text-sm text-black">
-        <p className="mt-1">© {new Date().getFullYear()} RezPoint Inc.</p>
+      <footer className="border-t border-gray-200 py-6 text-sm text-black">
+        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6">
+          <p>© {new Date().getFullYear()} RezPoint Inc.</p>
+          <Link
+            href="/privacy-policy"
+            className="font-medium text-gray-600 underline underline-offset-2 hover:text-gray-900"
+          >
+            Privacy Policy
+          </Link>
+        </div>
       </footer>
     </div>
   );

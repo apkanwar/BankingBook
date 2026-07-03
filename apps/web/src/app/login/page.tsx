@@ -5,7 +5,7 @@ import Image from "next/image";
 import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
-const PRIVACY_POLICY_URL = "https://www.rezpoint.xyz/projects/bankingbook/privacy-policy";
+const PRIVACY_POLICY_URL = "/privacy-policy";
 
 export default function LoginPage() {
   return (
@@ -87,8 +87,6 @@ function LoginForm() {
         By signing in, you agree to our{" "}
         <a
           href={PRIVACY_POLICY_URL}
-          target="_blank"
-          rel="noreferrer"
           className="font-medium text-gray-700 underline underline-offset-2"
         >
           Privacy Policy
