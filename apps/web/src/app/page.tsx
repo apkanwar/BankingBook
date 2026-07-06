@@ -47,6 +47,22 @@ export default async function Landing() {
           <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-12 w-auto" />
         </div>
         <nav className="flex items-center gap-3">
+          <a
+            href="https://apps.apple.com/us/app/banking-book/id6783594825"
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Download on the App Store"
+            title="Download on the App Store"
+            className="flex items-center hover:opacity-80"
+          >
+            <Image
+              src="/appStore.png"
+              alt="Download on the App Store"
+              width={120}
+              height={40}
+              className="h-9 w-auto bg-brand rounded-md"
+            />
+          </a>
           {user ? (
             <Link
               href="/dashboard"
