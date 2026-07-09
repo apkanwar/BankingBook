@@ -6,5 +6,12 @@ module.exports = defineConfig([
   expoConfig,
   {
     ignores: ["dist/*"],
+  },
+  {
+    // Expo config plugins run in Node during prebuild.
+    files: ["plugins/**/*.js"],
+    languageOptions: {
+      globals: { __dirname: "readonly" },
+    },
   }
 ]);

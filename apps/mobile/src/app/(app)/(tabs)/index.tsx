@@ -1,4 +1,5 @@
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { monthSummary } from '@bankingbook/core';
 import { formatCAD, formatPercent } from '@bankingbook/ui';
@@ -29,6 +30,7 @@ function planAsOf(plan: PaymentPlan, monthKey: string) {
 
 export default function Dashboard() {
   const store = useStore();
+  const [refreshing, setRefreshing] = useState(false);
 
   if (store.loading) {
     return (
@@ -69,7 +71,20 @@ export default function Dashboard() {
   const recent = store.monthExpenseRows.slice(0, 8);
 
   return (
-    <Screen>
+    <Screen
+      refreshControl={
+        <RefreshControl
+          refreshing={refreshing}
+          tintColor="#374151"
+          colors={['#374151']}
+          onRefresh={async () => {
+            setRefreshing(true);
+            await store.refresh();
+            setRefreshing(false);
+          }}
+        />
+      }
+    >
       <AppHeader title="Home" />
       <MonthSwitcher />
 

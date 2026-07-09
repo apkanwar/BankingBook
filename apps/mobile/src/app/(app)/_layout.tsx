@@ -1,7 +1,10 @@
 import { useEffect } from 'react';
 import { Stack } from 'expo-router';
+import { useQuickActionRouting } from 'expo-quick-actions/router';
 import * as SplashScreen from 'expo-splash-screen';
 
+import { BillReminderScheduler, NotificationSettingsProvider } from '@/lib/reminders';
+import { SiriExpenseDrain, SiriSummaryMirror } from '@/lib/siri-expenses';
 import { BudgetProvider, useStore } from '@/lib/store';
 
 /** Keep the native splash up until the budget store has hydrated. */
@@ -14,18 +17,27 @@ function SplashHider() {
 }
 
 export default function AppLayout() {
+  // Navigate to a quick action's `params.href` (must be inside the auth-gated
+  // layout, not the root one, so the push lands after the session check).
+  useQuickActionRouting();
+
   return (
     <BudgetProvider>
-      <SplashHider />
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Screen name="(tabs)" />
-        <Stack.Screen
-          name="add-menu"
-          options={{ presentation: 'transparentModal', animation: 'fade' }}
-        />
-        <Stack.Screen name="profile" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
-      </Stack>
+      <NotificationSettingsProvider>
+        <SplashHider />
+        <SiriExpenseDrain />
+        <SiriSummaryMirror />
+        <BillReminderScheduler />
+        <Stack screenOptions={{ headerShown: false }}>
+          <Stack.Screen name="(tabs)" />
+          <Stack.Screen
+            name="add-menu"
+            options={{ presentation: 'transparentModal', animation: 'fade' }}
+          />
+          <Stack.Screen name="profile" options={{ presentation: 'modal' }} />
+          <Stack.Screen name="notifications" options={{ presentation: 'modal' }} />
+        </Stack>
+      </NotificationSettingsProvider>
     </BudgetProvider>
   );
 }

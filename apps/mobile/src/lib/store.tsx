@@ -1,5 +1,6 @@
 import {
   createContext,
+  useCallback,
   useContext,
   useEffect,
   useMemo,
@@ -259,6 +260,11 @@ interface Store {
   monthIncomes: Income[];
   monthExpenseRows: ExpenseRow[];
   yearSummary: YearSummary;
+  /** Real current calendar month's totals (not the selected month) — mirrored
+   *  to Siri so "how much did I spend" answers without waking the app. */
+  currentMonthPulse: { monthKey: string; spent: number; spendableLeft: number };
+  /** Re-fetch everything from Supabase (pull-to-refresh). */
+  refresh: () => Promise<void>;
   /** Category the user has most often used for this description, if any. */
   categoryFor: (description: string) => string | undefined;
   /** Non-plan expense rows dated within [start, end] inclusive (trip pull). */
@@ -347,12 +353,17 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
 
   const monthKey = `${year}-${pad(month)}`;
 
-  /* ---- hydrate everything the user owns on mount ---- */
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const raw = await fetchAll(supabase);
-      if (cancelled) return;
+  /* ---- hydrate everything the user owns (mount + pull-to-refresh) ---- */
+  const mounted = useRef(true);
+  useEffect(
+    () => () => {
+      mounted.current = false;
+    },
+    [],
+  );
+  const hydrate = useCallback(async () => {
+    const raw = await fetchAll(supabase);
+    if (!mounted.current) return;
       if (!raw) {
         setLoading(false);
         return;
@@ -518,11 +529,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       );
 
       setLoading(false);
-    })();
-    return () => {
-      cancelled = true;
-    };
   }, [supabase]);
+
+  useEffect(() => {
+    // Every setState inside hydrate happens after `await fetchAll`, so this
+    // can't cascade synchronous renders — the rule can't see through the call.
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    hydrate();
+  }, [hydrate]);
 
   const value = useMemo<Store>(() => {
     const uoid = authId;
@@ -625,6 +639,22 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         for (const p of plan.payments)
           if (p.date.startsWith(mk)) rows.push({ category: plan.category, amount: p.amount });
       return rows;
+    };
+
+    // Real current month's pulse, independent of the selected month.
+    const nowMk = `${currentYear}-${pad(new Date().getMonth() + 1)}`;
+    const nowIncome = incomeForMonth(nowMk);
+    const nowSpent = expenseRowsForMonth(nowMk).reduce((s, r) => s + r.amount, 0);
+    const nowPct = savingsOverrides[nowMk] ?? defaultSavingsPercent;
+    const currentMonthPulse = {
+      monthKey: nowMk,
+      spent: nowSpent,
+      spendableLeft: monthSummary({
+        income: nowIncome,
+        expenses: nowSpent,
+        explicitSavings: (nowIncome * nowPct) / 100,
+        savingsPercent: nowPct,
+      }).spendableLeft,
     };
 
     // Full expense rows dated within [start, end] — one-time + resolved
@@ -784,6 +814,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       monthIncomes,
       monthExpenseRows,
       yearSummary,
+      currentMonthPulse,
+      refresh: hydrate,
       categoryFor,
       expenseRowsInRange,
 
@@ -1284,7 +1316,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       unreadCount: notifications.filter((n) => !n.read).length,
     };
   }, [
-    supabase, authId, loading, user, merchantRules,
+    supabase, hydrate, authId, loading, user, merchantRules,
     year, month, monthKey, yearToDate, defaultSavingsPercent, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
   ]);

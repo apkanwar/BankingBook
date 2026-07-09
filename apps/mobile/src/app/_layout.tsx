@@ -1,7 +1,9 @@
 import '@/global.css';
 
 import { useEffect } from 'react';
+import { Platform } from 'react-native';
 import { Stack, useRouter, useSegments } from 'expo-router';
+import * as QuickActions from 'expo-quick-actions';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -14,6 +16,32 @@ import { AuthProvider, useAuth } from '@/lib/auth';
 SplashScreen.preventAutoHideAsync();
 
 export default function RootLayout() {
+  // Home-screen quick actions (long-press the app icon). Routing for
+  // `params.href` happens in (app)/_layout via useQuickActionRouting, which
+  // must live below the auth gate. SF Symbols are iOS-only.
+  useEffect(() => {
+    QuickActions.setItems([
+      {
+        id: 'add-expense',
+        title: 'Add Expense',
+        icon: Platform.OS === 'ios' ? 'symbol:receipt' : 'shortcut_expense',
+        params: { href: '/add-menu?kind=expense' },
+      },
+      {
+        id: 'add-income',
+        title: 'Add Income',
+        icon: Platform.OS === 'ios' ? 'symbol:banknote' : 'shortcut_income',
+        params: { href: '/add-menu?kind=income' },
+      },
+      {
+        id: 'add-plan',
+        title: 'Create Payment Plan',
+        icon: Platform.OS === 'ios' ? 'symbol:flag' : 'shortcut_plan',
+        params: { href: '/add-menu?kind=plan' },
+      },
+    ]);
+  }, []);
+
   return (
     <SafeAreaProvider>
       <AuthProvider>

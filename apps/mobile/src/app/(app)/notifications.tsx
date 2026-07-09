@@ -1,12 +1,48 @@
-import { Pressable, Text, View } from 'react-native';
+import { useState } from 'react';
+import { Alert, Pressable, Switch, Text, View } from 'react-native';
 import { router } from 'expo-router';
 
-import { Card, EmptyText, Screen, confirmDelete } from '@/components/ui';
-import { GlassCloseButton } from '@/components/glass';
+import { Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
+import { GlassCloseButton, GlassIconButton } from '@/components/glass';
+import { ensureNotificationPermission, useNotificationSettings } from '@/lib/reminders';
 import { useStore } from '@/lib/store';
+
+function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
+  const { settings, setSetting } = useNotificationSettings();
+
+  const toggleBillReminders = async (on: boolean) => {
+    if (on && !(await ensureNotificationPermission())) {
+      Alert.alert(
+        'Notifications are off',
+        'Allow notifications for this app in Settings to get bill reminders.',
+      );
+      return;
+    }
+    setSetting('billReminders', on);
+  };
+
+  return (
+    <Sheet visible={visible} onClose={onClose} title="Notification Settings">
+      <View className="flex-row items-center justify-between py-2">
+        <View className="flex-1 pr-4">
+          <Text className="text-base font-medium text-gray-900">Bill Reminders</Text>
+          <Text className="mt-0.5 text-sm text-gray-500">
+            A heads-up at 9 AM the day before a recurring bill is due.
+          </Text>
+        </View>
+        <Switch
+          value={settings.billReminders}
+          onValueChange={toggleBillReminders}
+          trackColor={{ true: '#f5b301' }}
+        />
+      </View>
+    </Sheet>
+  );
+}
 
 export default function Notifications() {
   const store = useStore();
+  const [settingsOpen, setSettingsOpen] = useState(false);
   const hasAny = store.notifications.length > 0;
 
   return (
@@ -14,7 +50,7 @@ export default function Notifications() {
       <View className="flex-row items-center">
         <GlassCloseButton onPress={() => router.back()} />
         <Text className="flex-1 text-center text-2xl font-bold text-gray-900">Notifications</Text>
-        <View className="w-10" />
+        <GlassIconButton icon="settings-outline" onPress={() => setSettingsOpen(true)} />
       </View>
 
       <View className="mt-2 flex-row justify-between">
@@ -53,6 +89,8 @@ export default function Notifications() {
           </View>
         ))
       )}
+
+      <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </Screen>
   );
 }

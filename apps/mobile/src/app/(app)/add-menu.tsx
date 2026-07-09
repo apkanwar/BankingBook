@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
@@ -27,7 +27,14 @@ function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPr
 
 export default function AddModal() {
   const insets = useSafeAreaInsets();
-  const [kind, setKind] = useState<Kind>(null);
+  // `kind` param (home-screen quick actions deep-link here) skips the menu
+  // and opens that form directly.
+  const params = useLocalSearchParams<{ kind?: string }>();
+  const [kind, setKind] = useState<Kind>(
+    params.kind === 'expense' || params.kind === 'income' || params.kind === 'plan'
+      ? params.kind
+      : null,
+  );
   const close = () => router.back();
 
   if (kind === 'expense') return <ExpenseFormModal visible onClose={close} />;

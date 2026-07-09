@@ -1,8 +1,8 @@
 {
   "expo": {
-    "name": "BankingBook",
+    "name": "Banking Book",
     "slug": "bankingbook",
-    "version": "1.0.0",
+    "version": "2.0.0",
     "orientation": "portrait",
     "icon": "./assets/images/appIcon.png",
     "scheme": "bankingbook",
@@ -38,7 +38,28 @@
         }
       ],
       "@react-native-community/datetimepicker",
-      "expo-apple-authentication"
+      "expo-apple-authentication",
+      "./plugins/withSiriAddExpense",
+      [
+        "expo-quick-actions",
+        {
+          "androidIcons": {
+            "shortcut_expense": {
+              "foregroundImage": "./assets/images/shortcut-expense.png",
+              "backgroundColor": "#f5b301"
+            },
+            "shortcut_income": {
+              "foregroundImage": "./assets/images/shortcut-income.png",
+              "backgroundColor": "#f5b301"
+            },
+            "shortcut_plan": {
+              "foregroundImage": "./assets/images/shortcut-plan.png",
+              "backgroundColor": "#f5b301"
+            }
+          }
+        }
+      ],
+      "expo-notifications"
     ],
     "experiments": {
       "typedRoutes": true,

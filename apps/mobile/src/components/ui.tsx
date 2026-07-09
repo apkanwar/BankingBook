@@ -5,6 +5,7 @@ import {
   useEffect,
   useRef,
   useState,
+  type ReactElement,
   type ReactNode,
 } from 'react';
 import {
@@ -17,6 +18,7 @@ import {
   Modal as RNModal,
   Platform,
   Pressable,
+  type RefreshControlProps,
   ScrollView,
   Text,
   TextInput,
@@ -36,7 +38,15 @@ import { GlassIconButton } from './glass';
 const FocusScrollContext = createContext<((node: TextInput | null) => void) | null>(null);
 
 /** Full-screen scrollable surface with the app's gray background. */
-export function Screen({ children, modal }: { children: ReactNode; modal?: boolean }) {
+export function Screen({
+  children,
+  modal,
+  refreshControl,
+}: {
+  children: ReactNode;
+  modal?: boolean;
+  refreshControl?: ReactElement<RefreshControlProps>;
+}) {
   const scrollRef = useRef<ScrollView>(null);
   const offsetY = useRef(0);
   const kbHeight = useRef(0);
@@ -99,6 +109,7 @@ export function Screen({ children, modal }: { children: ReactNode; modal?: boole
           }}
           scrollEventThrottle={16}
           contentContainerStyle={{ paddingBottom: kbPad }}
+          refreshControl={refreshControl}
         >
           <View className={`gap-4 p-4 pb-32 ${modal ? 'pt-8' : ''}`}>{children}</View>
         </ScrollView>
