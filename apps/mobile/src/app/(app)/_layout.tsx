@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { useQuickActionRouting } from 'expo-quick-actions/router';
 import * as SplashScreen from 'expo-splash-screen';
 
-import { BillReminderScheduler, NotificationSettingsProvider } from '@/lib/reminders';
+import { NotificationSettingsProvider, ReminderScheduler } from '@/lib/reminders';
 import { SiriExpenseDrain, SiriSummaryMirror } from '@/lib/siri-expenses';
 import { BudgetProvider, useStore } from '@/lib/store';
 
@@ -27,7 +27,7 @@ export default function AppLayout() {
         <SplashHider />
         <SiriExpenseDrain />
         <SiriSummaryMirror />
-        <BillReminderScheduler />
+        <ReminderScheduler />
         <Stack screenOptions={{ headerShown: false }}>
           <Stack.Screen name="(tabs)" />
           <Stack.Screen

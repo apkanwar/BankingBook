@@ -8,6 +8,7 @@ import {
 } from "react";
 import { Platform } from "react-native";
 import AsyncStorage from "@react-native-async-storage/async-storage";
+import * as Crypto from "expo-crypto";
 import * as Notifications from "expo-notifications";
 import { formatCAD } from "@bankingbook/ui";
 
@@ -22,9 +23,11 @@ const SETTINGS_KEY = "notificationSettings";
 export interface NotificationSettings {
   /** 9 AM heads-up the day before a recurring bill is due. */
   billReminders: boolean;
+  /** 9 AM heads-up the day before a plan's trip window starts. */
+  tripReminders: boolean;
 }
 
-const DEFAULTS: NotificationSettings = { billReminders: true };
+const DEFAULTS: NotificationSettings = { billReminders: true, tripReminders: true };
 
 interface SettingsCtx {
   settings: NotificationSettings;
@@ -111,13 +114,34 @@ function reminderTime(dueDate: string): Date {
   return new Date(y!, m! - 1, d! - 1, 9, 0, 0);
 }
 
+// Reminders already logged to the in-app notifications page (per device).
+const LOGGED_KEY = "loggedBillReminders";
+
+/** Stable UUID from a reminder's identity, so every device that logs the
+ *  same reminder upserts the same notifications row. */
+async function reminderUuid(key: string): Promise<string> {
+  const h = await Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, key);
+  return `${h.slice(0, 8)}-${h.slice(8, 12)}-${h.slice(12, 16)}-${h.slice(16, 20)}-${h.slice(20, 32)}`;
+}
+
+/** A reminder either already fired (→ in-app log) or to be scheduled. */
+interface Reminder {
+  key: string; // stable identity (also the dedupe key)
+  title: string;
+  body: string;
+  fireAt: Date;
+  channel: "bills" | "trips";
+}
+
 /**
- * Keeps the OS notification queue in sync with upcoming bills (recurring
- * expenses due in the next 45 days): 9 AM the day before each due date.
- * Reschedules whenever the store or the toggle changes; all scheduled local
- * notifications belong to this app, so a cancel-all + re-add is safe.
+ * Keeps the OS notification queue in sync with upcoming reminders — bills
+ * (recurring expenses due in the next 45 days) and trip-window starts — each
+ * firing 9 AM the day before. Reschedules whenever the store or a toggle
+ * changes; all scheduled local notifications belong to this app, so a
+ * cancel-all + re-add is safe. Reminders that fired while the app was closed
+ * are mirrored onto the in-app notifications page.
  */
-export function BillReminderScheduler() {
+export function ReminderScheduler() {
   const store = useStore();
   const { settings, loaded } = useNotificationSettings();
   const lastPlan = useRef("");
@@ -125,14 +149,15 @@ export function BillReminderScheduler() {
   // Serialize async runs so a re-render can't interleave cancel/schedule.
   const chain = useRef(Promise.resolve());
 
-  const { loading, expenseRowsInRange } = store;
-  const enabled = settings.billReminders;
+  const { loading, expenseRowsInRange, addNotification, plans } = store;
+  const billsOn = settings.billReminders;
+  const tripsOn = settings.tripReminders;
 
   useEffect(() => {
     if (!loaded || loading) return;
 
     const run = async () => {
-      if (!enabled) {
+      if (!billsOn && !tripsOn) {
         if (lastPlan.current !== "off") {
           lastPlan.current = "off";
           await Notifications.cancelAllScheduledNotificationsAsync();
@@ -149,14 +174,66 @@ export function BillReminderScheduler() {
       if (!perm.granted) return;
 
       const now = new Date();
-      const start = isoLocal(now);
+      // Look back a week so reminders that fired while the app was closed
+      // get logged to the in-app notifications page (below), and ahead 45
+      // days for the OS queue.
+      const start = isoLocal(new Date(now.getFullYear(), now.getMonth(), now.getDate() - 7));
       const end = isoLocal(new Date(now.getFullYear(), now.getMonth(), now.getDate() + 45));
-      const bills = expenseRowsInRange(start, end)
-        .filter((r) => r.type === "recurring")
-        .map((r) => ({ description: r.description, amount: r.amount, date: r.date }))
-        .filter((b) => reminderTime(b.date) > now);
+      const reminders: Reminder[] = [];
+      if (billsOn) {
+        for (const r of expenseRowsInRange(start, end)) {
+          if (r.type !== "recurring") continue;
+          reminders.push({
+            // Key format predates trip reminders — don't change it, or every
+            // previously-logged bill re-logs once.
+            key: `${r.date}|${r.description}|${r.amount}`,
+            title: "Upcoming bill",
+            body: `${r.description} — ${formatCAD(r.amount)} due tomorrow.`,
+            fireAt: reminderTime(r.date),
+            channel: "bills",
+          });
+        }
+      }
+      if (tripsOn) {
+        for (const p of plans) {
+          if (!p.startDate || p.startDate < start || p.startDate > end) continue;
+          reminders.push({
+            key: `trip|${p.id}|${p.startDate}`,
+            title: "Trip starting",
+            body: `${p.name} starts tomorrow — expenses you log during the trip count toward it.`,
+            fireAt: reminderTime(p.startDate),
+            channel: "trips",
+          });
+        }
+      }
 
-      const plan = JSON.stringify(bills);
+      // Mirror already-fired reminders into the in-app notifications page —
+      // the OS banner and the page are separate systems. Deterministic ids +
+      // a per-device log keep this idempotent.
+      const fired = reminders.filter((r) => r.fireAt <= now);
+      if (fired.length > 0) {
+        const logged: string[] = JSON.parse(
+          (await AsyncStorage.getItem(LOGGED_KEY).catch(() => null)) ?? "[]",
+        );
+        const loggedSet = new Set(logged);
+        for (const r of fired) {
+          if (loggedSet.has(r.key)) continue;
+          loggedSet.add(r.key);
+          addNotification({
+            id: await reminderUuid(r.key),
+            title: r.title,
+            body: r.body,
+            date: r.fireAt.toISOString(),
+          });
+        }
+        await AsyncStorage.setItem(
+          LOGGED_KEY,
+          JSON.stringify([...loggedSet].slice(-300)), // keep the log bounded
+        ).catch(() => {});
+      }
+
+      const upcoming = reminders.filter((r) => r.fireAt > now);
+      const plan = JSON.stringify(upcoming.map((r) => r.key));
       if (plan === lastPlan.current) return; // queue already matches
       lastPlan.current = plan;
 
@@ -166,24 +243,25 @@ export function BillReminderScheduler() {
           name: "Bill Reminders",
           importance: Notifications.AndroidImportance.DEFAULT,
         });
+        await Notifications.setNotificationChannelAsync("trips", {
+          name: "Trip Reminders",
+          importance: Notifications.AndroidImportance.DEFAULT,
+        });
       }
-      for (const b of bills) {
+      for (const r of upcoming) {
         await Notifications.scheduleNotificationAsync({
-          content: {
-            title: "Upcoming bill",
-            body: `${b.description} — ${formatCAD(b.amount)} due tomorrow.`,
-          },
+          content: { title: r.title, body: r.body },
           trigger: {
             type: Notifications.SchedulableTriggerInputTypes.DATE,
-            date: reminderTime(b.date),
-            channelId: Platform.OS === "android" ? "bills" : undefined,
+            date: r.fireAt,
+            channelId: Platform.OS === "android" ? r.channel : undefined,
           },
         });
       }
     };
 
     chain.current = chain.current.then(run).catch(() => {});
-  }, [loaded, loading, enabled, expenseRowsInRange]);
+  }, [loaded, loading, billsOn, tripsOn, expenseRowsInRange, plans, addNotification]);
 
   return null;
 }

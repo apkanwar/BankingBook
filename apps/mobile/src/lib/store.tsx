@@ -24,6 +24,7 @@ import {
   pUpdatePlanDates,
   pUpdatePlanItem,
   pClearNotifications,
+  pInsertNotification,
   pMarkNotificationsRead,
   pMonthOverride,
   pNewSeries,
@@ -316,6 +317,8 @@ interface Store {
    */
   setTripExpenseOverride: (planId: string, rowId: string, override: boolean) => void;
 
+  /** Log an in-app notification (id must be unique; deterministic ids dedupe). */
+  addNotification: (n: { id: string; title: string; body: string; date: string }) => void;
   markAllRead: () => void;
   clearAll: () => void;
   unreadCount: number;
@@ -1305,6 +1308,24 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         else pDeletePlanOverride(supabase, planId, rowId);
       },
 
+      addNotification: (n) => {
+        setNotifications((prev) =>
+          prev.some((x) => x.id === n.id)
+            ? prev
+            : [
+                { id: n.id, title: n.title, body: n.body, date: n.date.slice(0, 10), read: false },
+                ...prev,
+              ],
+        );
+        if (uoid)
+          pInsertNotification(supabase, {
+            id: n.id,
+            userId: uoid,
+            title: n.title,
+            body: n.body,
+            createdAt: n.date,
+          });
+      },
       markAllRead: () => {
         setNotifications((p) => p.map((n) => ({ ...n, read: true })));
         if (uoid) pMarkNotificationsRead(supabase, uoid);

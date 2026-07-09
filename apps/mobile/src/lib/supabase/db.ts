@@ -472,6 +472,24 @@ export function pUpdateProfile(
   void s.from("profiles").update(patch).eq("id", userId).then(log("profile.update"));
 }
 
+/**
+ * Logs an in-app notification. The id is deterministic (derived from the
+ * event, see lib/reminders), so a reminder logged from two devices upserts
+ * into one row instead of duplicating.
+ */
+export function pInsertNotification(
+  s: Db,
+  n: { id: string; userId: string; title: string; body: string; createdAt: string },
+) {
+  void s
+    .from("notifications")
+    .upsert(
+      { id: n.id, user_id: n.userId, title: n.title, body: n.body, created_at: n.createdAt },
+      { onConflict: "id", ignoreDuplicates: true },
+    )
+    .then(log("notifications.insert"));
+}
+
 export function pMarkNotificationsRead(s: Db, userId: string) {
   void s
     .from("notifications")
