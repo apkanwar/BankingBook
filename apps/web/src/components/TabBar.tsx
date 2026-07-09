@@ -1,0 +1,34 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+
+import { NAV } from "./Sidebar";
+
+/**
+ * Bottom tab bar for phone-sized viewports — the Sidebar's counterpart
+ * (Sidebar is hidden below `md`, this is hidden at `md` and up). Fixed to the
+ * bottom with safe-area padding for iPhone home indicators.
+ */
+export function TabBar() {
+  const pathname = usePathname();
+  return (
+    <nav className="fixed inset-x-0 bottom-0 z-40 grid grid-cols-6 border-t border-gray-200 bg-white pb-[env(safe-area-inset-bottom)] md:hidden">
+      {NAV.map((item) => {
+        const active = pathname.startsWith(item.href);
+        return (
+          <Link
+            key={item.href}
+            href={item.href}
+            className={`flex flex-col items-center gap-1 py-2 text-[10px] font-medium ${
+              active ? "text-amber-600" : "text-gray-500 hover:text-gray-700"
+            }`}
+          >
+            <item.Icon className="h-5 w-5" />
+            {item.short}
+          </Link>
+        );
+      })}
+    </nav>
+  );
+}

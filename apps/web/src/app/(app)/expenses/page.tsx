@@ -49,10 +49,11 @@ function Section({
         <thead>
           <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
             {selecting && <th className="w-8 pb-2" />}
-            <th className="w-20 pb-2 font-medium">Date</th>
+            <th className="w-14 pb-2 font-medium sm:w-20">Date</th>
             <th className="pb-2 font-medium">Description</th>
-            <th className="w-44 pb-2 font-medium">Category</th>
-            <th className="w-28 pb-2 text-right font-medium">Amount</th>
+            {/* On phones the category folds under the description instead. */}
+            <th className="hidden w-44 pb-2 font-medium md:table-cell">Category</th>
+            <th className="w-20 pb-2 text-right font-medium sm:w-28">Amount</th>
             {!selecting && <th className="w-16 pb-2" />}
           </tr>
         </thead>
@@ -76,8 +77,14 @@ function Section({
                   </td>
                 )}
                 <td className="py-2 tabular-nums text-gray-500">{e.date.slice(5)}</td>
-                <td className="py-2">{e.description}</td>
                 <td className="py-2">
+                  {e.description}
+                  <span className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-400 md:hidden">
+                    <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: categoryColor(categories, e.category) }} />
+                    {e.category}
+                  </span>
+                </td>
+                <td className="hidden py-2 md:table-cell">
                   <span className="inline-flex items-center gap-1.5">
                     <span className="h-2 w-2 rounded-full" style={{ background: categoryColor(categories, e.category) }} />
                     {e.category}
@@ -184,7 +191,7 @@ export default function Expenses() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">Expenses</h1>
           <p className="text-sm text-gray-500">
@@ -192,13 +199,13 @@ export default function Expenses() {
           </p>
         </div>
         {rows.length > 0 && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Search"
-              className="w-56 rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none bg-white"
+              className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none bg-white sm:w-56"
             />
             <button
               onClick={() => setSortAsc((s) => !s)}

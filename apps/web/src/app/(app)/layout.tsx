@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Sidebar } from "@/components/Sidebar";
+import { TabBar } from "@/components/TabBar";
 import { TopBar } from "@/components/TopBar";
 import { ConfirmProvider } from "@/components/Confirm";
 import { BudgetProvider } from "@/lib/store";
@@ -16,8 +17,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
           <Sidebar />
           <div className="flex min-w-0 flex-1 flex-col">
             <TopBar />
-            <main className="flex-1 overflow-y-auto px-8 py-6">{children}</main>
+            {/* Extra bottom padding below md clears the fixed TabBar. */}
+            <main className="flex-1 overflow-y-auto px-4 py-6 pb-24 md:px-8 md:pb-6">
+              {children}
+            </main>
           </div>
+          <TabBar />
         </div>
       </ConfirmProvider>
     </BudgetProvider>

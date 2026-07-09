@@ -25,7 +25,7 @@ export default function Yearly() {
 
   return (
     <div className="space-y-6">
-      <div className="flex items-start justify-between gap-4">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between sm:gap-4">
         <div>
           <h1 className="text-2xl font-bold tracking-tight">
             {store.year} Overview
@@ -86,13 +86,15 @@ export default function Yearly() {
                   No expenses this year.
                 </p>
               ) : (
-                <div className="flex items-center gap-6">
+                // Donut (fixed 220px) + legend don't fit side by side in a
+                // phone-width card — stack them below sm.
+                <div className="flex flex-col items-center gap-6 sm:flex-row">
                   <DonutChart
                     data={donut}
                     centerValue={formatCAD(totalExpenses)}
                     centerLabel="spent"
                   />
-                  <ul className="flex-1 space-y-1 text-sm">
+                  <ul className="w-full space-y-1 text-sm sm:w-auto sm:flex-1">
                     {donut.map((slice) => (
                       <li key={slice.label} className="flex items-center gap-2">
                         <span
@@ -132,7 +134,8 @@ export default function Yearly() {
                   <th className="pb-2 text-right font-medium">Income</th>
                   <th className="pb-2 text-right font-medium">Saved</th>
                   <th className="pb-2 text-right font-medium">Spent</th>
-                  <th className="pb-2 text-right font-medium">Rate</th>
+                  {/* Derivative of Saved/Income — not worth a column on phones. */}
+                  <th className="hidden pb-2 text-right font-medium sm:table-cell">Rate</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,7 +151,7 @@ export default function Yearly() {
                     <td className="py-2 text-right tabular-nums text-red-500">
                       {formatCAD(m.expenses)}
                     </td>
-                    <td className="py-2 text-right tabular-nums text-gray-500">
+                    <td className="hidden py-2 text-right tabular-nums text-gray-500 sm:table-cell">
                       {formatPercent(m.income ? (m.savings / m.income) * 100 : 0)}
                     </td>
                   </tr>

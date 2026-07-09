@@ -8,7 +8,7 @@ const montserrat = Montserrat({
 });
 
 export const metadata: Metadata = {
-  title: "BankingBook — Zero-Based Budgeting for Canadians",
+  title: "BankingBook - Zero-Based Budgeting for Canadians",
   description:
     "Plan every dollar with the zero-based method. Web, iOS, and Android.",
 };

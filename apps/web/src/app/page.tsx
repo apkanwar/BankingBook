@@ -42,31 +42,31 @@ export default async function Landing() {
 
   return (
     <div className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-        <div className="flex items-center">
-          <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-12 w-auto" />
+      <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
+        <div className="flex min-w-0 items-center">
+          <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-9 w-auto sm:h-12" />
         </div>
-        <nav className="flex items-center gap-3">
+        <nav className="flex shrink-0 items-center gap-2 sm:gap-3">
           <a
             href="https://apps.apple.com/us/app/banking-book/id6783594825"
             target="_blank"
             rel="noopener noreferrer"
             aria-label="Download on the App Store"
             title="Download on the App Store"
-            className="flex items-center hover:opacity-80"
+            className="flex shrink-0 items-center hover:opacity-80"
           >
             <Image
               src="/appStore.png"
               alt="Download on the App Store"
               width={120}
               height={40}
-              className="h-9 w-auto bg-brand rounded-md"
+              className="h-8 w-auto bg-brand rounded-md sm:h-9"
             />
           </a>
           {user ? (
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 rounded-full border border-gray-200 bg-white py-1 pl-1 pr-3 shadow-sm hover:bg-gray-50"
+              className="flex shrink-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 shadow-sm hover:bg-gray-50 sm:pr-3"
             >
               <Image
                 src={`/profile/${avatar}.png`}
@@ -75,12 +75,12 @@ export default async function Landing() {
                 height={32}
                 className="h-8 w-8 rounded-full"
               />
-              <span className="text-sm font-semibold">{name}</span>
+              <span className="hidden text-sm font-semibold sm:inline">{name}</span>
             </Link>
           ) : (
             <Link
               href="/login"
-              className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-dark hover:brightness-95"
+              className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-dark hover:brightness-95 sm:px-4"
             >
               Sign In
             </Link>

@@ -46,15 +46,15 @@
           "androidIcons": {
             "shortcut_expense": {
               "foregroundImage": "./assets/images/shortcut-expense.png",
-              "backgroundColor": "#f5b301"
+              "backgroundColor": "#FFFFFF"
             },
             "shortcut_income": {
               "foregroundImage": "./assets/images/shortcut-income.png",
-              "backgroundColor": "#f5b301"
+              "backgroundColor": "#FFFFFF"
             },
             "shortcut_plan": {
               "foregroundImage": "./assets/images/shortcut-plan.png",
-              "backgroundColor": "#f5b301"
+              "backgroundColor": "#FFFFFF"
             }
           }
         }

@@ -72,7 +72,7 @@ export function TopBar() {
   }, []);
 
   return (
-    <div className="flex items-center justify-between border-b border-gray-200 bg-white px-8 py-3">
+    <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-3 sm:px-8">
       <div className="flex items-center gap-2">
         <select
           value={store.month}
@@ -96,16 +96,18 @@ export function TopBar() {
             </option>
           ))}
         </select>
+        {/* Steppers are a desktop convenience — phones use the native select
+            pickers, and the row doesn't fit all four controls. */}
         <button
           onClick={() => stepMonth(-1)}
-          className="rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100"
+          className="hidden rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100 sm:block"
           aria-label="Previous month"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <button
           onClick={() => stepMonth(1)}
-          className="rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100"
+          className="hidden rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100 sm:block"
           aria-label="Next month"
         >
           <ChevronRight className="h-4 w-4" />
@@ -129,11 +131,11 @@ export function TopBar() {
         <div className="relative">
           <button
             onClick={() => setMenuOpen((o) => !o)}
-            className="flex items-center gap-1.5 rounded-lg bg-brand px-3 py-1.5 text-sm font-semibold text-brand-dark hover:brightness-95"
+            className="flex items-center gap-1.5 rounded-lg bg-brand p-2 text-sm font-semibold text-brand-dark hover:brightness-95 sm:px-3 sm:py-1.5"
             aria-label="Add"
           >
             <Plus className="h-4 w-4" />
-            Add
+            <span className="hidden sm:inline">Add</span>
           </button>
           {menuOpen && (
             <>
@@ -183,7 +185,8 @@ function MenuItem({
     >
       <Icon className="h-4 w-4 text-gray-400" />
       <span className="flex-1">{label}</span>
-      <span className="text-xs text-gray-400">{shortcut}</span>
+      {/* Keyboard hints mean nothing on a phone. */}
+      <span className="hidden text-xs text-gray-400 sm:inline">{shortcut}</span>
     </button>
   );
 }

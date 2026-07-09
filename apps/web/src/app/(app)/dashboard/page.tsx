@@ -189,7 +189,7 @@ export default function Dashboard() {
           ) : (
             <div className="flex flex-col items-center gap-8">
               <DonutChart data={donut} centerValue={formatCAD(expenses)} centerLabel="spent" />
-              <ul className="grid w-full grid-cols-2 gap-x-12 gap-y-1.5">
+              <ul className="grid w-full grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 sm:gap-x-12">
                 {donut.map((slice) => (
                   <li key={slice.label} className="flex items-center gap-1.5 text-sm">
                     <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: slice.color }} />
@@ -230,7 +230,8 @@ export default function Dashboard() {
               <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
                 <th className="pb-2 font-medium">Date</th>
                 <th className="pb-2 font-medium">Description</th>
-                <th className="pb-2 font-medium">Category</th>
+                {/* On phones the category folds under the description instead. */}
+                <th className="hidden pb-2 font-medium md:table-cell">Category</th>
                 <th className="pb-2 text-right font-medium">Amount</th>
                 <th className="pb-2" />
               </tr>
@@ -239,8 +240,14 @@ export default function Dashboard() {
               {store.monthExpenseRows.slice(0, 8).map((e) => (
                 <tr key={e.id} className="border-t border-gray-100">
                   <td className="py-2 tabular-nums text-gray-500">{e.date.slice(5)}</td>
-                  <td className="py-2">{e.description}</td>
                   <td className="py-2">
+                    {e.description}
+                    <span className="mt-0.5 flex items-center gap-1.5 text-xs text-gray-400 md:hidden">
+                      <span className="h-2 w-2 shrink-0 rounded-full" style={{ background: categoryColor(store.categories, e.category) }} />
+                      {e.category}
+                    </span>
+                  </td>
+                  <td className="hidden py-2 md:table-cell">
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2 w-2 rounded-full" style={{ background: categoryColor(store.categories, e.category) }} />
                       {e.category}
