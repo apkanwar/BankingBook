@@ -6,6 +6,7 @@ import { planTotals } from "@bankingbook/core";
 import { Modal, Field, inputClass } from "./Modal";
 import { Combobox } from "./Combobox";
 import { useStore, categoryColor, type ExpenseRow, type ExpenseType } from "@/lib/store";
+import { defaultEntryDate } from "@/lib/dates";
 
 const TYPES: { value: ExpenseType; label: string }[] = [
   { value: "one_time", label: "One-time" },
@@ -39,7 +40,7 @@ export function ExpenseModal({
   const [description, setDescription] = useState(edit?.description ?? "");
   const [category, setCategory] = useState(edit?.category ?? "Food");
   const [amount, setAmount] = useState(edit ? String(edit.amount) : "");
-  const [date, setDate] = useState(edit?.date ?? `${store.monthKey}-01`);
+  const [date, setDate] = useState(edit?.date ?? defaultEntryDate(store.monthKey));
   const [planId, setPlanId] = useState(edit?.planId ?? availablePlans[0]?.id ?? "");
   const [endMonth, setEndMonth] = useState(edit?.endMonth ?? "");
 

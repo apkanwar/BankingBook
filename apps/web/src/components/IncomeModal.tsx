@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { Modal, Field, inputClass } from "./Modal";
 import { useStore, type Income } from "@/lib/store";
+import { defaultEntryDate } from "@/lib/dates";
 
 export function IncomeModal({
   onClose,
@@ -15,7 +16,7 @@ export function IncomeModal({
   const isEdit = !!edit;
   const [source, setSource] = useState(edit?.source ?? "Paycheque");
   const [amount, setAmount] = useState(edit ? String(edit.amount) : "");
-  const [date, setDate] = useState(edit?.date ?? `${store.monthKey}-01`);
+  const [date, setDate] = useState(edit?.date ?? defaultEntryDate(store.monthKey));
 
   function save() {
     const amt = parseFloat(amount);
