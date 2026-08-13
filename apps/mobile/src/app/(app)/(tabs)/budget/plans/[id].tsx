@@ -1,7 +1,8 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, Switch, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { planTotals, round2 } from '@bankingbook/core';
 import { formatCAD } from '@bankingbook/ui';
 
 import {
@@ -20,6 +21,7 @@ import { CostFormModal, PayoffFormModal } from '@/components/PlanModals';
 import { ExpenseFormModal } from '@/components/ExpenseFormModal';
 import { DateField } from '@/components/DateField';
 import { DonutChart, Legend } from '@/components/charts';
+import { todayKey } from '@/lib/dates';
 import {
   useStore,
   categoryColor,
@@ -93,8 +95,19 @@ export default function PlanDetail() {
   const costsTotal = plan.items.reduce((s, i) => s + i.amount, 0);
   const tripSpending = includedTripRows.reduce((s, r) => s + r.amount, 0);
   const realCost = costsTotal + tripSpending;
-  const paid = plan.payments.reduce((s, p) => s + p.amount, 0);
-  const paidOff = costsTotal > 0 && paid >= costsTotal;
+  // Only payments dated up to today count as paid — future-dated (scheduled)
+  // payoffs are commitments, not payments made. Both sides go through
+  // planTotals so a sub-cent float can't keep a settled plan from settling.
+  const today = todayKey();
+  const paid = planTotals(
+    [],
+    plan.payments.filter((p) => p.date <= today).map((p) => p.amount),
+  ).totalPaid;
+  const scheduled = planTotals(
+    [],
+    plan.payments.filter((p) => p.date > today).map((p) => p.amount),
+  ).totalPaid;
+  const paidOff = costsTotal > 0 && paid >= round2(costsTotal);
 
   const byCat = new Map<string, number>();
   const addCat = (cat: string, amt: number) =>
@@ -125,6 +138,25 @@ export default function PlanDetail() {
         />
         <Text className="text-gray-500">{plan.category}</Text>
       </View>
+
+      {/* Auto-Plan lives here rather than on the list card: those cards are
+          Pressables that navigate, so a Switch inside one fights the tap. */}
+      {costsTotal > 0 && !paidOff ? (
+        <Card title="Auto-Plan Mode">
+          <View className="flex-row items-center justify-between gap-3">
+            <Text className="flex-1 text-xs text-gray-500">
+              {plan.autoPlan
+                ? `${formatCAD(scheduled)} scheduled through December — re-spread automatically as you log expenses.`
+                : 'Spread the balance over end-of-month payoffs until December, adjusting as you spend.'}
+            </Text>
+            <Switch
+              value={plan.autoPlan}
+              onValueChange={(v) => store.setPlanAutoPlan(plan.id, v)}
+              trackColor={{ true: '#10B981', false: '#e5e7eb' }}
+            />
+          </View>
+        </Card>
+      ) : null}
 
       <Card title="Trip Dates">
         <Text className="mb-3 text-xs text-gray-500">
@@ -167,7 +199,18 @@ export default function PlanDetail() {
       </View>
       <View className="flex-row gap-4">
         <StatCard label="Real Cost" value={formatCAD(realCost)} />
-        <StatCard label="Paid Off" value={formatCAD(paid)} tone={paidOff ? 'good' : 'default'} sub={paidOff ? 'fully paid 🎉' : `of ${formatCAD(costsTotal)}`} />
+        <StatCard
+          label="Paid Off"
+          value={formatCAD(paid)}
+          tone={paidOff ? 'good' : 'default'}
+          sub={
+            paidOff
+              ? 'fully paid 🎉'
+              : scheduled > 0
+                ? `of ${formatCAD(costsTotal)} · ${formatCAD(scheduled)} scheduled`
+                : `of ${formatCAD(costsTotal)}`
+          }
+        />
       </View>
 
       <Card title="Real Cost by Category">

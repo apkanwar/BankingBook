@@ -57,7 +57,7 @@ function ToggleRow({
         <Text className="text-base font-medium text-gray-900">{title}</Text>
         <Text className="mt-0.5 text-sm text-gray-500">{description}</Text>
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: '#f5b301' }} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: '#10B981', false: '#e5e7eb' }} />
     </View>
   );
 }

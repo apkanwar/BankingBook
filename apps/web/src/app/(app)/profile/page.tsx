@@ -6,6 +6,7 @@ import { Trash2, ChevronDown } from "lucide-react";
 import { AVATAR_PRESETS, toAvatarPreset } from "@bankingbook/core";
 import { Card } from "@/components/Card";
 import { Combobox } from "@/components/Combobox";
+import { Toggle } from "@/components/Toggle";
 import { inputClass, iconDelete } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
 
@@ -67,6 +68,10 @@ export default function Profile() {
         </div>
       </Card>
 
+      <DefaultSavingsGoal />
+
+      <NotificationSettingsCard />
+
       <MerchantRules />
 
       <div className="flex gap-3">
@@ -80,6 +85,81 @@ export default function Profile() {
         </form>
       </div>
     </div>
+  );
+}
+
+/**
+ * The profile-level savings target. Distinct from the dashboard slider, which
+ * overrides a single month — this is the fallback every month without an
+ * override uses, and what the yearly savings catch-up measures against.
+ */
+function DefaultSavingsGoal() {
+  const store = useStore();
+  const pct = store.defaultSavingsPercent;
+  const overrideMonths = store.savingsOverrideMonths;
+  return (
+    <Card title="Default Savings Goal">
+      <div className="flex items-center gap-4">
+        <input
+          type="range"
+          min={0}
+          max={90}
+          step={5}
+          value={pct}
+          onChange={(e) => store.setDefaultSavingsPercent(Number(e.target.value))}
+          className="flex-1 accent-emerald-500"
+          aria-label="Default savings goal"
+        />
+        <span className="min-w-12 shrink-0 whitespace-nowrap text-right text-xl font-semibold tabular-nums text-emerald-600">
+          {Number.isInteger(pct) ? pct : pct.toFixed(2)}%
+        </span>
+      </div>
+      <p className="mt-2 text-xs text-gray-400">
+        Applied to months where you haven&apos;t set a custom goal, and used as
+        the yearly target for savings catch-up.
+        {overrideMonths > 0 &&
+          ` ${overrideMonths} month${overrideMonths === 1 ? "" : "s"} currently override it.`}
+      </p>
+    </Card>
+  );
+}
+
+function NotificationSettingsCard() {
+  const store = useStore();
+  const rows = [
+    {
+      key: "billReminders" as const,
+      label: "Bill Reminders",
+      desc: "A reminder the day before each recurring expense is due.",
+    },
+    {
+      key: "tripReminders" as const,
+      label: "Trip Reminders",
+      desc: "A heads-up the day before a payment-plan trip starts.",
+    },
+  ];
+  return (
+    <Card title="Notifications">
+      <div className="divide-y divide-gray-100">
+        {rows.map((r) => (
+          <div key={r.key} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
+            <div>
+              <div className="text-sm font-medium text-gray-900">{r.label}</div>
+              <div className="text-xs text-gray-400">{r.desc}</div>
+            </div>
+            <Toggle
+              checked={store.notificationSettings[r.key]}
+              onChange={(v) => store.setNotificationSetting(r.key, v)}
+              label={r.label}
+            />
+          </div>
+        ))}
+      </div>
+      <p className="mt-3 text-xs text-gray-400">
+        Reminders are delivered by the mobile app. These settings sync to your
+        account.
+      </p>
+    </Card>
   );
 }
 

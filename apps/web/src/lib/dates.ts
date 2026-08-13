@@ -14,3 +14,10 @@ export function defaultEntryDate(monthKey: string) {
   const today = todayKey();
   return today.startsWith(monthKey) ? today : `${monthKey}-01`;
 }
+
+/** Last day of a month: "2026-02" → "2026-02-28" (leap-aware). */
+export function endOfMonth(monthKey: string): string {
+  const [y, m] = monthKey.split("-").map(Number);
+  return `${y}-${pad(m!)}-${pad(new Date(y!, m!, 0).getDate())}`;
+}
+

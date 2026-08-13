@@ -4,6 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Pencil } from "lucide-react";
+import { planTotals, round2 } from "@bankingbook/core";
 import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
@@ -53,8 +54,19 @@ export default function PlanDetail() {
   const costsTotal = plan.items.reduce((s, i) => s + i.amount, 0);
   const tripSpending = includedTripRows.reduce((s, r) => s + r.amount, 0);
   const realCost = costsTotal + tripSpending;
-  const paid = plan.payments.reduce((s, p) => s + p.amount, 0);
-  const paidOff = costsTotal > 0 && paid >= costsTotal;
+  // Only payments dated up to today count as paid — future-dated (scheduled)
+  // payoffs are commitments, not payments made. Both sides are round2'd via
+  // planTotals so a sub-cent float can't keep a settled plan from settling.
+  const today = new Date().toISOString().slice(0, 10);
+  const paid = planTotals(
+    [],
+    plan.payments.filter((p) => p.date <= today).map((p) => p.amount),
+  ).totalPaid;
+  const scheduled = planTotals(
+    [],
+    plan.payments.filter((p) => p.date > today).map((p) => p.amount),
+  ).totalPaid;
+  const paidOff = costsTotal > 0 && paid >= round2(costsTotal);
 
   // Category breakdown across the real cost: plan cost items + included trip
   // expenses, grouped by category.
@@ -145,7 +157,13 @@ export default function PlanDetail() {
         <StatCard
           label="Paid Off"
           value={formatCAD(paid)}
-          sub={paidOff ? "Fully paid 🎉" : `of ${formatCAD(costsTotal)}`}
+          sub={
+            paidOff
+              ? "Fully paid 🎉"
+              : scheduled > 0
+                ? `of ${formatCAD(costsTotal)} · ${formatCAD(scheduled)} scheduled`
+                : `of ${formatCAD(costsTotal)}`
+          }
           tone={paidOff ? "good" : "default"}
         />
       </div>

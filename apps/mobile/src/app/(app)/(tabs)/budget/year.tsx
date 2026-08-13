@@ -44,7 +44,7 @@ export default function Yearly() {
             <Switch
               value={!store.yearToDate}
               onValueChange={(on) => store.setYearToDate(!on)}
-              trackColor={{ true: '#f5b301' }}
+              trackColor={{ true: '#10B981', false: '#e5e7eb' }}
             />
           </View>
         ) : null}

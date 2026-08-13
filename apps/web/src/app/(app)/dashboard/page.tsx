@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Trash2, ArrowUpRight } from "lucide-react";
-import { monthSummary } from "@bankingbook/core";
+import { monthSummary, round2 } from "@bankingbook/core";
 import { formatCAD, formatPercent } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
@@ -25,21 +25,25 @@ const MONTH_NAMES = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-/** A plan's totals as of `monthKey`: paid-to-date and the month it completes. */
+/** A plan's totals as of `monthKey`: paid-to-date and the month it completes.
+ *  Sums are round2'd at each step so a sub-cent float can't make a fully-paid
+ *  plan look unpaid (357 + 319.57 = 676.5699999… < 676.57). */
 function planAsOf(plan: PaymentPlan, monthKey: string) {
-  const totalCost = plan.items.reduce((s, i) => s + i.amount, 0);
+  const totalCost = round2(plan.items.reduce((s, i) => s + i.amount, 0));
   const sorted = [...plan.payments].sort((a, b) => a.date.localeCompare(b.date));
   let cum = 0;
   let completionMonth: string | null = null;
   for (const p of sorted) {
-    cum += p.amount;
+    cum = round2(cum + p.amount);
     if (completionMonth === null && totalCost > 0 && cum >= totalCost) {
       completionMonth = p.date.slice(0, 7);
     }
   }
-  const paidUpTo = sorted
-    .filter((p) => p.date.slice(0, 7) <= monthKey)
-    .reduce((s, p) => s + p.amount, 0);
+  const paidUpTo = round2(
+    sorted
+      .filter((p) => p.date.slice(0, 7) <= monthKey)
+      .reduce((s, p) => s + p.amount, 0),
+  );
   return { totalCost, paidUpTo, completionMonth };
 }
 
@@ -74,11 +78,37 @@ export default function Dashboard() {
   // Evaluate each plan AS OF the viewed month: show it while it still has a
   // balance that month, and in the month it gets paid off — but not after.
   // Plans with no costs (nothing to pay off) never appear here.
-  const visiblePlans = store.plans.filter((plan) => {
-    const { totalCost, completionMonth } = planAsOf(plan, store.monthKey);
-    if (totalCost <= 0) return false;
-    return completionMonth === null || store.monthKey <= completionMonth;
-  });
+  // Only two are shown, so order decides what the user actually sees: plans
+  // being paid *this* month first, then the ones finishing soonest, then the
+  // ones whose trip starts soonest. Without this the card showed whatever
+  // order the plans happened to hydrate in, so a 2027 trip with nothing paid
+  // could bump the plan you're actively paying off.
+  const planPriority = (plan: PaymentPlan) => {
+    const { completionMonth } = planAsOf(plan, store.monthKey);
+    return {
+      payingNow: plan.payments.some((p) => p.date.startsWith(store.monthKey))
+        ? 0
+        : 1,
+      completes: completionMonth ?? "9999-12",
+      starts: plan.startDate ?? "9999-12-31",
+    };
+  };
+  const visiblePlans = store.plans
+    .filter((plan) => {
+      const { totalCost, completionMonth } = planAsOf(plan, store.monthKey);
+      if (totalCost <= 0) return false;
+      return completionMonth === null || store.monthKey <= completionMonth;
+    })
+    .sort((a, b) => {
+      const x = planPriority(a);
+      const y = planPriority(b);
+      return (
+        x.payingNow - y.payingNow ||
+        x.completes.localeCompare(y.completes) ||
+        x.starts.localeCompare(y.starts) ||
+        a.name.localeCompare(b.name)
+      );
+    });
 
   return (
     <div className="space-y-6">
@@ -181,6 +211,60 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
+
+      {/* Smart Budget Targets teaser: the 3 categories closest to (or over)
+          their limit this month. Pro-only — the full view lives at /targets. */}
+      {store.isPro && store.smartTargets.targets.some((t) => t.baseline !== null) && (
+        <Card
+          title="Budget Targets"
+          action={
+            <Link href="/targets" className="text-sm font-medium text-amber-600">
+              View all →
+            </Link>
+          }
+        >
+          <ul className="space-y-4">
+            {store.smartTargets.targets
+              .filter((t) => t.baseline !== null && t.finalTarget > 0)
+              .map((t) => {
+                const actual = store.monthExpenseRows
+                  .filter((r) => r.category === t.category)
+                  .reduce((s, r) => s + r.amount, 0);
+                return { t, actual, used: actual / t.finalTarget };
+              })
+              .sort((a, b) => b.used - a.used)
+              .slice(0, 3)
+              .map(({ t, actual }) => {
+                const over = actual > t.finalTarget;
+                return (
+                  <li key={t.category}>
+                    <div className="flex items-center justify-between text-sm">
+                      <span className="flex items-center gap-2 font-medium">
+                        <span
+                          className="h-2.5 w-2.5 rounded-full"
+                          style={{
+                            background: categoryColor(store.categories, t.category),
+                          }}
+                        />
+                        {t.category}
+                      </span>
+                      <span className="tabular-nums text-gray-500">
+                        {formatCAD(actual)} / {formatCAD(t.finalTarget)}
+                      </span>
+                    </div>
+                    <div className="mt-1.5">
+                      <ProgressBar
+                        value={actual}
+                        max={Math.max(t.finalTarget, actual)}
+                        color={over ? "#ef4444" : "#10B981"}
+                      />
+                    </div>
+                  </li>
+                );
+              })}
+          </ul>
+        </Card>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Expenses by Category">
@@ -297,8 +381,12 @@ function SavingsGoalCard() {
           onChange={(e) => store.setMonthSavingsOverride(Number(e.target.value))}
           className="flex-1 accent-emerald-500"
         />
-        <span className="w-12 text-right text-xl font-semibold tabular-nums text-emerald-600">
-          {store.savingsPercentForMonth}%
+        {/* min-w (not fixed w) so decimal overrides like 52.27% don't clip. */}
+        <span className="min-w-12 shrink-0 whitespace-nowrap text-right text-xl font-semibold tabular-nums text-emerald-600">
+          {Number.isInteger(store.savingsPercentForMonth)
+            ? store.savingsPercentForMonth
+            : store.savingsPercentForMonth.toFixed(2)}
+          %
         </span>
       </div>
       <div className="mt-2 flex items-center justify-between text-xs text-gray-400">

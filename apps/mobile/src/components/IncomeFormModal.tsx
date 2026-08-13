@@ -4,25 +4,23 @@ import { View } from 'react-native';
 import { Button, Field, Input, Sheet, confirmDelete } from './ui';
 import { DateField } from './DateField';
 import { useStore, type Income } from '@/lib/store';
+import { defaultEntryDate } from '@/lib/dates';
 
 export function IncomeFormModal({
   visible,
   onClose,
   edit,
-  embedded,
 }: {
   visible: boolean;
   onClose: () => void;
   edit?: Income;
-  /** Render just the form body (no Sheet wrapper) for use inside a modal route. */
-  embedded?: boolean;
 }) {
   const store = useStore();
   const isEdit = !!edit;
 
   const [source, setSource] = useState(edit?.source ?? 'Paycheque');
   const [amount, setAmount] = useState(edit ? String(edit.amount) : '');
-  const [date, setDate] = useState(edit?.date ?? `${store.monthKey}-01`);
+  const [date, setDate] = useState(edit?.date ?? defaultEntryDate(store.monthKey));
 
   function save() {
     const amt = parseFloat(amount);
@@ -42,8 +40,8 @@ export function IncomeFormModal({
     }
   }
 
-  const body = (
-    <>
+  return (
+    <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Income' : 'Add Income'}>
       <Field label="Source">
         <Input value={source} onChangeText={setSource} placeholder="e.g. Paycheque" />
       </Field>
@@ -64,13 +62,6 @@ export function IncomeFormModal({
         <Button title={isEdit ? 'Save Changes' : 'Add Income'} onPress={save} />
         {isEdit ? <Button title="Delete" variant="danger" onPress={remove} /> : null}
       </View>
-    </>
-  );
-
-  if (embedded) return body;
-  return (
-    <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Income' : 'Add Income'}>
-      {body}
     </Sheet>
   );
 }

@@ -13,9 +13,11 @@ import * as Notifications from "expo-notifications";
 import { formatCAD } from "@bankingbook/ui";
 
 import { useStore } from "./store";
+import { db, pUpdateProfile } from "./supabase/db";
 
 /* ------------------------------------------------------------------ */
-/* Settings (device-local, extensible for future notification kinds)  */
+/* Settings (synced via profiles.notification_settings so web and     */
+/* mobile agree; AsyncStorage is kept as a fast device cache)         */
 /* ------------------------------------------------------------------ */
 
 const SETTINGS_KEY = "notificationSettings";
@@ -47,15 +49,39 @@ export function NotificationSettingsProvider({ children }: { children: ReactNode
 
   useEffect(() => {
     let cancelled = false;
-    AsyncStorage.getItem(SETTINGS_KEY)
-      .then((raw) => {
-        if (cancelled) return;
-        if (raw) setSettings({ ...DEFAULTS, ...JSON.parse(raw) });
-      })
-      .catch(() => {})
-      .finally(() => {
-        if (!cancelled) setLoaded(true);
-      });
+    (async () => {
+      // Fast path: device cache, so the scheduler isn't blocked on network.
+      try {
+        const raw = await AsyncStorage.getItem(SETTINGS_KEY);
+        if (raw && !cancelled) setSettings({ ...DEFAULTS, ...JSON.parse(raw) });
+      } catch {}
+      if (!cancelled) setLoaded(true);
+
+      // Source of truth: the profile row (shared with the web app). Server
+      // wins so a toggle flipped on web shows up here; the scheduler re-runs
+      // on the settings change.
+      try {
+        const supabase = db();
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
+        if (!user || cancelled) return;
+        const { data } = await supabase
+          .from("profiles")
+          .select("notification_settings")
+          .eq("id", user.id)
+          .maybeSingle();
+        const remote = data?.notification_settings as
+          | Partial<NotificationSettings>
+          | null
+          | undefined;
+        if (remote && !cancelled) {
+          const merged = { ...DEFAULTS, ...remote };
+          setSettings(merged);
+          AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(merged)).catch(() => {});
+        }
+      } catch {}
+    })();
     return () => {
       cancelled = true;
     };
@@ -65,6 +91,16 @@ export function NotificationSettingsProvider({ children }: { children: ReactNode
     setSettings((prev) => {
       const next = { ...prev, [key]: value };
       AsyncStorage.setItem(SETTINGS_KEY, JSON.stringify(next)).catch(() => {});
+      // Write through to the profile so the web app sees the same values.
+      void (async () => {
+        try {
+          const supabase = db();
+          const {
+            data: { user },
+          } = await supabase.auth.getUser();
+          if (user) pUpdateProfile(supabase, user.id, { notification_settings: next });
+        } catch {}
+      })();
       return next;
     });
   };

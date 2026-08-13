@@ -1,13 +1,18 @@
+import type { ReactNode } from "react";
+
 export function StatCard({
   label,
   value,
   sub,
   tone = "default",
+  info,
 }: {
   label: string;
   value: string;
   sub?: string;
   tone?: "default" | "good" | "bad" | "brand" | "info";
+  /** Optional InfoTip (or similar) rendered beside the label. */
+  info?: ReactNode;
 }) {
   const toneText =
     tone === "good"
@@ -21,8 +26,9 @@ export function StatCard({
             : "text-gray-900";
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="text-xs font-medium uppercase tracking-wide text-gray-500">
+      <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-gray-500">
         {label}
+        {info}
       </div>
       <div className={`mt-2 text-2xl font-semibold tabular-nums ${toneText}`}>
         {value}

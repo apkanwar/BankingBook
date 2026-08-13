@@ -1,11 +1,12 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, Gauge, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ExpenseModal } from "./ExpenseModal";
 import { IncomeModal } from "./IncomeModal";
 import { PlanModal } from "./PlanModal";
+import { GoalModal } from "./GoalModal";
 import { ImportExpensesModal } from "./ImportExpensesModal";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 
@@ -14,7 +15,7 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-type AddModal = "expense" | "income" | "plan";
+type AddModal = "expense" | "income" | "plan" | "goal";
 
 export function TopBar() {
   const store = useStore();
@@ -48,7 +49,9 @@ export function TopBar() {
     store.setMonth(m);
   };
 
-  // Global add shortcuts: ⌘/Ctrl + Shift + E / I / P, and U to import.
+  // Global add shortcuts: ⌘/Ctrl + Shift + E / I / P (+ G on pro), and U to
+  // import.
+  const { isPro } = store;
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey) return;
@@ -60,7 +63,11 @@ export function TopBar() {
         return;
       }
       const target: AddModal | null =
-        k === "e" ? "expense" : k === "i" ? "income" : k === "p" ? "plan" : null;
+        k === "e" ? "expense"
+        : k === "i" ? "income"
+        : k === "p" ? "plan"
+        : k === "g" && isPro ? "goal"
+        : null;
       if (target) {
         e.preventDefault();
         setModal(target);
@@ -69,7 +76,7 @@ export function TopBar() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [isPro]);
 
   return (
     <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-3 sm:px-8">
@@ -144,6 +151,9 @@ export function TopBar() {
                 <MenuItem icon={Receipt} label="Expense" shortcut={`${modKey}⇧E`} onClick={() => open("expense")} />
                 <MenuItem icon={Wallet} label="Income" shortcut={`${modKey}⇧I`} onClick={() => open("income")} />
                 <MenuItem icon={Target} label="Payment Plan" shortcut={`${modKey}⇧P`} onClick={() => open("plan")} />
+                {store.isPro && (
+                  <MenuItem icon={Gauge} label="Budget Goal" shortcut={`${modKey}⇧G`} onClick={() => open("goal")} />
+                )}
               </div>
             </>
           )}
@@ -161,6 +171,7 @@ export function TopBar() {
       )}
       {modal === "income" && <IncomeModal onClose={() => setModal(null)} />}
       {modal === "plan" && <PlanModal onClose={() => setModal(null)} />}
+      {modal === "goal" && <GoalModal onClose={() => setModal(null)} />}
       {showUpload && <ImportExpensesModal onClose={() => setShowUpload(false)} />}
       {showNotifs && <NotificationsDrawer onClose={() => setShowNotifs(false)} />}
     </div>

@@ -5,17 +5,15 @@ import { Button, Field, Input, Sheet, confirmDelete } from './ui';
 import { CategoryPicker } from './CategoryPicker';
 import { DateField } from './DateField';
 import { useStore, type PlanItem, type PlanPayment } from '@/lib/store';
+import { defaultEntryDate } from '@/lib/dates';
 
 /* ---- New plan ---- */
 export function PlanFormModal({
   visible,
   onClose,
-  embedded,
 }: {
   visible: boolean;
   onClose: () => void;
-  /** Render just the form body (no Sheet wrapper) for use inside a modal route. */
-  embedded?: boolean;
 }) {
   const store = useStore();
   const [name, setName] = useState('');
@@ -35,8 +33,8 @@ export function PlanFormModal({
     onClose();
   }
 
-  const body = (
-    <>
+  return (
+    <Sheet visible={visible} onClose={onClose} title="New Payment Plan">
       <Field label="Name">
         <Input value={name} onChangeText={setName} placeholder="e.g. Japan Trip" />
       </Field>
@@ -58,13 +56,6 @@ export function PlanFormModal({
       <View className="mt-2">
         <Button title="Create Plan" onPress={save} />
       </View>
-    </>
-  );
-
-  if (embedded) return body;
-  return (
-    <Sheet visible={visible} onClose={onClose} title="New Payment Plan">
-      {body}
     </Sheet>
   );
 }
@@ -141,7 +132,7 @@ export function PayoffFormModal({
 }) {
   const store = useStore();
   const isEdit = !!edit;
-  const [date, setDate] = useState(edit?.date ?? `${store.monthKey}-01`);
+  const [date, setDate] = useState(edit?.date ?? defaultEntryDate(store.monthKey));
   const [amount, setAmount] = useState(edit ? String(edit.amount) : '');
 
   function save() {

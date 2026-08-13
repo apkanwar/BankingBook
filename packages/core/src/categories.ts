@@ -1,4 +1,5 @@
-import type { CategoryKind } from "./types";
+/** Mirrors the Postgres `category_kind` enum. */
+export type CategoryKind = "expense" | "income" | "savings";
 
 export interface DefaultCategory {
   name: string;

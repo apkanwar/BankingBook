@@ -99,13 +99,10 @@ export function ExpenseFormModal({
   visible,
   onClose,
   edit,
-  embedded,
 }: {
   visible: boolean;
   onClose: () => void;
   edit?: ExpenseRow;
-  /** Render just the form body (no Sheet wrapper) for use inside a modal route. */
-  embedded?: boolean;
 }) {
   const store = useStore();
   const isEdit = !!edit;
@@ -172,8 +169,8 @@ export function ExpenseFormModal({
     }
   }
 
-  const body = (
-    <>
+  return (
+    <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Expense' : 'Add Expense'}>
       <Field label="Type">
         <TypeField value={type} onChange={setType} />
       </Field>
@@ -239,13 +236,6 @@ export function ExpenseFormModal({
         <Button title={isEdit ? 'Save Changes' : 'Add Expense'} onPress={save} />
         {isEdit ? <Button title="Delete" variant="danger" onPress={remove} /> : null}
       </View>
-    </>
-  );
-
-  if (embedded) return body;
-  return (
-    <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Expense' : 'Add Expense'}>
-      {body}
     </Sheet>
   );
 }

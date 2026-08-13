@@ -9,7 +9,25 @@ import {
   type ReactNode,
 } from "react";
 import * as Crypto from "expo-crypto";
-import { monthSummary, toAvatarPreset } from "@bankingbook/core";
+import {
+  DEFAULT_TARGET_SETTINGS,
+  evaluateStreak,
+  monthSummary,
+  round2,
+  savingsCatchUp as computeCatchUp,
+  smartTargets as computeSmartTargets,
+  spreadOverMonths,
+  streakStats,
+  toAvatarPreset,
+  type CatchUpResult,
+  type CategoryGoal as EngineGoal,
+  type MonthSpend,
+  type PlanPayoffCommitment,
+  type SmartTargetsResult,
+  type StreakStats,
+  type TargetSettings,
+} from "@bankingbook/core";
+import { endOfMonth, todayKey } from "./dates";
 import {
   db,
   fetchAll,
@@ -24,6 +42,7 @@ import {
   pUpdatePlanDates,
   pUpdatePlanItem,
   pClearNotifications,
+  pCloseMonth,
   pInsertNotification,
   pMarkNotificationsRead,
   pMonthOverride,
@@ -31,9 +50,13 @@ import {
   pProfilePercent,
   pRevision,
   pUpdateExpense,
+  pUpdatePlanAutoPlan,
   pUpdatePlanPayment,
   pUpdateProfile,
+  pUpdateTargetSettings,
   pUpdateTemplateEnd,
+  pUpsertCategoryGoal,
+  pUpsertTargetResult,
 } from "./supabase/db";
 
 /** A user-defined merchant cleanup rule (carried over from the web import flow). */
@@ -116,11 +139,36 @@ export interface PaymentPlan {
   // one-time rows count by default, recurring rows don't. So this holds the
   // exceptions — a dropped one-time, or an opted-in recurring.
   tripOverrideIds: string[];
+  /** Auto-Plan Mode: spread the remaining balance across end-of-month payoffs
+   *  through December, re-spread automatically as spending changes. */
+  autoPlan: boolean;
 }
 
 export interface Category {
   name: string;
   color: string;
+}
+
+/** A per-category reduction/hold goal (Smart Budget Targets, pro). */
+export interface CategoryGoalView {
+  id: string;
+  category: string;
+  kind: "reduce" | "hold";
+  nudgePercent: number | null; // null = profile default
+  hardFloor: number | null;
+  minRetainPercent: number;
+  baselineAmount: number; // snapshot at goal creation — the ratchet anchor
+  baselineMonth: string; // YYYY-MM
+}
+
+/** A frozen month result for a goal category (streak history). */
+export interface TargetResultView {
+  id: string;
+  month: string; // YYYY-MM
+  category: string;
+  targetAmount: number;
+  actualAmount: number;
+  met: boolean;
 }
 
 export interface AppNotification {
@@ -322,6 +370,40 @@ interface Store {
   markAllRead: () => void;
   clearAll: () => void;
   unreadCount: number;
+
+  /* ---- Smart Budget Targets (pro) ---- */
+  isPro: boolean;
+  targetSettings: TargetSettings;
+  setTargetSettings: (patch: Partial<TargetSettings>) => void;
+  categoryGoals: CategoryGoalView[];
+  /** Create/update a goal; the trailing baseline is snapshotted on create and
+   *  kept as the ratchet anchor on later edits. */
+  setCategoryGoal: (g: {
+    category: string;
+    kind: "reduce" | "hold";
+    nudgePercent?: number | null;
+    hardFloor?: number | null;
+  }) => void;
+  deleteCategoryGoal: (category: string) => void;
+  /** The engine's output for the currently-viewed month. */
+  smartTargets: SmartTargetsResult;
+  /** Savings plan for the current calendar year, else null. */
+  catchUpPlan: CatchUpResult | null;
+  /** Write the plan's suggested % into the remaining months. */
+  applySavingsCatchUp: () => void;
+  /** Streak rollup for one goal category: current/best runs, months met. */
+  streakStatsFor: (category: string) => StreakStats;
+  /** Freeze completed months' per-goal results (idempotent, pro only). */
+  recordTargetResults: () => void;
+  /**
+   * Auto-Plan Mode. ON: schedule the balance as real payoff rows dated the
+   * last day of each month through December. OFF: remove the plan's
+   * future-dated payoffs. Payments already made are never touched.
+   */
+  setPlanAutoPlan: (planId: string, on: boolean) => void;
+  /** Re-spread every auto-planned balance over the remaining months. Called
+   *  automatically whenever spending, income or plan costs change. */
+  rebalanceAutoPlans: () => void;
 }
 
 const Ctx = createContext<Store | null>(null);
@@ -353,6 +435,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [descriptions, setDescriptions] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
+  const [isPro, setIsPro] = useState(false);
+  const [targetSettings, setTargetSettingsState] = useState<TargetSettings>(
+    DEFAULT_TARGET_SETTINGS,
+  );
+  const [categoryGoals, setCategoryGoals] = useState<CategoryGoalView[]>([]);
+  const [targetResults, setTargetResults] = useState<TargetResultView[]>([]);
 
   const monthKey = `${year}-${pad(month)}`;
 
@@ -398,7 +486,52 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       if (raw.profile) {
         setDefaultSavingsPercent(Number(raw.profile.default_savings_percent));
         setMerchantRules(raw.profile.merchant_rules ?? []);
+        // NOT `||` — 0 is meaningful here (windowMonths 0 = year-to-date, and
+        // a 0% nudge is a valid choice); `||` would swallow both back to the
+        // defaults on every hydrate.
+        const windowRaw = Number(raw.profile.target_window_months);
+        const nudgeRaw = Number(raw.profile.target_nudge_percent);
+        setTargetSettingsState({
+          windowMonths: Number.isFinite(windowRaw)
+            ? windowRaw
+            : DEFAULT_TARGET_SETTINGS.windowMonths,
+          nudgePercent: Number.isFinite(nudgeRaw)
+            ? nudgeRaw
+            : DEFAULT_TARGET_SETTINGS.nudgePercent,
+          averageMethod:
+            raw.profile.target_average_method ??
+            DEFAULT_TARGET_SETTINGS.averageMethod,
+        });
       }
+
+      // No entitlements row = free tier; an expired pro row is free too.
+      setIsPro(
+        raw.entitlement?.tier === "pro" &&
+          (!raw.entitlement.expires_at ||
+            raw.entitlement.expires_at > new Date().toISOString()),
+      );
+      setCategoryGoals(
+        raw.categoryGoals.map((g) => ({
+          id: g.id,
+          category: g.category_id ? nameById.get(g.category_id) ?? "" : "",
+          kind: g.kind,
+          nudgePercent: g.nudge_percent != null ? Number(g.nudge_percent) : null,
+          hardFloor: g.hard_floor != null ? Number(g.hard_floor) : null,
+          minRetainPercent: Number(g.min_retain_percent),
+          baselineAmount: Number(g.baseline_amount),
+          baselineMonth: g.baseline_month.slice(0, 7),
+        })),
+      );
+      setTargetResults(
+        raw.targetResults.map((r) => ({
+          id: r.id,
+          month: r.month.slice(0, 7),
+          category: r.category_id ? nameById.get(r.category_id) ?? "" : "",
+          targetAmount: Number(r.target_amount),
+          actualAmount: Number(r.actual_amount),
+          met: r.met,
+        })),
+      );
 
       const overrides: Record<string, number> = {};
       for (const m of raw.monthSettings) {
@@ -518,6 +651,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           startDate: pl.start_date ?? null,
           endDate: pl.end_date ?? null,
           tripOverrideIds: overridesByPlan.get(pl.id) ?? [],
+          autoPlan: pl.auto_plan ?? false,
         })),
       );
 
@@ -618,6 +752,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         })),
     );
 
+    // Newest first, matching the expenses screen's default sort.
     const monthExpenseRows = [...recRows, ...oneTimeRows, ...planRows].sort(
       (a, b) => b.date.localeCompare(a.date),
     );
@@ -765,6 +900,221 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     }
     const categoryFor = (description: string) =>
       learnedCategory.get(description.trim().toLowerCase());
+
+    /* ---- Smart Budget Targets (pro) ---- */
+    const prevMonthKey = (mk: string) => {
+      const [y, m] = mk.split("-").map(Number);
+      return m === 1 ? `${y! - 1}-12` : `${y}-${pad(m! - 1)}`;
+    };
+    const realNow = new Date();
+    const realMonthKey = `${realNow.getFullYear()}-${pad(realNow.getMonth() + 1)}`;
+
+    // Spend rows the trailing baseline counts: one-time + recurring only.
+    // Plan payoffs are excluded here (they'd double-count against Step C's
+    // forward commitments), matching the expenseRowsInRange precedent.
+    const spendRowsForMonth = (mk: string) => {
+      const rows: { category: string; amount: number }[] = [];
+      for (const ser of recExpenses) {
+        if (ser.endMonth && mk > ser.endMonth) continue;
+        const r = resolve(ser.revisions, mk);
+        if (r) rows.push({ category: r.category, amount: r.amount });
+      }
+      for (const e of oneTime)
+        if (e.date.startsWith(mk)) rows.push({ category: e.category, amount: e.amount });
+      return rows;
+    };
+
+    // Complete months (strictly before the real current month) walking back
+    // from `fromMk`; the engine windows/filters these itself.
+    const buildHistory = (fromMk: string): MonthSpend[] => {
+      const history: MonthSpend[] = [];
+      let mk = prevMonthKey(fromMk);
+      for (let i = 0; i < 18; i++, mk = prevMonthKey(mk)) {
+        if (mk >= realMonthKey) continue; // in-progress month isn't history
+        const rows = spendRowsForMonth(mk);
+        const byCategory: Record<string, number> = {};
+        for (const r of rows)
+          byCategory[r.category] = (byCategory[r.category] ?? 0) + r.amount;
+        const hasPayoff = plans.some((p) =>
+          p.payments.some((pp) => pp.date.startsWith(mk)),
+        );
+        history.push({
+          month: mk,
+          byCategory,
+          hasActivity: incomeForMonth(mk) > 0 || rows.length > 0 || hasPayoff,
+        });
+      }
+      return history;
+    };
+
+    const payoffCommitsForMonth = (mk: string): PlanPayoffCommitment[] =>
+      plans.flatMap((pl) =>
+        pl.payments
+          .filter((p) => p.date.startsWith(mk))
+          .map((p) => ({
+            amount: p.amount,
+            planCategory: pl.category || "Uncategorized",
+            items: pl.items.map((i) => ({ category: i.category, amount: i.amount })),
+          })),
+      );
+
+    const engineGoals: EngineGoal[] = categoryGoals.map((g) => ({
+      category: g.category,
+      kind: g.kind,
+      nudgePercent: g.nudgePercent,
+      hardFloor: g.hardFloor,
+      minRetainPercent: g.minRetainPercent,
+      baselineAmount: g.baselineAmount,
+      baselineMonth: g.baselineMonth,
+    }));
+
+    const computeTargetsFor = (mk: string): SmartTargetsResult =>
+      computeSmartTargets({
+        targetMonth: mk,
+        history: buildHistory(mk),
+        // recurring commitments only — one-time spend isn't a commitment
+        recurring: recExpenses.flatMap((ser) => {
+          if (ser.endMonth && mk > ser.endMonth) return [];
+          const r = resolve(ser.revisions, mk);
+          return r ? [{ category: r.category, amount: r.amount }] : [];
+        }),
+        planPayoffs: payoffCommitsForMonth(mk),
+        income: incomeForMonth(mk),
+        savingsPercent: savingsOverrides[mk] ?? defaultSavingsPercent,
+        goals: engineGoals,
+        settings: targetSettings,
+      });
+
+    const smartTargetsResult = computeTargetsFor(monthKey);
+
+    /**
+     * Two measures of what a month can take on:
+     *   headroom    — dollars before the month goes over budget at all.
+     *   comfortable — headroom minus the ordinary spending it should still
+     *                 expect, so a schedule doesn't eat grocery money.
+     * `excludePlanIds` drops those plans' future-dated payoffs, so a plan
+     * being re-planned doesn't count its own rows against the room it's
+     * being fitted into.
+     */
+    const monthPayoffRoom = (mk: string, excludePlanIds: string[] = []) => {
+      const { expenseBudget } = monthSummary({
+        income: incomeForMonth(mk),
+        expenses: 0,
+        explicitSavings: 0,
+        savingsPercent: savingsOverrides[mk] ?? defaultSavingsPercent,
+      });
+      let booked = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
+      for (const id of excludePlanIds) {
+        const excluded = plans.find((p) => p.id === id);
+        if (excluded)
+          booked -= excluded.payments
+            .filter((p) => p.date.startsWith(mk) && p.date > todayKey())
+            .reduce((s, p) => s + p.amount, 0);
+      }
+      const headroom = round2(Math.max(0, expenseBudget - booked));
+
+      const res = computeTargetsFor(mk);
+      const plannedDisc = res.targets.reduce(
+        (s, t) => s + Math.max(0, (t.suggested ?? t.committed) - t.committed),
+        0,
+      );
+      const oneTimeSpent = oneTime
+        .filter((e) => e.date.startsWith(mk))
+        .reduce((s, e) => s + e.amount, 0);
+      const discStillExpected = Math.max(0, plannedDisc - oneTimeSpent);
+      const comfortable = round2(Math.max(0, headroom - discStillExpected));
+      return { headroom, comfortable };
+    };
+
+    /** Months from the real current month through December, YYYY-MM. */
+    const monthsToDecember = () => {
+      const year4 = realMonthKey.slice(0, 4);
+      const out: string[] = [];
+      for (let m = Number(realMonthKey.slice(5)); m <= 12; m++)
+        out.push(`${year4}-${pad(m)}`);
+      return out;
+    };
+
+    /**
+     * Re-spread every Auto-Plan balance across the remaining months. All auto
+     * plans are planned together against one shared pool of room (each one's
+     * allocation is subtracted before the next is fitted) so they can't
+     * oscillate against each other. Only future-dated rows are touched.
+     */
+    const planAutoSchedules = () => {
+      const autos = plans.filter((p) => p.autoPlan);
+      if (autos.length === 0) return [];
+      const today = todayKey();
+      const autoIds = autos.map((p) => p.id);
+      const mks = monthsToDecember();
+      const room = mks.map((mk) => monthPayoffRoom(mk, autoIds));
+      const comfy = room.map((r) => r.comfortable);
+      const head = room.map((r) => r.headroom);
+
+      return autos.map((plan) => {
+        const paidSoFar = plan.payments
+          .filter((p) => p.date <= today)
+          .reduce((s, p) => s + p.amount, 0);
+        const balance = round2(
+          plan.items.reduce((s, i) => s + i.amount, 0) - paidSoFar,
+        );
+        const parts = spreadOverMonths(Math.max(0, balance), comfy, head);
+        // Take this plan's share out of the shared pool for the next one.
+        parts.forEach((amt, i) => {
+          comfy[i] = round2(Math.max(0, comfy[i]! - amt));
+          head[i] = round2(Math.max(0, head[i]! - amt));
+        });
+        return {
+          planId: plan.id,
+          rows: mks.flatMap((mk, i) =>
+            parts[i]! > 0
+              ? [{ id: uid(), date: endOfMonth(mk), amount: parts[i]! }]
+              : [],
+          ),
+        };
+      });
+    };
+
+    // Savings plan spans the real current calendar year only.
+    let catchUpPlan: CatchUpResult | null = null;
+    if (year === currentYear) {
+      const realM = realNow.getMonth() + 1;
+      const completed: { month: string; income: number; actualSavings: number }[] = [];
+      for (let m = 1; m < realM; m++) {
+        const mk = `${currentYear}-${pad(m)}`;
+        const inc = incomeForMonth(mk);
+        const exp = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
+        if (inc === 0 && exp === 0) continue;
+        const pct = savingsOverrides[mk] ?? defaultSavingsPercent;
+        const s = monthSummary({
+          income: inc,
+          expenses: exp,
+          explicitSavings: (inc * pct) / 100,
+          savingsPercent: pct,
+        });
+        completed.push({ month: mk, income: inc, actualSavings: s.actualSavings });
+      }
+      const remaining: { month: string; projectedIncome: number; committed: number }[] = [];
+      for (let m = realM; m <= 12; m++) {
+        const mk = `${currentYear}-${pad(m)}`;
+        const committed =
+          recExpenses.reduce((s, ser) => {
+            if (ser.endMonth && mk > ser.endMonth) return s;
+            const r = resolve(ser.revisions, mk);
+            return r ? s + r.amount : s;
+          }, 0) +
+          payoffCommitsForMonth(mk).reduce((s, p) => s + p.amount, 0);
+        remaining.push({ month: mk, projectedIncome: incomeForMonth(mk), committed });
+      }
+      catchUpPlan = computeCatchUp(defaultSavingsPercent, completed, remaining);
+    }
+
+    const streakStatsFor = (category: string) =>
+      streakStats(
+        targetResults
+          .filter((r) => r.category === category)
+          .map((r) => ({ month: r.month, met: r.met })),
+      );
 
     return {
       loading,
@@ -1174,6 +1524,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
             startDate,
             endDate,
             tripOverrideIds: [],
+            autoPlan: false,
           },
         ]);
         if (uoid)
@@ -1335,11 +1686,300 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         if (uoid) pClearNotifications(supabase, uoid);
       },
       unreadCount: notifications.filter((n) => !n.read).length,
+
+      /* ---- Smart Budget Targets (pro) ---- */
+      isPro,
+      targetSettings,
+      setTargetSettings: (patch) => {
+        setTargetSettingsState((prev) => ({ ...prev, ...patch }));
+        if (uoid)
+          pUpdateTargetSettings(supabase, uoid, {
+            target_window_months: patch.windowMonths,
+            target_nudge_percent: patch.nudgePercent,
+            target_average_method: patch.averageMethod,
+          });
+      },
+      categoryGoals,
+      setCategoryGoal: (g) => {
+        const existing = categoryGoals.find((x) => x.category === g.category);
+        // The baseline anchors the ratchet floor: snapshot it once at creation
+        // and keep it across edits, or the compounding-cut guard is lost.
+        const baselineAmount =
+          existing?.baselineAmount ??
+          smartTargetsResult.targets.find((t) => t.category === g.category)
+            ?.baseline ??
+          0;
+        const goal: CategoryGoalView = {
+          id: existing?.id ?? uid(),
+          category: g.category,
+          kind: g.kind,
+          nudgePercent: g.nudgePercent ?? null,
+          hardFloor: g.hardFloor ?? null,
+          minRetainPercent: existing?.minRetainPercent ?? 60,
+          baselineAmount,
+          baselineMonth: existing?.baselineMonth ?? monthKey,
+        };
+        setCategoryGoals((prev) => [
+          ...prev.filter((x) => x.category !== g.category),
+          goal,
+        ]);
+        const categoryId = catId(g.category);
+        if (uoid && categoryId)
+          pUpsertCategoryGoal(supabase, {
+            id: goal.id,
+            userId: uoid,
+            categoryId,
+            kind: goal.kind,
+            nudgePercent: goal.nudgePercent,
+            hardFloor: goal.hardFloor,
+            minRetainPercent: goal.minRetainPercent,
+            baselineAmount: goal.baselineAmount,
+            baselineMonth: goal.baselineMonth,
+          });
+      },
+      deleteCategoryGoal: (category) => {
+        const goal = categoryGoals.find((x) => x.category === category);
+        if (!goal) return;
+        setCategoryGoals((prev) => prev.filter((x) => x.category !== category));
+        pDelete(supabase, "category_goals", goal.id);
+      },
+      smartTargets: smartTargetsResult,
+      catchUpPlan,
+      applySavingsCatchUp: () => {
+        if (!catchUpPlan) return;
+        for (const m of catchUpPlan.perMonth) {
+          const pct = round2(m.suggestedPercent);
+          // When the plan lands back on the profile default, clear the
+          // override instead of pinning an identical one — otherwise easing
+          // off just swaps one override for another and later changes to the
+          // default silently stop reaching these months.
+          if (pct === round2(defaultSavingsPercent)) {
+            setSavingsOverrides((prev) => {
+              const next = { ...prev };
+              delete next[m.month];
+              return next;
+            });
+            if (uoid) pMonthOverride(supabase, uoid, m.month, null);
+            continue;
+          }
+          setSavingsOverrides((prev) => ({ ...prev, [m.month]: pct }));
+          if (uoid) pMonthOverride(supabase, uoid, m.month, pct);
+        }
+      },
+      streakStatsFor,
+      recordTargetResults: () => {
+        // Freeze every complete month from each goal's own baselineMonth
+        // (per-goal — grading a June goal on April would fabricate history
+        // the user never opted into). Idempotent: months already frozen are
+        // skipped locally, and the DB upsert dedupes on (user, month,
+        // category). Free users don't record — nothing to grade without
+        // goals, and RLS gates goal writes.
+        if (!isPro || !uoid || categoryGoals.length === 0) return;
+        const lastComplete = prevMonthKey(realMonthKey);
+        const have = new Set(
+          targetResults.map((r) => `${r.month}|${r.category}`),
+        );
+        const resFor = new Map<string, SmartTargetsResult>();
+        const fresh: TargetResultView[] = [];
+        const monthsTouched = new Set<string>();
+        for (const g of categoryGoals) {
+          let mk = g.baselineMonth;
+          for (let i = 0; i < 24 && mk <= lastComplete; i++, mk = nextMonth(mk)) {
+            if (have.has(`${mk}|${g.category}`)) continue;
+            let res = resFor.get(mk);
+            if (!res) resFor.set(mk, (res = computeTargetsFor(mk)));
+            const t = res.targets.find((x) => x.category === g.category);
+            if (!t || t.suggested === null) continue; // still learning
+            const actual = round2(
+              spendRowsForMonth(mk)
+                .filter((r) => r.category === g.category)
+                .reduce((s, r) => s + r.amount, 0),
+            );
+            fresh.push({
+              id: uid(),
+              month: mk,
+              category: g.category,
+              targetAmount: t.finalTarget,
+              actualAmount: actual,
+              met: actual <= t.finalTarget,
+            });
+            monthsTouched.add(mk);
+          }
+        }
+        if (fresh.length === 0) return;
+        fresh.sort((a, b) => a.month.localeCompare(b.month));
+        setTargetResults((prev) => [...prev, ...fresh]);
+        const merged = [...targetResults, ...fresh];
+        for (const r of fresh) {
+          const categoryId = catId(r.category);
+          if (!categoryId) continue;
+          pUpsertTargetResult(supabase, {
+            id: r.id,
+            userId: uoid,
+            monthKey: r.month,
+            categoryId,
+            targetAmount: r.targetAmount,
+            actualAmount: r.actualAmount,
+            met: r.met,
+          });
+          if (!r.met) continue;
+          const streak = evaluateStreak(
+            merged
+              .filter((x) => x.category === r.category && x.month <= r.month)
+              .map((x) => ({ month: x.month, met: x.met })),
+          );
+          const firstWin = !merged.some(
+            (x) => x.category === r.category && x.month < r.month && x.met,
+          );
+          const under = `$${round2(r.targetAmount - r.actualAmount).toFixed(2)}`;
+          const monthName = MONTH_SHORT[Number(r.month.slice(5)) - 1];
+          const { title, body } = firstWin
+            ? {
+                title: `🎉 First win on ${r.category}`,
+                body: `You came in ${under} under your ${r.category} target in ${monthName} — the first of many!`,
+              }
+            : streak >= 2
+              ? {
+                  title: `🔥 ${streak}-month streak on ${r.category}`,
+                  body: `You came in ${under} under your ${r.category} target again. Keep it rolling!`,
+                }
+              : {
+                  title: `✅ Under target on ${r.category}`,
+                  body: `${under} under your ${r.category} target in ${monthName}.`,
+                };
+          // The result row's UUID doubles as the notification id, so the
+          // upsert's onConflict:"id" dedupe is real — a backfill or re-run
+          // can never double-post a win.
+          pInsertNotification(supabase, {
+            id: r.id,
+            userId: uoid,
+            title,
+            body,
+            createdAt: new Date().toISOString(),
+          });
+        }
+        for (const mk of monthsTouched) pCloseMonth(supabase, uoid, mk);
+      },
+      setPlanAutoPlan: (planId, on) => {
+        const plan = plans.find((p) => p.id === planId);
+        if (!plan) return;
+        const today = todayKey();
+        // Clear future rows in both directions. Turning ON only sets the
+        // flag — rebalanceAutoPlans (driven by the effect below) does the
+        // scheduling, so there is exactly one code path for it.
+        const dropped = plan.payments.filter((p) => p.date > today);
+        setPlans((prev) =>
+          prev.map((pl) =>
+            pl.id === planId
+              ? {
+                  ...pl,
+                  autoPlan: on,
+                  payments: pl.payments.filter((p) => p.date <= today),
+                }
+              : pl,
+          ),
+        );
+        pUpdatePlanAutoPlan(supabase, planId, on);
+        for (const p of dropped) pDelete(supabase, "payment_plan_payments", p.id);
+      },
+      rebalanceAutoPlans: () => {
+        const schedules = planAutoSchedules();
+        if (schedules.length === 0) return;
+        const today = todayKey();
+        // No-op when the schedule already matches what's stored — this is
+        // what keeps the effect below from looping on its own writes.
+        const unchanged = schedules.every(({ planId, rows }) => {
+          const cur = (plans.find((p) => p.id === planId)?.payments ?? [])
+            .filter((p) => p.date > today)
+            .sort((a, b) => a.date.localeCompare(b.date));
+          return (
+            cur.length === rows.length &&
+            cur.every(
+              (p, i) =>
+                p.date === rows[i]!.date &&
+                Math.abs(p.amount - rows[i]!.amount) < 0.005,
+            )
+          );
+        });
+        if (unchanged) return;
+
+        const byPlan = new Map(schedules.map((s) => [s.planId, s.rows]));
+        const dropped: string[] = [];
+        for (const { planId } of schedules)
+          for (const p of plans.find((x) => x.id === planId)?.payments ?? [])
+            if (p.date > today) dropped.push(p.id);
+        setPlans((prev) =>
+          prev.map((pl) => {
+            const rows = byPlan.get(pl.id);
+            if (!rows) return pl;
+            return {
+              ...pl,
+              payments: [...pl.payments.filter((p) => p.date <= today), ...rows],
+            };
+          }),
+        );
+        for (const id of dropped) pDelete(supabase, "payment_plan_payments", id);
+        for (const { planId, rows } of schedules)
+          for (const r of rows)
+            pInsertPlanPayment(supabase, {
+              id: r.id,
+              planId,
+              date: r.date,
+              amount: r.amount,
+            });
+      },
     };
   }, [
     supabase, hydrate, authId, loading, user, merchantRules,
     year, month, monthKey, yearToDate, defaultSavingsPercent, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
+    isPro, targetSettings, categoryGoals, targetResults,
+  ]);
+
+  /**
+   * Keep Auto-Plan honest: whenever spending, income, savings targets or plan
+   * costs change, re-spread the auto-planned balances over the remaining
+   * months. Log an expense in the current month and its share shifts to later
+   * months instead of pushing the month further over budget.
+   *
+   * The fingerprint deliberately EXCLUDES the auto-generated future rows, so
+   * the writes this triggers can't retrigger it. Auto plans are also all
+   * planned together against one shared pool, so they can't oscillate.
+   *
+   * Note: web runs the same effect. Both clients compute the same
+   * deterministic schedule and the no-op guard means neither writes unless
+   * the data actually changed, so the collision window is narrow and
+   * self-heals on the next rebalance (which replaces all future rows).
+   */
+  const autoPlanFp = useRef<string | null>(null);
+  useEffect(() => {
+    if (loading) return;
+    const today = todayKey();
+    const fp = JSON.stringify([
+      oneTime.map((e) => [e.date, e.amount, e.category]),
+      recExpenses.map((s) => [s.id, s.endMonth, s.revisions]),
+      incomeSeries.map((s) => [s.id, s.revisions]),
+      savingsOverrides,
+      defaultSavingsPercent,
+      targetSettings,
+      categoryGoals.map((g) => [g.category, g.kind, g.nudgePercent, g.hardFloor]),
+      plans.map((p) => [
+        p.id,
+        p.autoPlan,
+        p.category,
+        p.items.map((i) => [i.amount, i.category]),
+        // past payments always; future ones only for manually-managed plans
+        p.payments
+          .filter((x) => x.date <= today || !p.autoPlan)
+          .map((x) => [x.date, x.amount]),
+      ]),
+    ]);
+    if (autoPlanFp.current === fp) return;
+    autoPlanFp.current = fp;
+    value.rebalanceAutoPlans();
+  }, [
+    loading, oneTime, recExpenses, incomeSeries, savingsOverrides,
+    defaultSavingsPercent, targetSettings, categoryGoals, plans, value,
   ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

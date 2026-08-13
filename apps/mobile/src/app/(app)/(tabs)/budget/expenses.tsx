@@ -17,7 +17,7 @@ export default function Expenses() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
-  const [sortAsc, setSortAsc] = useState(true); // start → end of month
+  const [sortAsc, setSortAsc] = useState(false); // newest first
 
   const rows = [...store.monthExpenseRows].sort((a, b) =>
     sortAsc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),

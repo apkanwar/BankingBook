@@ -62,14 +62,6 @@ export function monthSummary(m: MonthInputs): MonthSummary {
   };
 }
 
-/** Effective savings % for a month: override wins, else profile default. */
-export function effectiveSavingsPercent(
-  defaultPercent: number,
-  override: number | null | undefined,
-): number {
-  return override ?? defaultPercent;
-}
-
 export interface PlanTotals {
   totalCost: number;
   totalPaid: number;
@@ -111,7 +103,3 @@ export function categoryBreakdown(
     .sort((a, b) => b.total - a.total);
 }
 
-/** First-of-month key (YYYY-MM-01) for a given ISO date. */
-export function monthKey(isoDate: string): string {
-  return `${isoDate.slice(0, 7)}-01`;
-}

@@ -63,6 +63,7 @@ export interface DbPlan {
   notes: string | null;
   start_date: string | null;
   end_date: string | null;
+  auto_plan?: boolean;
 }
 
 export interface DbPlanItem {
@@ -101,12 +102,51 @@ export interface DbMerchantRule {
   category: string;
 }
 
+export interface DbNotificationSettings {
+  billReminders: boolean;
+  tripReminders: boolean;
+}
+
 export interface DbProfile {
   id: string;
   default_savings_percent: number;
   auto_sweep_remaining: boolean;
   avatar: string;
   merchant_rules?: DbMerchantRule[];
+  notification_settings?: DbNotificationSettings;
+  target_window_months: number;
+  target_nudge_percent: number;
+  target_average_method: "trimmed" | "mean" | "median";
+}
+
+export interface DbCategoryGoal {
+  id: string;
+  user_id: string;
+  category_id: string;
+  kind: "reduce" | "hold";
+  nudge_percent: number | null;
+  hard_floor: number | null;
+  min_retain_percent: number;
+  baseline_amount: number;
+  baseline_month: string; // YYYY-MM-01
+  is_active: boolean;
+}
+
+export interface DbTargetResult {
+  id: string;
+  user_id: string;
+  month: string; // YYYY-MM-01
+  category_id: string;
+  target_amount: number;
+  actual_amount: number;
+  met: boolean;
+}
+
+export interface DbEntitlement {
+  user_id: string;
+  tier: "free" | "pro";
+  expires_at: string | null;
+  source: string | null;
 }
 
 export interface DbNotification {
@@ -147,6 +187,9 @@ export interface RawData {
   planOverrides: DbPlanOverride[];
   monthSettings: DbMonthSettings[];
   notifications: DbNotification[];
+  categoryGoals: DbCategoryGoal[];
+  targetResults: DbTargetResult[];
+  entitlement: DbEntitlement | null;
 }
 
 /** Loads the full dataset for the current user. Returns null if signed out. */
@@ -178,6 +221,9 @@ export async function fetchAll(client: Db): Promise<RawData | null> {
     planOverrides,
     monthSettings,
     notifications,
+    categoryGoals,
+    targetResults,
+    entitlement,
   ] = await Promise.all([
     client.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     client.from("categories").select("*"), // RLS returns system + own
@@ -193,6 +239,9 @@ export async function fetchAll(client: Db): Promise<RawData | null> {
       .from("notifications")
       .select("*")
       .order("created_at", { ascending: false }),
+    client.from("category_goals").select("*").eq("is_active", true),
+    client.from("budget_target_results").select("*"),
+    client.from("entitlements").select("*").maybeSingle(),
   ]);
 
   return {
@@ -209,6 +258,9 @@ export async function fetchAll(client: Db): Promise<RawData | null> {
     planOverrides: (planOverrides.data as DbPlanOverride[]) ?? [],
     monthSettings: (monthSettings.data as DbMonthSettings[]) ?? [],
     notifications: (notifications.data as DbNotification[]) ?? [],
+    categoryGoals: (categoryGoals.data as DbCategoryGoal[]) ?? [],
+    targetResults: (targetResults.data as DbTargetResult[]) ?? [],
+    entitlement: (entitlement.data as DbEntitlement | null) ?? null,
   };
 }
 
@@ -467,6 +519,7 @@ export function pUpdateProfile(
   patch: {
     merchant_rules?: DbMerchantRule[];
     avatar?: string;
+    notification_settings?: DbNotificationSettings;
   },
 ) {
   void s.from("profiles").update(patch).eq("id", userId).then(log("profile.update"));
@@ -525,4 +578,103 @@ export function pMonthOverride(s: Db, userId: string, monthKey: string, percent:
       { onConflict: "user_id,month" },
     )
     .then(log("monthSetting.upsert"));
+}
+
+/* ------------------------------------------------------------------ */
+/* Smart Budget Targets                                               */
+/* ------------------------------------------------------------------ */
+
+export function pUpdatePlanAutoPlan(s: Db, planId: string, on: boolean) {
+  void s
+    .from("payment_plans")
+    .update({ auto_plan: on })
+    .eq("id", planId)
+    .then(log("plan.autoPlan"));
+}
+
+export function pUpsertCategoryGoal(
+  s: Db,
+  g: {
+    id: string;
+    userId: string;
+    categoryId: string;
+    kind: "reduce" | "hold";
+    nudgePercent: number | null;
+    hardFloor: number | null;
+    minRetainPercent: number;
+    baselineAmount: number;
+    baselineMonth: string; // YYYY-MM
+  },
+) {
+  void s
+    .from("category_goals")
+    .upsert(
+      {
+        id: g.id,
+        user_id: g.userId,
+        category_id: g.categoryId,
+        kind: g.kind,
+        nudge_percent: g.nudgePercent,
+        hard_floor: g.hardFloor,
+        min_retain_percent: g.minRetainPercent,
+        baseline_amount: g.baselineAmount,
+        baseline_month: monthFirst(g.baselineMonth),
+        is_active: true,
+      },
+      { onConflict: "user_id,category_id" },
+    )
+    .then(log("categoryGoal.upsert"));
+}
+
+/** Freeze a completed month's per-category result (idempotent). */
+export function pUpsertTargetResult(
+  s: Db,
+  r: {
+    id: string;
+    userId: string;
+    monthKey: string; // YYYY-MM
+    categoryId: string;
+    targetAmount: number;
+    actualAmount: number;
+    met: boolean;
+  },
+) {
+  void s
+    .from("budget_target_results")
+    .upsert(
+      {
+        id: r.id,
+        user_id: r.userId,
+        month: monthFirst(r.monthKey),
+        category_id: r.categoryId,
+        target_amount: r.targetAmount,
+        actual_amount: r.actualAmount,
+        met: r.met,
+      },
+      { onConflict: "user_id,month,category_id", ignoreDuplicates: true },
+    )
+    .then(log("targetResult.upsert"));
+}
+
+export function pUpdateTargetSettings(
+  s: Db,
+  userId: string,
+  patch: {
+    target_window_months?: number;
+    target_nudge_percent?: number;
+    target_average_method?: "trimmed" | "mean" | "median";
+  },
+) {
+  void s.from("profiles").update(patch).eq("id", userId).then(log("profile.targets"));
+}
+
+/** Mark a month's targets frozen (results recorded). */
+export function pCloseMonth(s: Db, userId: string, monthKey: string) {
+  void s
+    .from("month_settings")
+    .upsert(
+      { user_id: userId, month: monthFirst(monthKey), is_closed: true },
+      { onConflict: "user_id,month" },
+    )
+    .then(log("monthSetting.close"));
 }

@@ -5,6 +5,7 @@ import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { BarChart } from "@/components/charts/BarChart";
+import { Toggle } from "@/components/Toggle";
 import { useStore, categoryColor } from "@/lib/store";
 
 export default function Yearly() {
@@ -38,24 +39,14 @@ export default function Yearly() {
         </div>
 
         {isCurrentYear && (
-          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-gray-600 select-none">
+          <div className="flex items-center gap-2 text-sm font-medium text-gray-600">
             Full Year View
-            <button
-              type="button"
-              role="switch"
-              aria-checked={!store.yearToDate}
-              onClick={() => store.setYearToDate(!store.yearToDate)}
-              className={`relative h-6 w-11 rounded-full transition ${
-                store.yearToDate ? "bg-gray-200" : "bg-brand"
-              }`}
-            >
-              <span
-                className={`absolute top-0.5 left-0.5 h-5 w-5 rounded-full bg-white shadow transition ${
-                  store.yearToDate ? "" : "translate-x-5"
-                }`}
-              />
-            </button>
-          </label>
+            <Toggle
+              checked={!store.yearToDate}
+              onChange={(v) => store.setYearToDate(!v)}
+              label="Full year view"
+            />
+          </div>
         )}
       </div>
 

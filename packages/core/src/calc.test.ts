@@ -37,6 +37,17 @@ test("planTotals matches the Japan Trip table", () => {
   assert.equal(t.totalRemaining, 1877.03);
 });
 
+// A raw JS sum of these is 676.5699999999999, which is < 676.57 — comparing
+// an unrounded paid-to-date against a rounded totalCost left a fully-paid
+// plan showing as unpaid. planTotals must round both sides identically.
+test("planTotals settles exactly when payments match costs (float guard)", () => {
+  const t = planTotals([357.0, 319.57], [357.0, 319.57]);
+  assert.equal(t.totalCost, 676.57);
+  assert.equal(t.totalPaid, 676.57);
+  assert.equal(t.totalRemaining, 0);
+  assert.ok(t.totalPaid >= t.totalCost, "paid must cover cost");
+});
+
 test("categoryBreakdown sums and ranks by share", () => {
   const slices = categoryBreakdown([
     { categoryId: "food", amount: 300 },
