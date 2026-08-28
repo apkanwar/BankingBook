@@ -30,6 +30,24 @@ test("underspending sweeps into savings and beats the target", () => {
   assert.ok(s.savingsRate > 50);
 });
 
+// August 2026: $2,323.81 spent against a 55% target. The overage has to come
+// out of the savings — reporting the full target here is what made the
+// dashboard read "Saved $2,477.83 · 55%" beside "Over budget by $296.49".
+test("an over-budget month saves income − expenses, not its target", () => {
+  const s = monthSummary({
+    income: 4505.15,
+    expenses: 2323.81,
+    explicitSavings: 2477.83,
+    savingsPercent: 55,
+  });
+  assert.equal(s.expenseBudget, 2027.32);
+  assert.equal(s.spendableLeft, -296.49);
+  assert.equal(s.sweep, 0); // a sweep is a deposit; it never goes negative
+  assert.equal(s.actualSavings, 2181.34); // 4505.15 − 2323.81
+  assert.equal(s.savingsRate, 48.42);
+  assert.equal(s.onTrack, false);
+});
+
 test("planTotals matches the Japan Trip table", () => {
   const t = planTotals([2252.92], [375.89]);
   assert.equal(t.totalCost, 2252.92);

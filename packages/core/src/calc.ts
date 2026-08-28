@@ -34,7 +34,8 @@ export interface MonthSummary {
   spendableLeft: number;
   /** positive spendableLeft that sweeps into savings at month-end */
   sweep: number;
-  /** explicitSavings + sweep — what actually ends up saved */
+  /** what actually ends up saved: the target plus any sweep, minus any overage
+   *  — an overspent month funds the overage out of its own savings. */
   actualSavings: number;
   /** actualSavings / income, as a percentage */
   savingsRate: number;
@@ -49,7 +50,12 @@ export function monthSummary(m: MonthInputs): MonthSummary {
   // 0.00) to a clean positive 0, so it never renders as "-$0.00".
   const spendableLeft = round2(expenseBudget - m.expenses) || 0;
   const sweep = Math.max(0, spendableLeft);
-  const actualSavings = round2(m.explicitSavings + sweep);
+  // A month that ran over budget did not hit its target: the overage came out
+  // of the savings. `sweep` stays a deposit and never goes negative, but actual
+  // savings has to absorb the shortfall, or a month reports "saved 55%" and
+  // "over budget by $296.49" in the same breath. Identical to
+  // `explicitSavings + sweep` whenever the month is on track.
+  const actualSavings = round2(m.explicitSavings + spendableLeft);
   return {
     targetSavings,
     expenseBudget,

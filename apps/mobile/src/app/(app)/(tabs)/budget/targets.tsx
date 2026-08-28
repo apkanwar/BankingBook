@@ -11,6 +11,11 @@ import { ProGate } from '@/components/ProGate';
 import { GoalFormModal } from '@/components/GoalFormModal';
 import { useStore, categoryColor, type CategoryGoalView } from '@/lib/store';
 
+const MONTH_NAMES = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December',
+];
+
 const WINDOWS = [
   { value: 3, label: '3M' },
   { value: 4, label: '4M' },
@@ -72,16 +77,27 @@ export default function Targets() {
     suggestedNow !== undefined &&
     Math.abs(planDelta) > 0.5 &&
     catchUp.perMonth.length > 0;
-  const easing = planDelta < 0;
-
-  const monthIncome = store.monthIncomes.reduce((s, i) => s + i.amount, 0);
-  const planBudgetShift = round2((monthIncome * Math.abs(planDelta)) / 100);
   const behindPace = catchUp
     ? Math.max(0, catchUp.requiredToDate - catchUp.savedSoFar)
     : 0;
   const leftToSave = catchUp
     ? Math.max(0, catchUp.requiredYearSavings - catchUp.savedSoFar)
     : 0;
+  // A month pinned at its own ceiling is spent out, not ahead: the plan is
+  // telling it the most it can still save and moving the rest onto the months
+  // that can absorb it. Reading that lower rate as "you're ahead of pace"
+  // would be exactly backwards — as would reading a decrease that way while
+  // still behind, which happens when a month is set above what the plan needs.
+  const cappedNow = planDelta < 0 && nowRow !== undefined && nowRow.atCeiling;
+  const easing = planDelta < 0 && !cappedNow && behindPace <= 0;
+  // Where the rest of the catch-up lands when this month can't take it all.
+  const laterRow = catchUp
+    ? catchUp.perMonth.find((m) => m.month > store.monthKey)
+    : undefined;
+  const monthLabel = (mk: string) => MONTH_NAMES[Number(mk.slice(5, 7)) - 1] ?? mk;
+
+  const monthIncome = store.monthIncomes.reduce((s, i) => s + i.amount, 0);
+  const planBudgetShift = round2((monthIncome * Math.abs(planDelta)) / 100);
 
   const totalTarget = st.targets.reduce((s, t) => s + t.finalTarget, 0);
   const totalCommitted = st.targets.reduce((s, t) => s + t.committed, 0);
@@ -173,13 +189,19 @@ export default function Targets() {
               <Text className="font-semibold">Savings plan: </Text>
               {easing
                 ? `you're ahead of pace. Saving ${suggestedNow}% for the rest of the year still hits your ${store.defaultSavingsPercent}% goal — down from the ${currentPct}% these months are set to, freeing ${formatCAD(planBudgetShift)} a month for your categories.`
+                : cappedNow
+                  ? `${MONTH_NAMES[store.month - 1]} is already spent down to ${suggestedNow}% — the most it can still save this month, down from the ${currentPct}% it's set to.${
+                      laterRow
+                        ? ` The rest of the catch-up moves to the months that can absorb it: ${laterRow.suggestedPercent}% from ${monthLabel(laterRow.month)} keeps your ${store.defaultSavingsPercent}% yearly goal in reach.`
+                        : ' There are no months left this year to move the rest to.'
+                    }`
                 : behindPace > 0
                   ? `you're ${formatCAD(behindPace)} behind pace on your ${store.defaultSavingsPercent}% yearly goal, with ${formatCAD(leftToSave)} left to save this year. Saving ${suggestedNow}% for the remaining months gets you back on track${catchUp.unrecoverable > 0 ? ` (${formatCAD(catchUp.unrecoverable)} can't be recovered this year)` : ''}.`
                   : `${formatCAD(leftToSave)} left to save to hit your ${store.defaultSavingsPercent}% yearly goal. Saving ${suggestedNow}% for the remaining months keeps you on track.`}
             </Text>
             <View className="mt-3">
               <Button
-                title={easing ? `Ease off to ${suggestedNow}%` : 'Apply to remaining months'}
+                title="Apply"
                 variant="secondary"
                 onPress={store.applySavingsCatchUp}
               />

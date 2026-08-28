@@ -354,9 +354,25 @@ export interface CompletedMonth {
 export interface RemainingMonth {
   month: string; // YYYY-MM
   projectedIncome: number;
-  /** Fixed costs already committed (recurring + scheduled payoffs). */
+  /** Money already dated in the month — recurring, scheduled payoffs, and any
+   *  spend already logged. Sunk spend has to count: in an in-progress month it
+   *  is not optional, and a ceiling built from fixed costs alone can demand a
+   *  rate whose budget is smaller than what the month has already used. */
   committed: number;
 }
+
+/** Every savings control in both apps sits on a 5-point step (the dashboard
+ *  slider is `step={5}`), so the plan quantizes to the same grid — an off-step
+ *  rate like 50.77% is a value the user cannot even dial back in by hand.
+ *  Floors rather than rounds: a rate above what the math needs would tighten
+ *  the budget more than the goal actually asks for. */
+export const SAVINGS_STEP = 5;
+export const floorSavingsPercent = (pct: number): number =>
+  // The epsilon absorbs float noise only — a ceiling like 1 − 3600/4000 lands
+  // on 9.999999999999998 and would otherwise floor a full step down to 5%.
+  // Rounding first (round2) would instead pull a genuine 9.996 up to 10 and
+  // breach the month's ceiling, which is the whole thing the cap prevents.
+  Math.max(0, Math.floor((pct + 1e-9) / SAVINGS_STEP) * SAVINGS_STEP);
 
 export interface CatchUpResult {
   requiredYearSavings: number;
@@ -365,11 +381,23 @@ export interface CatchUpResult {
    *  full-year shortfall mostly counts months that simply haven't happened. */
   requiredToDate: number;
   savedSoFar: number;
-  /** requiredYearSavings − savedSoFar − (what remaining months save at their
-   *  suggested %). Positive = unrecoverable this year. */
+  /** The shortfall that survives because months hit their own ceilings —
+   *  measured on the unquantized spread. The slack left by flooring to
+   *  SAVINGS_STEP is deliberately NOT counted here: it is at most a few points
+   *  of one month's income, it lands back in the following months' plans, and
+   *  folding it in would fire the UI's "can't be recovered this year" warning
+   *  over nothing but rounding. */
   unrecoverable: number;
   /** Suggested savings % per remaining month, keyed by YYYY-MM. */
-  perMonth: { month: string; suggestedPercent: number }[];
+  perMonth: {
+    month: string;
+    suggestedPercent: number;
+    /** This month is contributing everything it physically can and there was
+     *  still shortfall left to place — the plan is shifting load onto later
+     *  months, not easing off. A month sitting at 0% because the goal is
+     *  already met is not flagged. */
+    atCeiling: boolean;
+  }[];
 }
 
 /**
@@ -403,6 +431,12 @@ export function savingsCatchUp(
         )
       : 0;
 
+  // A month is "at its ceiling" when its own commitments — not the goal being
+  // met — are what limit it. Only meaningful if there was a shortfall to place
+  // in the first place: with the goal already met every month sits at 0%, and
+  // none of them is being held back by anything.
+  const hadShortfall = shortfall > 1e-9;
+
   const pct = new Map<string, number>(remaining.map((m) => [m.month, 0]));
   let open = remaining.filter((m) => m.projectedIncome > 0 && ceiling(m) > 0);
   while (shortfall > 1e-9 && open.length > 0) {
@@ -428,7 +462,13 @@ export function savingsCatchUp(
     unrecoverable: round2(Math.max(0, shortfall)),
     perMonth: remaining.map((m) => ({
       month: m.month,
-      suggestedPercent: round2(pct.get(m.month) ?? 0),
+      // Flooring can never breach a month's ceiling, so quantizing here leaves
+      // the cap intact.
+      suggestedPercent: floorSavingsPercent(pct.get(m.month) ?? 0),
+      // Catches the fully-spent month too (ceiling 0, so it never even enters
+      // the water-filling) — the case the UI most needs to tell apart from
+      // easing off.
+      atCeiling: hadShortfall && (pct.get(m.month) ?? 0) >= ceiling(m) - 1e-9,
     })),
   };
 }

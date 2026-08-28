@@ -139,8 +139,19 @@ export default function Dashboard() {
         <StatCard label="Income" value={formatCAD(income)} tone="info" />
       </View>
       <View className="flex-row gap-4">
-        <StatCard label="Saved" value={formatCAD(summary.actualSavings)} tone="good" sub={`target ${percent}%`} />
-        <StatCard label="Savings Rate" value={formatPercent(summary.savingsRate)} tone="good" />
+        {/* Savings go negative when a month spends past its income — real
+            dissaving, and it shouldn't be printed in green. */}
+        <StatCard
+          label="Saved"
+          value={formatCAD(summary.actualSavings)}
+          tone={summary.actualSavings >= 0 ? 'good' : 'bad'}
+          sub={`target ${percent}%`}
+        />
+        <StatCard
+          label="Savings Rate"
+          value={formatPercent(summary.savingsRate)}
+          tone={summary.savingsRate >= 0 ? 'good' : 'bad'}
+        />
       </View>
 
       <SavingsControl />

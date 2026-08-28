@@ -1083,13 +1083,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       const remaining: { month: string; projectedIncome: number; committed: number }[] = [];
       for (let m = realM; m <= 12; m++) {
         const mk = `${currentYear}-${pad(m)}`;
-        const committed =
-          recExpenses.reduce((s, ser) => {
-            if (ser.endMonth && mk > ser.endMonth) return s;
-            const r = resolve(ser.revisions, mk);
-            return r ? s + r.amount : s;
-          }, 0) +
-          payoffCommitsForMonth(mk).reduce((s, p) => s + p.amount, 0);
+        // Everything already dated in the month: recurring, scheduled payoffs,
+        // AND spend already logged. Sunk spend has to count — a ceiling built
+        // from fixed costs alone lets the plan demand a rate whose budget is
+        // smaller than what the month has already used, which lands as a
+        // negative Spendable Left the moment the plan is applied.
+        const committed = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
         remaining.push({ month: mk, projectedIncome: incomeForMonth(mk), committed });
       }
       catchUpPlan = computeCatchUp(defaultSavingsPercent, completed, remaining);
@@ -1791,6 +1790,13 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         if (!catchUpPlan) return;
         for (const m of catchUpPlan.perMonth) {
           const pct = round2(m.suggestedPercent);
+          // Every month in range gets its suggested rate, including the
+          // in-progress one — a month pinned at its own ceiling is being told
+          // the most it can still save, which is the whole point. The rate can
+          // never exceed that ceiling, so applying can't push Spendable Left
+          // negative, and afterwards every month matches its suggestion, which
+          // is what lets the banner clear.
+          //
           // When the plan lands back on the profile default, clear the
           // override instead of pinning an identical one — otherwise easing
           // off just swaps one override for another and later changes to the

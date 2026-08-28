@@ -47,9 +47,8 @@ export default function TargetsPage() {
 
   const catchUp = store.catchUpPlan;
   const currentPct = store.savingsPercentForMonth;
-  const suggestedNow = catchUp?.perMonth.find(
-    (m) => m.month === store.monthKey,
-  )?.suggestedPercent;
+  const nowRow = catchUp?.perMonth.find((m) => m.month === store.monthKey);
+  const suggestedNow = nowRow?.suggestedPercent;
   // The plan is two-directional: it reconciles what past months actually
   // saved, what payment plans commit ahead (each month's ceiling), and the
   // yearly goal into one rate for the months left — and says so whether that
@@ -64,7 +63,25 @@ export default function TargetsPage() {
     suggestedNow !== undefined &&
     Math.abs(planDelta) > 0.5 &&
     catchUp.perMonth.length > 0;
-  const easing = planDelta < 0;
+  // "Behind pace" is the honest gap: what the completed months should have
+  // saved vs. what they did. The full-year shortfall mostly counts months
+  // that simply haven't happened yet.
+  const behindPace = catchUp
+    ? Math.max(0, catchUp.requiredToDate - catchUp.savedSoFar)
+    : 0;
+  const leftToSave = catchUp
+    ? Math.max(0, catchUp.requiredYearSavings - catchUp.savedSoFar)
+    : 0;
+  // A month pinned at its own ceiling is spent out, not ahead: the plan is
+  // telling it the most it can still save and moving the rest onto the months
+  // that can absorb it. Reading that lower rate as "you're ahead of pace"
+  // would be exactly backwards — as would reading a decrease that way while
+  // still behind, which happens when a month is set above what the plan needs.
+  const cappedNow = planDelta < 0 && nowRow?.atCeiling === true;
+  const easing = planDelta < 0 && !cappedNow && behindPace <= 0;
+  // Where the rest of the catch-up lands when this month can't take it all.
+  const laterRow = catchUp?.perMonth.find((m) => m.month > store.monthKey);
+  const monthLabel = (mk: string) => MONTH_NAMES[Number(mk.slice(5, 7)) - 1] ?? mk;
   // Budget the rate change hands back (or takes) each month.
   const monthIncome = store.monthIncomes.reduce((s, i) => s + i.amount, 0);
   const planBudgetShift = round2((monthIncome * Math.abs(planDelta)) / 100);
@@ -80,16 +97,6 @@ export default function TargetsPage() {
       (t.baseline ?? 0) > 0 ||
       (spent.get(t.category) ?? 0) > 0,
   );
-
-  // "Behind pace" is the honest gap: what the completed months should have
-  // saved vs. what they did. The full-year shortfall mostly counts months
-  // that simply haven't happened yet.
-  const behindPace = catchUp
-    ? Math.max(0, catchUp.requiredToDate - catchUp.savedSoFar)
-    : 0;
-  const leftToSave = catchUp
-    ? Math.max(0, catchUp.requiredYearSavings - catchUp.savedSoFar)
-    : 0;
 
   const windowLabel =
     store.targetSettings.windowMonths === WINDOW_YTD
@@ -190,6 +197,28 @@ export default function TargetsPage() {
                   from the {currentPct}% these months are set to, freeing{" "}
                   {formatCAD(planBudgetShift)} a month for your categories.
                 </>
+              ) : cappedNow ? (
+                <>
+                  {MONTH_NAMES[store.month - 1]} is already spent down to{" "}
+                  <strong>{suggestedNow}%</strong> — the most it can still save
+                  this month, down from the {currentPct}% it&apos;s set to.
+                  {laterRow ? (
+                    <>
+                      {" "}
+                      The rest of the catch-up moves to the months that can
+                      absorb it: <strong>
+                        {laterRow.suggestedPercent}%
+                      </strong>{" "}
+                      from {monthLabel(laterRow.month)} keeps your{" "}
+                      {store.defaultSavingsPercent}% yearly goal in reach.
+                    </>
+                  ) : (
+                    <>
+                      {" "}
+                      There are no months left this year to move the rest to.
+                    </>
+                  )}
+                </>
               ) : behindPace > 0 ? (
                 <>
                   you&apos;re <strong>{formatCAD(behindPace)}</strong> behind
@@ -211,7 +240,7 @@ export default function TargetsPage() {
               )}
             </div>
             <button className={btnSecondary} onClick={store.applySavingsCatchUp}>
-              {easing ? `Ease off to ${suggestedNow}%` : "Apply to remaining months"}
+              Apply
             </button>
           </div>
         )}

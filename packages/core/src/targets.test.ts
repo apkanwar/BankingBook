@@ -218,9 +218,62 @@ test("catch-up matches the 50%-goal / 25%-January worked example", () => {
   assert.equal(r.requiredYearSavings, 30000);
   assert.equal(r.requiredToDate, 2500); // Jan only — behind pace by $1,250
   assert.equal(r.savedSoFar, 1250);
-  // shortfall 28,750 over 55,000 remaining income → 52.27%
-  assert.equal(r.perMonth[0]?.suggestedPercent, 52.27);
+  // shortfall 28,750 over 55,000 remaining income → 52.27%, floored to the
+  // 5-point step the savings controls actually offer
+  assert.equal(r.perMonth[0]?.suggestedPercent, 50);
+  // Nothing hit a ceiling, so nothing is unrecoverable — the ~$1,250 of slack
+  // left by flooring is accepted, not reported as a lost cause.
   assert.equal(r.unrecoverable, 0);
+  assert.equal(r.perMonth[0]?.atCeiling, false);
+});
+
+test("suggested rates always land on the 5% step", () => {
+  const r = savingsCatchUp(
+    37,
+    [{ month: "2026-01", income: 5200, actualSavings: 40 }],
+    [
+      { month: "2026-02", projectedIncome: 5200, committed: 1234.56 },
+      { month: "2026-03", projectedIncome: 3100, committed: 987.65 },
+      { month: "2026-04", projectedIncome: 4444, committed: 0 },
+    ],
+  );
+  for (const m of r.perMonth) {
+    assert.equal(m.suggestedPercent % 5, 0, `${m.month} is off the step`);
+    assert.ok(m.suggestedPercent >= 0);
+  }
+});
+
+test("flooring never breaches a month's own ceiling", () => {
+  // ceiling (1 − 3900/4000) = 2.5% → floors to 0, never up to 5.
+  const r = savingsCatchUp(
+    50,
+    [{ month: "2026-01", income: 4000, actualSavings: 0 }],
+    [
+      { month: "2026-02", projectedIncome: 4000, committed: 3900 },
+      { month: "2026-03", projectedIncome: 4000, committed: 0 },
+    ],
+    90,
+  );
+  assert.equal(r.perMonth[0]?.suggestedPercent, 0);
+  assert.equal(r.perMonth[0]?.atCeiling, true);
+});
+
+test("a fully-spent month is flagged atCeiling, not treated as easing off", () => {
+  // February's income is entirely spoken for: it can save nothing, and the
+  // whole catch-up has to land on March.
+  const r = savingsCatchUp(
+    50,
+    [{ month: "2026-01", income: 4000, actualSavings: 0 }],
+    [
+      { month: "2026-02", projectedIncome: 4000, committed: 4000 },
+      { month: "2026-03", projectedIncome: 4000, committed: 0 },
+    ],
+    90,
+  );
+  assert.equal(r.perMonth[0]?.suggestedPercent, 0);
+  assert.equal(r.perMonth[0]?.atCeiling, true);
+  assert.equal(r.perMonth[1]?.suggestedPercent, 90);
+  assert.equal(r.perMonth[1]?.atCeiling, true);
 });
 
 test("months at their committed ceiling push residual onto months with room", () => {
@@ -238,6 +291,9 @@ test("months at their committed ceiling push residual onto months with room", ()
   assert.equal(r.perMonth[0]?.suggestedPercent, 10);
   assert.equal(r.perMonth[1]?.suggestedPercent, 90);
   assert.equal(r.unrecoverable, 2000); // 6000 − 400 − 3600
+  // Both are held back by their own commitments, not by the goal being met.
+  assert.equal(r.perMonth[0]?.atCeiling, true);
+  assert.equal(r.perMonth[1]?.atCeiling, true);
 });
 
 test("being ahead of goal suggests 0%, not negative", () => {
@@ -247,6 +303,9 @@ test("being ahead of goal suggests 0%, not negative", () => {
     [{ month: "2026-02", projectedIncome: 5000, committed: 0 }],
   );
   assert.equal(r.perMonth[0]?.suggestedPercent, 0);
+  // 0% because there is nothing left to catch up, not because the month is
+  // pinned — the UI reads this as "ease off", not "spent out".
+  assert.equal(r.perMonth[0]?.atCeiling, false);
 });
 
 /* ---------------- Step F ---------------- */
