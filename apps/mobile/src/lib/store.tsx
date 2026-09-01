@@ -1008,7 +1008,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         const excluded = plans.find((p) => p.id === id);
         if (excluded)
           booked -= excluded.payments
-            .filter((p) => p.date.startsWith(mk) && p.date > todayKey())
+            .filter((p) => p.date.startsWith(mk) && p.date >= todayKey())
             .reduce((s, p) => s + p.amount, 0);
       }
       const headroom = round2(Math.max(0, expenseBudget - booked));
@@ -1039,10 +1039,33 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
      * Re-spread every Auto-Plan balance across the remaining months. All auto
      * plans are planned together against one shared pool of room (each one's
      * allocation is subtracted before the next is fitted) so they can't
-     * oscillate against each other. Only future-dated rows are touched.
+     * oscillate against each other.
+     *
+     * A payoff is history once its date is STRICTLY in the past; anything
+     * dated today or later is still scheduled, and scheduled rows are what
+     * Auto-Plan owns and replaces. The boundary matters exactly one day a
+     * month: on the last day, endOfMonth(currentMonth) IS today, so a `>
+     * today` test would put the row Auto-Plan just generated on the history
+     * side of every check — never replaced, counted as already paid, and
+     * included in the effect's fingerprint, so each rebalance appended another
+     * row and retriggered itself.
      */
     const planAutoSchedules = () => {
-      const autos = plans.filter((p) => p.autoPlan);
+      // Nearest trip is funded first. Otherwise the shared pool is handed out
+      // in row order, which is arbitrary (the plans query has no ORDER BY) and
+      // let one plan starve another for no stated reason. Deliberately not
+      // falling back to the earliest payoff the way the plans list does — for
+      // an auto plan the payoffs are the generated output, so keying priority
+      // on them would be circular.
+      const tripDate = (p: PaymentPlan) =>
+        p.startDate ?? p.endDate ?? '9999-12-31';
+      const autos = plans
+        .filter((p) => p.autoPlan)
+        .sort(
+          (a, b) =>
+            tripDate(a).localeCompare(tripDate(b)) ||
+            a.name.localeCompare(b.name),
+        );
       if (autos.length === 0) return [];
       const today = todayKey();
       const autoIds = autos.map((p) => p.id);
@@ -1053,7 +1076,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
 
       return autos.map((plan) => {
         const paidSoFar = plan.payments
-          .filter((p) => p.date <= today)
+          .filter((p) => p.date < today)
           .reduce((s, p) => s + p.amount, 0);
         const balance = round2(
           plan.items.reduce((s, i) => s + i.amount, 0) - paidSoFar,
@@ -1870,17 +1893,19 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         const plan = plans.find((p) => p.id === planId);
         if (!plan) return;
         const today = todayKey();
-        // Clear future rows in both directions. Turning ON only sets the
-        // flag — rebalanceAutoPlans (driven by the effect below) does the
+        // Clear scheduled rows in both directions — dated today or later, so
+        // that a row Auto-Plan generated for the current month on its last day
+        // is removed rather than left behind as history. Turning ON only sets
+        // the flag — rebalanceAutoPlans (driven by the effect below) does the
         // scheduling, so there is exactly one code path for it.
-        const dropped = plan.payments.filter((p) => p.date > today);
+        const dropped = plan.payments.filter((p) => p.date >= today);
         setPlans((prev) =>
           prev.map((pl) =>
             pl.id === planId
               ? {
                   ...pl,
                   autoPlan: on,
-                  payments: pl.payments.filter((p) => p.date <= today),
+                  payments: pl.payments.filter((p) => p.date < today),
                 }
               : pl,
           ),
@@ -1896,7 +1921,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         // what keeps the effect below from looping on its own writes.
         const unchanged = schedules.every(({ planId, rows }) => {
           const cur = (plans.find((p) => p.id === planId)?.payments ?? [])
-            .filter((p) => p.date > today)
+            .filter((p) => p.date >= today)
             .sort((a, b) => a.date.localeCompare(b.date));
           return (
             cur.length === rows.length &&
@@ -1913,14 +1938,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         const dropped: string[] = [];
         for (const { planId } of schedules)
           for (const p of plans.find((x) => x.id === planId)?.payments ?? [])
-            if (p.date > today) dropped.push(p.id);
+            if (p.date >= today) dropped.push(p.id);
         setPlans((prev) =>
           prev.map((pl) => {
             const rows = byPlan.get(pl.id);
             if (!rows) return pl;
             return {
               ...pl,
-              payments: [...pl.payments.filter((p) => p.date <= today), ...rows],
+              payments: [...pl.payments.filter((p) => p.date < today), ...rows],
             };
           }),
         );
@@ -1974,9 +1999,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         p.autoPlan,
         p.category,
         p.items.map((i) => [i.amount, i.category]),
-        // past payments always; future ones only for manually-managed plans
+        // history always; scheduled rows only for manually-managed plans, so
+        // Auto-Plan's own writes can never change the fingerprint
         p.payments
-          .filter((x) => x.date <= today || !p.autoPlan)
+          .filter((x) => x.date < today || !p.autoPlan)
           .map((x) => [x.date, x.amount]),
       ]),
     ]);
