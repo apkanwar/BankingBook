@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Trash2, ArrowUpRight } from "lucide-react";
-import { monthSummary, round2 } from "@bankingbook/core";
+import { activePlanOrder, monthSummary, planAsOf } from "@bankingbook/core";
 import { formatCAD, formatPercent } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
@@ -11,41 +11,15 @@ import { ProgressBar } from "@/components/ProgressBar";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { BarChart } from "@/components/charts/BarChart";
 import { ExpenseModal } from "@/components/ExpenseModal";
+import { QuickActionsCard } from "@/components/QuickActionsCard";
 import { iconEdit, iconDelete } from "@/components/Modal";
 import { useConfirm } from "@/components/Confirm";
-import {
-  useStore,
-  categoryColor,
-  type ExpenseRow,
-  type PaymentPlan,
-} from "@/lib/store";
+import { useStore, categoryColor, type ExpenseRow } from "@/lib/store";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
 ];
-
-/** A plan's totals as of `monthKey`: paid-to-date and the month it completes.
- *  Sums are round2'd at each step so a sub-cent float can't make a fully-paid
- *  plan look unpaid (357 + 319.57 = 676.5699999… < 676.57). */
-function planAsOf(plan: PaymentPlan, monthKey: string) {
-  const totalCost = round2(plan.items.reduce((s, i) => s + i.amount, 0));
-  const sorted = [...plan.payments].sort((a, b) => a.date.localeCompare(b.date));
-  let cum = 0;
-  let completionMonth: string | null = null;
-  for (const p of sorted) {
-    cum = round2(cum + p.amount);
-    if (completionMonth === null && totalCost > 0 && cum >= totalCost) {
-      completionMonth = p.date.slice(0, 7);
-    }
-  }
-  const paidUpTo = round2(
-    sorted
-      .filter((p) => p.date.slice(0, 7) <= monthKey)
-      .reduce((s, p) => s + p.amount, 0),
-  );
-  return { totalCost, paidUpTo, completionMonth };
-}
 
 export default function Dashboard() {
   const store = useStore();
@@ -75,40 +49,10 @@ export default function Dashboard() {
     }))
     .sort((a, b) => b.value - a.value);
 
-  // Evaluate each plan AS OF the viewed month: show it while it still has a
-  // balance that month, and in the month it gets paid off — but not after.
-  // Plans with no costs (nothing to pay off) never appear here.
-  // Only two are shown, so order decides what the user actually sees: plans
-  // being paid *this* month first, then the ones finishing soonest, then the
-  // ones whose trip starts soonest. Without this the card showed whatever
-  // order the plans happened to hydrate in, so a 2027 trip with nothing paid
-  // could bump the plan you're actively paying off.
-  const planPriority = (plan: PaymentPlan) => {
-    const { completionMonth } = planAsOf(plan, store.monthKey);
-    return {
-      payingNow: plan.payments.some((p) => p.date.startsWith(store.monthKey))
-        ? 0
-        : 1,
-      completes: completionMonth ?? "9999-12",
-      starts: plan.startDate ?? "9999-12-31",
-    };
-  };
-  const visiblePlans = store.plans
-    .filter((plan) => {
-      const { totalCost, completionMonth } = planAsOf(plan, store.monthKey);
-      if (totalCost <= 0) return false;
-      return completionMonth === null || store.monthKey <= completionMonth;
-    })
-    .sort((a, b) => {
-      const x = planPriority(a);
-      const y = planPriority(b);
-      return (
-        x.payingNow - y.payingNow ||
-        x.completes.localeCompare(y.completes) ||
-        x.starts.localeCompare(y.starts) ||
-        a.name.localeCompare(b.name)
-      );
-    });
+  // Plans still worth showing in the viewed month, most relevant first — only
+  // two are rendered, so the order decides what the user actually sees. Shared
+  // with the quick actions card, which pays off whichever plan comes first.
+  const visiblePlans = activePlanOrder(store.plans, store.monthKey);
 
   return (
     <div className="space-y-6">
@@ -147,6 +91,8 @@ export default function Dashboard() {
           tone={summary.savingsRate >= 0 ? "good" : "bad"}
         />
       </div>
+
+      <QuickActionsCard spendableLeft={summary.spendableLeft} />
 
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Income management */}

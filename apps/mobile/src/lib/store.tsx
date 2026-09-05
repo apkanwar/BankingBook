@@ -144,6 +144,19 @@ export interface PaymentPlan {
   autoPlan: boolean;
 }
 
+/** A dashboard quick action tile. `color` is a hex background and `icon` is
+ *  either a QUICK_ACTION_ICONS key or a literal emoji character (both from
+ *  @bankingbook/core). A "plan_payoff" action carries no extra fields — it
+ *  always targets whichever plan is next due, for the amount left to spend. */
+export type QuickAction = {
+  id: string;
+  color: string;
+  icon: string;
+} & (
+  | { kind: "expense"; description: string; amount: number; category: string }
+  | { kind: "plan_payoff" }
+);
+
 export interface Category {
   name: string;
   color: string;
@@ -295,6 +308,11 @@ interface Store {
   addMerchantRule: (rule: Omit<MerchantRule, "id">) => void;
   deleteMerchantRule: (id: string) => void;
 
+  /** Dashboard quick actions, in tile order. Persisted whole (jsonb on the
+   *  profile), so add/edit/delete/reorder all go through the one setter. */
+  quickActions: QuickAction[];
+  setQuickActions: (list: QuickAction[]) => void;
+
   defaultSavingsPercent: number;
   setDefaultSavingsPercent: (p: number) => void;
   savingsPercentForMonth: number;
@@ -335,7 +353,9 @@ interface Store {
     planId?: string;
     origin?: "manual" | "import";
     endMonth?: string | null;
-  }) => void;
+    /** Returns the new row's id, so a caller that fires-and-forgets (a quick
+     *  action) can still undo exactly what it just wrote. */
+  }) => string;
   updateExpense: (row: ExpenseRow, patch: Partial<ExpenseRow>) => void;
   deleteExpense: (row: ExpenseRow) => void;
   /** Set/clear a recurring expense's end month (YYYY-MM, or null = ongoing). */
@@ -354,7 +374,8 @@ interface Store {
   addPlanItem: (planId: string, item: Omit<PlanItem, "id">) => void;
   updatePlanItem: (planId: string, itemId: string, patch: Partial<Omit<PlanItem, "id">>) => void;
   deletePlanItem: (planId: string, itemId: string) => void;
-  addPlanPayment: (planId: string, payment: Omit<PlanPayment, "id">) => void;
+  /** Returns the new payment's id (see addExpense). */
+  addPlanPayment: (planId: string, payment: Omit<PlanPayment, "id">) => string;
   updatePlanPayment: (planId: string, paymentId: string, patch: Partial<Omit<PlanPayment, "id">>) => void;
   deletePlanPayment: (planId: string, paymentId: string) => void;
   /** Set/clear a plan's trip window (YYYY-MM-DD strings, or null to clear). */
@@ -425,6 +446,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [yearToDate, setYearToDate] = useState(true);
   const [defaultSavingsPercent, setDefaultSavingsPercent] = useState(50);
   const [merchantRules, setMerchantRules] = useState<MerchantRule[]>([]);
+  const [quickActions, setQuickActions] = useState<QuickAction[]>([]);
   const [savingsOverrides, setSavingsOverrides] = useState<
     Record<string, number>
   >({});
@@ -486,6 +508,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       if (raw.profile) {
         setDefaultSavingsPercent(Number(raw.profile.default_savings_percent));
         setMerchantRules(raw.profile.merchant_rules ?? []);
+        // `?? []` also covers the pre-0016 profile, where the column is absent.
+        setQuickActions((raw.profile.quick_actions ?? []) as QuickAction[]);
         // NOT `||` — 0 is meaningful here (windowMonths 0 = year-to-date, and
         // a 0% nudge is a valid choice); `||` would swallow both back to the
         // defaults on every hydrate.
@@ -1165,6 +1189,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setMerchantRules(next);
         if (uoid) pUpdateProfile(supabase, uoid, { merchant_rules: next });
       },
+      quickActions,
+      setQuickActions: (list) => {
+        setQuickActions(list);
+        if (uoid) pUpdateProfile(supabase, uoid, { quick_actions: list });
+      },
       defaultSavingsPercent,
       setDefaultSavingsPercent: (p) => {
         setDefaultSavingsPercent(p);
@@ -1283,8 +1312,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
 
       /* ---- expenses ---- */
       addExpense: (e) => {
+        // One id for whichever bucket the row lands in, returned to the caller.
+        const id = uid();
         if (e.type === "plan" && e.planId) {
-          const id = uid();
           setPlans((prev) =>
             prev.map((pl) =>
               pl.id === e.planId
@@ -1305,7 +1335,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
             amount: e.amount,
           });
         } else if (e.type === "recurring") {
-          const id = uid();
           const mk = monthOf(e.date);
           const day = dayOf(e.date);
           const endMonth = e.endMonth || null;
@@ -1339,7 +1368,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
               endMonth,
             });
         } else {
-          const id = uid();
           setOneTime((prev) => [
             ...prev,
             {
@@ -1362,6 +1390,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
               origin: e.origin ?? "manual",
             });
         }
+        return id;
       },
       setRecurringEnd: (id, endMonth) => {
         const end = endMonth || null;
@@ -1629,6 +1658,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           date: payment.date,
           amount: payment.amount,
         });
+        return id;
       },
       updatePlanPayment: (planId, paymentId, patch) => {
         setPlans((prev) =>
@@ -1961,7 +1991,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       },
     };
   }, [
-    supabase, hydrate, authId, loading, user, merchantRules,
+    supabase, hydrate, authId, loading, user, merchantRules, quickActions,
     year, month, monthKey, yearToDate, defaultSavingsPercent, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
     isPro, targetSettings, categoryGoals, targetResults,

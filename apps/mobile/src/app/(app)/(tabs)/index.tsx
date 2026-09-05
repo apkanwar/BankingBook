@@ -2,36 +2,15 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { monthSummary, round2 } from '@bankingbook/core';
+import { activePlanOrder, monthSummary, planAsOf } from '@bankingbook/core';
 import { formatCAD, formatPercent } from '@bankingbook/ui';
 
 import { Card, EmptyText, ProgressBar, Screen, StatCard } from '@/components/ui';
 import { DonutChart, Legend } from '@/components/charts';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { AppHeader } from '@/components/AppHeader';
-import { useStore, categoryColor, type PaymentPlan } from '@/lib/store';
-
-/** A plan's totals as of `monthKey`: paid-to-date and the month it completes.
- *  Sums are round2'd at each step so a sub-cent float can't make a fully-paid
- *  plan look unpaid (357 + 319.57 = 676.5699… < 676.57). */
-function planAsOf(plan: PaymentPlan, monthKey: string) {
-  const totalCost = round2(plan.items.reduce((s, i) => s + i.amount, 0));
-  const sorted = [...plan.payments].sort((a, b) => a.date.localeCompare(b.date));
-  let cum = 0;
-  let completionMonth: string | null = null;
-  for (const p of sorted) {
-    cum = round2(cum + p.amount);
-    if (completionMonth === null && totalCost > 0 && cum >= totalCost) {
-      completionMonth = p.date.slice(0, 7);
-    }
-  }
-  const paidUpTo = round2(
-    sorted
-      .filter((p) => p.date.slice(0, 7) <= monthKey)
-      .reduce((s, p) => s + p.amount, 0),
-  );
-  return { totalCost, paidUpTo, completionMonth };
-}
+import { QuickActionsCard } from '@/components/QuickActionsCard';
+import { useStore, categoryColor } from '@/lib/store';
 
 export default function Dashboard() {
   const store = useStore();
@@ -67,19 +46,6 @@ export default function Dashboard() {
     }))
     .sort((a, b) => b.value - a.value);
 
-  // Plans with no costs (nothing to pay off) never appear here.
-  // Order decides what's actually seen: plans being paid *this* month first,
-  // then the ones finishing soonest, then the ones whose trip starts soonest.
-  // Otherwise the card shows whatever order plans happened to hydrate in, so a
-  // 2027 trip with nothing paid could bump the plan you're actively paying.
-  const planPriority = (plan: PaymentPlan) => {
-    const { completionMonth } = planAsOf(plan, store.monthKey);
-    return {
-      payingNow: plan.payments.some((p) => p.date.startsWith(store.monthKey)) ? 0 : 1,
-      completes: completionMonth ?? '9999-12',
-      starts: plan.startDate ?? '9999-12-31',
-    };
-  };
   // Top 3 categories by share of their target used (over-budget ones first).
   const targetTeasers = store.smartTargets.targets
     .filter((t) => t.baseline !== null && t.finalTarget > 0)
@@ -92,22 +58,9 @@ export default function Dashboard() {
     .sort((a, b) => b.used - a.used)
     .slice(0, 3);
 
-  const visiblePlans = store.plans
-    .filter((plan) => {
-      const { totalCost, completionMonth } = planAsOf(plan, store.monthKey);
-      if (totalCost <= 0) return false;
-      return completionMonth === null || store.monthKey <= completionMonth;
-    })
-    .sort((a, b) => {
-      const x = planPriority(a);
-      const y = planPriority(b);
-      return (
-        x.payingNow - y.payingNow ||
-        x.completes.localeCompare(y.completes) ||
-        x.starts.localeCompare(y.starts) ||
-        a.name.localeCompare(b.name)
-      );
-    });
+  // Plans still worth showing in the viewed month, most relevant first. Shared
+  // with the quick actions card, which pays off whichever plan comes first.
+  const visiblePlans = activePlanOrder(store.plans, store.monthKey);
 
   const recent = store.monthExpenseRows.slice(0, 8);
 
@@ -153,6 +106,8 @@ export default function Dashboard() {
           tone={summary.savingsRate >= 0 ? 'good' : 'bad'}
         />
       </View>
+
+      <QuickActionsCard spendableLeft={summary.spendableLeft} />
 
       <SavingsControl />
 

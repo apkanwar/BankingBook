@@ -107,12 +107,25 @@ export interface DbNotificationSettings {
   tripReminders: boolean;
 }
 
+/** One dashboard quick action. `icon` is a QUICK_ACTION_ICONS key or an emoji;
+ *  description/amount/category are present only when kind === "expense". */
+export interface DbQuickAction {
+  id: string;
+  kind: "expense" | "plan_payoff";
+  color: string;
+  icon: string;
+  description?: string;
+  amount?: number;
+  category?: string;
+}
+
 export interface DbProfile {
   id: string;
   default_savings_percent: number;
   auto_sweep_remaining: boolean;
   avatar: string;
   merchant_rules?: DbMerchantRule[];
+  quick_actions?: DbQuickAction[];
   notification_settings?: DbNotificationSettings;
   target_window_months: number;
   target_nudge_percent: number;
@@ -518,6 +531,7 @@ export function pUpdateProfile(
   userId: string,
   patch: {
     merchant_rules?: DbMerchantRule[];
+    quick_actions?: DbQuickAction[];
     avatar?: string;
     notification_settings?: DbNotificationSettings;
   },
