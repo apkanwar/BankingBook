@@ -1,14 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowLeft, ArrowRight, Pencil, Trash2 } from "lucide-react";
+import { ChevronDown, ChevronUp, GripVertical, Trash2 } from "lucide-react";
 import {
   DEFAULT_QUICK_ACTION_COLOR,
   DEFAULT_QUICK_ACTION_ICON,
   MAX_QUICK_ACTIONS,
   QUICK_ACTION_COLORS,
+  QUICK_ACTION_EMOJI,
   QUICK_ACTION_ICONS,
   activePlanOrder,
+  isEmojiIcon,
   quickActionForeground,
 } from "@bankingbook/core";
 
@@ -20,12 +22,14 @@ import {
   btnGhost,
   btnPrimary,
   iconDelete,
-  iconEdit,
   inputClass,
 } from "./Modal";
 import { QuickActionGlyph } from "./quick-action-icons";
 import { quickActionLabel } from "./QuickActionsCard";
 import { categoryColor, useStore, type QuickAction } from "@/lib/store";
+
+/** Lets the Save button live in the modal's pinned footer, outside the form. */
+const FORM_ID = "quick-action-form";
 
 /** A draft is the form's working copy: amount stays a string while typing. */
 interface Draft {
@@ -66,15 +70,30 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
   const store = useStore();
   const confirm = useConfirm();
   const [draft, setDraft] = useState<Draft | null>(null);
+  // The emoji grid is long, so it stays collapsed unless this action already
+  // uses an emoji — in which case hiding the current choice would be confusing.
+  const [emojiOpen, setEmojiOpen] = useState(false);
+  // Drag-to-reorder: the row being dragged, and the row it's hovering over.
+  const [dragId, setDragId] = useState<string | null>(null);
+  const [overId, setOverId] = useState<string | null>(null);
+
+  function openDraft(d: Draft) {
+    setDraft(d);
+    setEmojiOpen(isEmojiIcon(d.icon));
+  }
 
   const actions = store.quickActions;
   const nextPlan = activePlanOrder(store.plans, store.monthKey)[0] ?? null;
 
-  function move(index: number, delta: number) {
-    const to = index + delta;
-    if (to < 0 || to >= actions.length) return;
+  /** Drop `fromId` where `toId` currently sits, sliding the rest along. */
+  function reorder(fromId: string | null, toId: string) {
+    if (!fromId || fromId === toId) return;
+    const from = actions.findIndex((a) => a.id === fromId);
+    const to = actions.findIndex((a) => a.id === toId);
+    if (from < 0 || to < 0) return;
     const next = [...actions];
-    [next[index], next[to]] = [next[to], next[index]];
+    const [moved] = next.splice(from, 1);
+    next.splice(to, 0, moved);
     store.setQuickActions(next);
   }
 
@@ -128,8 +147,38 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
       <Modal
         title={editing ? "Edit Quick Action" : "New Quick Action"}
         onClose={() => setDraft(null)}
+        footer={
+          <div className="flex items-center gap-2">
+            <div className="mr-auto flex items-center gap-2">
+              <span className="text-xs text-gray-500">Preview</span>
+              <span
+                style={{ background: draft.color }}
+                className="flex h-10 w-10 items-center justify-center rounded-2xl"
+              >
+                <QuickActionGlyph
+                  icon={draft.icon}
+                  color={quickActionForeground(draft.color)}
+                  size="h-5 w-5"
+                  emojiSize="text-xl"
+                />
+              </span>
+            </div>
+            <button
+              type="button"
+              className={btnGhost}
+              onClick={() => setDraft(null)}
+            >
+              Cancel
+            </button>
+            {/* Outside the <form>, so it submits by id. */}
+            <button type="submit" form={FORM_ID} className={btnPrimary}>
+              Save
+            </button>
+          </div>
+        }
       >
         <form
+          id={FORM_ID}
           className="space-y-4"
           onSubmit={(e) => {
             e.preventDefault();
@@ -137,27 +186,16 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
           }}
         >
           <Field label="Action">
-            <div className="flex gap-2">
-              {(
-                [
-                  ["expense", "Add expense"],
-                  ["plan_payoff", "Pay off plan"],
-                ] as const
-              ).map(([kind, label]) => (
-                <button
-                  key={kind}
-                  type="button"
-                  onClick={() => setDraft({ ...draft, kind })}
-                  className={`flex-1 rounded-lg border px-3 py-2 text-sm ${
-                    draft.kind === kind
-                      ? "border-amber-400 bg-amber-50 text-amber-700"
-                      : "border-gray-200 text-gray-600"
-                  }`}
-                >
-                  {label}
-                </button>
-              ))}
-            </div>
+            <select
+              className={inputClass}
+              value={draft.kind}
+              onChange={(e) =>
+                setDraft({ ...draft, kind: e.target.value as Draft["kind"] })
+              }
+            >
+              <option value="expense">Add Expense</option>
+              <option value="plan_payoff">Pay Off Plan</option>
+            </select>
           </Field>
 
           {draft.kind === "expense" ? (
@@ -234,7 +272,9 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
           </Field>
 
           <Field label="Icon">
-            <div className="grid grid-cols-8 gap-1.5">
+            {/* Six columns, and core keeps the icon count a multiple of six, so
+                the grid never ends in a ragged row. */}
+            <div className="grid grid-cols-6 gap-1.5">
               {QUICK_ACTION_ICONS.map((key) => (
                 <button
                   key={key}
@@ -257,53 +297,44 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
             </div>
           </Field>
 
-          <Field label="…or use an emoji">
-            <input
-              className={inputClass}
-              maxLength={4}
-              value={
-                QUICK_ACTION_ICONS.includes(
-                  draft.icon as (typeof QUICK_ACTION_ICONS)[number],
-                )
-                  ? ""
-                  : draft.icon
-              }
-              onChange={(e) =>
-                setDraft({
-                  ...draft,
-                  icon: e.target.value.trim() || DEFAULT_QUICK_ACTION_ICON,
-                })
-              }
-              placeholder="☕"
-            />
-          </Field>
-
-          <div className="flex items-center gap-2 pt-2">
-            <div className="mr-auto flex items-center gap-2">
-              <span className="text-xs text-gray-500">Preview</span>
-              <span
-                style={{ background: draft.color }}
-                className="flex h-10 w-10 items-center justify-center rounded-2xl"
-              >
-                <QuickActionGlyph
-                  icon={draft.icon}
-                  color={quickActionForeground(draft.color)}
-                  size="h-5 w-5"
-                  emojiSize="text-xl"
-                />
-              </span>
-            </div>
+          {/* A picker, not a text field — the mobile twin can't force an emoji
+              keyboard, so both apps pick from the same curated set instead. Six
+              rows is a lot of modal, so it's collapsed until asked for. */}
+          <div>
             <button
               type="button"
-              className={btnGhost}
-              onClick={() => setDraft(null)}
+              onClick={() => setEmojiOpen((o) => !o)}
+              aria-expanded={emojiOpen}
+              className="flex w-full items-center justify-between py-1 text-xs font-medium text-gray-500 hover:text-gray-700"
             >
-              Cancel
+              …or use an emoji
+              {emojiOpen ? (
+                <ChevronUp className="h-4 w-4" />
+              ) : (
+                <ChevronDown className="h-4 w-4" />
+              )}
             </button>
-            <button type="submit" className={btnPrimary}>
-              Save
-            </button>
+            {emojiOpen && (
+              <div className="mt-1 grid grid-cols-6 gap-1.5">
+                {QUICK_ACTION_EMOJI.map((emoji) => (
+                  <button
+                    key={emoji}
+                    type="button"
+                    onClick={() => setDraft({ ...draft, icon: emoji })}
+                    aria-label={emoji}
+                    className={`flex aspect-square items-center justify-center rounded-lg border text-lg ${
+                      draft.icon === emoji
+                        ? "border-amber-400 bg-amber-50"
+                        : "border-gray-200 hover:bg-gray-50"
+                    }`}
+                  >
+                    {emoji}
+                  </button>
+                ))}
+              </div>
+            )}
           </div>
+
         </form>
       </Modal>
     );
@@ -318,50 +349,63 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
           </p>
         ) : (
           <ul className="space-y-2">
-            {actions.map((a, i) => (
+            {actions.map((a) => (
               <li
                 key={a.id}
-                className="flex items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2"
+                draggable
+                onDragStart={(e) => {
+                  setDragId(a.id);
+                  e.dataTransfer.effectAllowed = "move";
+                  // Firefox won't start a drag without payload on the transfer.
+                  e.dataTransfer.setData("text/plain", a.id);
+                }}
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  e.dataTransfer.dropEffect = "move";
+                  if (a.id !== overId) setOverId(a.id);
+                }}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  reorder(dragId, a.id);
+                  setDragId(null);
+                  setOverId(null);
+                }}
+                onDragEnd={() => {
+                  setDragId(null);
+                  setOverId(null);
+                }}
+                className={`flex cursor-grab items-center gap-2 rounded-xl border bg-gray-50 p-2 active:cursor-grabbing ${
+                  dragId === a.id
+                    ? "border-gray-200 opacity-40"
+                    : overId === a.id && dragId
+                      ? "border-amber-400 bg-amber-50"
+                      : "border-gray-200"
+                }`}
               >
-                <span
-                  style={{ background: a.color }}
-                  className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
-                >
-                  <QuickActionGlyph
-                    icon={a.icon}
-                    color={quickActionForeground(a.color)}
-                    size="h-4 w-4"
-                    emojiSize="text-lg"
-                  />
-                </span>
-                <span className="flex-1 truncate text-sm text-gray-700">
-                  {quickActionLabel(a)}
-                </span>
+                <GripVertical className="h-4 w-4 shrink-0 text-gray-900" />
+                {/* The swatch + label is the edit control, so there's no pencil.
+                    The delete button stays a sibling rather than nesting inside
+                    it — a button inside a button is invalid HTML. */}
                 <button
                   type="button"
-                  className={iconEdit}
-                  disabled={i === 0}
-                  onClick={() => move(i, -1)}
-                  aria-label="Move left"
+                  onClick={() => openDraft(toDraft(a))}
+                  aria-label={`Edit ${quickActionLabel(a)}`}
+                  className="flex min-w-0 flex-1 items-center gap-2 text-left"
                 >
-                  <ArrowLeft className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  className={iconEdit}
-                  disabled={i === actions.length - 1}
-                  onClick={() => move(i, 1)}
-                  aria-label="Move right"
-                >
-                  <ArrowRight className="h-4 w-4" />
-                </button>
-                <button
-                  type="button"
-                  className={iconEdit}
-                  onClick={() => setDraft(toDraft(a))}
-                  aria-label="Edit"
-                >
-                  <Pencil className="h-4 w-4" />
+                  <span
+                    style={{ background: a.color }}
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                  >
+                    <QuickActionGlyph
+                      icon={a.icon}
+                      color={quickActionForeground(a.color)}
+                      size="h-4 w-4"
+                      emojiSize="text-lg"
+                    />
+                  </span>
+                  <span className="flex-1 truncate text-sm text-gray-700">
+                    {quickActionLabel(a)}
+                  </span>
                 </button>
                 <button
                   type="button"
@@ -385,7 +429,7 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
             <button
               type="button"
               className={`mr-auto ${btnPrimary}`}
-              onClick={() => setDraft(newDraft(crypto.randomUUID()))}
+              onClick={() => openDraft(newDraft(crypto.randomUUID()))}
             >
               Add Action
             </button>

@@ -14,6 +14,7 @@ import { ExpenseModal } from "@/components/ExpenseModal";
 import { QuickActionsCard } from "@/components/QuickActionsCard";
 import { iconEdit, iconDelete } from "@/components/Modal";
 import { useConfirm } from "@/components/Confirm";
+import { todayKey } from "@/lib/dates";
 import { useStore, categoryColor, type ExpenseRow } from "@/lib/store";
 
 const MONTH_NAMES = [
@@ -53,6 +54,13 @@ export default function Dashboard() {
   // two are rendered, so the order decides what the user actually sees. Shared
   // with the quick actions card, which pays off whichever plan comes first.
   const visiblePlans = activePlanOrder(store.plans, store.monthKey);
+
+  // "Recent" means already happened: scheduled plan payoffs and bills dated
+  // later in the month are commitments, not spending that has occurred.
+  const today = todayKey();
+  const recent = store.monthExpenseRows
+    .filter((r) => r.date <= today)
+    .slice(0, 8);
 
   return (
     <div className="space-y-6">
@@ -170,8 +178,8 @@ export default function Dashboard() {
       </div>
 
       {/* Smart Budget Targets teaser: the 3 categories closest to (or over)
-          their limit this month. Pro-only — the full view lives at /targets. */}
-      {store.isPro && store.smartTargets.targets.some((t) => t.baseline !== null) && (
+          their limit this month. The full view lives at /targets. */}
+      {store.smartTargets.targets.some((t) => t.baseline !== null) && (
         <Card
           title="Budget Targets"
           action={
@@ -263,8 +271,8 @@ export default function Dashboard() {
         title="Recent Expenses"
         action={<Link href="/expenses" className="text-sm font-medium text-amber-600">View All →</Link>}
       >
-        {store.monthExpenseRows.length === 0 ? (
-          <Empty>No expenses this month.</Empty>
+        {recent.length === 0 ? (
+          <Empty>No expenses yet this month.</Empty>
         ) : (
           <table className="w-full text-sm">
             <thead>
@@ -278,7 +286,7 @@ export default function Dashboard() {
               </tr>
             </thead>
             <tbody>
-              {store.monthExpenseRows.slice(0, 8).map((e) => (
+              {recent.map((e) => (
                 <tr key={e.id} className="border-t border-gray-100">
                   <td className="py-2 tabular-nums text-gray-500">{e.date.slice(5)}</td>
                   <td className="py-2">

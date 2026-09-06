@@ -10,6 +10,7 @@ import { DonutChart, Legend } from '@/components/charts';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { AppHeader } from '@/components/AppHeader';
 import { QuickActionsCard } from '@/components/QuickActionsCard';
+import { todayKey } from '@/lib/dates';
 import { useStore, categoryColor } from '@/lib/store';
 
 export default function Dashboard() {
@@ -62,7 +63,10 @@ export default function Dashboard() {
   // with the quick actions card, which pays off whichever plan comes first.
   const visiblePlans = activePlanOrder(store.plans, store.monthKey);
 
-  const recent = store.monthExpenseRows.slice(0, 8);
+  // "Recent" means already happened: scheduled plan payoffs and bills dated
+  // later in the month are commitments, not spending that has occurred.
+  const today = todayKey();
+  const recent = store.monthExpenseRows.filter((r) => r.date <= today).slice(0, 8);
 
   return (
     <Screen
@@ -123,8 +127,8 @@ export default function Dashboard() {
       </Card>
 
       {/* Smart Budget Targets teaser: the 3 categories closest to (or over)
-          their limit this month. Pro-only — the full view is /budget/targets. */}
-      {store.isPro && targetTeasers.length > 0 ? (
+          their limit this month. The full view is /budget/targets. */}
+      {targetTeasers.length > 0 ? (
         <Pressable
           onPress={() => router.push('/budget/targets')}
           className="active:opacity-70"
@@ -195,7 +199,7 @@ export default function Dashboard() {
 
       <Card title="Recent Expenses">
         {recent.length === 0 ? (
-          <EmptyText>No expenses this month.</EmptyText>
+          <EmptyText>No expenses yet this month.</EmptyText>
         ) : (
           <View className="gap-2">
             {recent.map((e) => (

@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
-import { Screen } from '@/components/ui';
+import { Badge, Screen } from '@/components/ui';
 import { AppHeader } from '@/components/AppHeader';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -10,10 +10,13 @@ type IconName = keyof typeof Ionicons.glyphMap;
 function MenuCard({
   icon,
   label,
+  badge,
   onPress,
 }: {
   icon: IconName;
   label: string;
+  /** Small pill after the label, e.g. "Beta". */
+  badge?: string;
   onPress: () => void;
 }) {
   return (
@@ -29,7 +32,9 @@ function MenuCard({
       }}
     >
       <Ionicons name={icon} size={22} color="#111827" />
-      <Text className="flex-1 text-base font-semibold text-gray-900">{label}</Text>
+      <Text className="text-base font-semibold text-gray-900">{label}</Text>
+      {badge ? <Badge label={badge} /> : null}
+      <View className="flex-1" />
       <Ionicons name="chevron-forward" size={18} color="#d1d5db" />
     </Pressable>
   );
@@ -50,6 +55,7 @@ export default function Budget() {
         <MenuCard
           icon="speedometer-outline"
           label="Budget Targets"
+          badge="Beta"
           onPress={go('/budget/targets')}
         />
         <MenuCard icon="calendar-outline" label="Year" onPress={go('/budget/year')} />

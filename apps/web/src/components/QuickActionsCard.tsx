@@ -107,32 +107,21 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
   return (
     <>
       <Card
+        // Five small tiles don't need the full page width — capped and centred
+        // so the row doesn't strand them against the left edge on a wide screen.
+        className="mx-auto w-full max-w-3xl"
         title="Quick Actions"
         action={
-          fired ? (
-            <p className="flex items-center gap-2 text-xs text-gray-500">
-              <span className="truncate">{fired.message}</span>
-              <button
-                type="button"
-                onClick={() => {
-                  fired.undo();
-                  dismiss();
-                }}
-                className="font-semibold text-amber-600 hover:text-amber-700"
-              >
-                Undo
-              </button>
-            </p>
-          ) : store.quickActions.length === 0 ? (
+          store.quickActions.length === 0 ? (
             <p className="text-xs text-gray-400">
               Log a repeat expense in one tap.
             </p>
           ) : null
         }
       >
-        {/* Fixed-size tiles rather than a stretching grid — the card is full
-            page width, so grid columns would blow the boxes up on a desktop. */}
-        <div className="flex flex-wrap gap-2.5">
+        {/* Fixed-size tiles rather than a stretching grid — grid columns would
+            blow the boxes up as the card widens on a desktop. */}
+        <div className="flex flex-wrap items-center gap-2.5">
           {store.quickActions.slice(0, MAX_QUICK_ACTIONS).map((a) => {
             const blocked = a.kind === "plan_payoff" ? payoffBlocked : null;
             const label =
@@ -159,12 +148,31 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
               </button>
             );
           })}
+          {/* Same dark pill as the mobile toast. It takes the row's slack so it
+              sits just left of the edit button rather than beside the title. */}
+          {fired && (
+            <div className="ml-auto flex items-center gap-3 rounded-2xl bg-gray-900 px-4 py-4">
+              <span className="text-sm text-white">{fired.message}</span>
+              <button
+                type="button"
+                onClick={() => {
+                  fired.undo();
+                  dismiss();
+                }}
+                className="text-sm font-semibold text-brand hover:brightness-110"
+              >
+                Undo
+              </button>
+            </div>
+          )}
           <button
             type="button"
             onClick={() => setEditing(true)}
             title="Edit quick actions"
             aria-label="Edit quick actions"
-            className="flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 text-gray-400 transition hover:border-amber-400 hover:text-amber-600"
+            className={`flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 text-gray-400 transition hover:border-amber-400 hover:text-amber-600 ${
+              fired ? "" : "ml-auto"
+            }`}
           >
             <Pencil className="h-4 w-4" />
           </button>

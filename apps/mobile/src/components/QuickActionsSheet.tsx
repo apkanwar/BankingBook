@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Animated, PanResponder, Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as Crypto from 'expo-crypto';
 import {
@@ -7,17 +7,34 @@ import {
   DEFAULT_QUICK_ACTION_ICON,
   MAX_QUICK_ACTIONS,
   QUICK_ACTION_COLORS,
+  QUICK_ACTION_EMOJI,
   QUICK_ACTION_ICONS,
   activePlanOrder,
-  isQuickActionIcon,
+  isEmojiIcon,
   quickActionForeground,
 } from '@bankingbook/core';
 
 import { Button, Field, Input, Sheet, confirmDelete } from '@/components/ui';
 import { CategoryPicker } from '@/components/CategoryPicker';
 import { QuickActionGlyph } from '@/components/quick-action-icons';
-import { quickActionLabel } from '@/components/QuickActionsCard';
+import { quickActionLabel } from '@/lib/quick-action-run';
 import { useStore, type QuickAction } from '@/lib/store';
+
+/** Both pickers lay out in fixed rows of six so the last row is never ragged;
+ *  core keeps the icon and emoji counts multiples of this. */
+const PICKER_COLUMNS = 6;
+
+function chunk<T>(items: readonly T[], size: number): T[][] {
+  const out: T[][] = [];
+  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  return out;
+}
+
+const ICON_ROWS = chunk(QUICK_ACTION_ICONS, PICKER_COLUMNS);
+const EMOJI_ROWS = chunk(QUICK_ACTION_EMOJI, PICKER_COLUMNS);
+
+/** Picker cells size off the row so six always fit, whatever the screen width. */
+const CELL = { flex: 1, aspectRatio: 1 } as const;
 
 /** A draft is the form's working copy: amount stays a string while typing. */
 interface Draft {
@@ -58,96 +75,172 @@ function newDraft(): Draft {
   };
 }
 
-/** Segmented Expense / Plan payoff switch, mirroring ExpenseFormModal's TypeField. */
-function KindField({
+const KIND_OPTIONS: [Draft['kind'], string][] = [
+  ['expense', 'Add expense'],
+  ['plan_payoff', 'Pay off plan'],
+];
+
+/** Tap-to-open select, mirroring ExpenseFormModal's PlanSelect. */
+function KindSelect({
   value,
   onChange,
 }: {
   value: Draft['kind'];
   onChange: (k: Draft['kind']) => void;
 }) {
-  const options: [Draft['kind'], string][] = [
-    ['expense', 'Add expense'],
-    ['plan_payoff', 'Pay off plan'],
-  ];
+  const [open, setOpen] = useState(false);
+  const selected = KIND_OPTIONS.find(([kind]) => kind === value);
   return (
-    <View className="flex-row gap-2">
-      {options.map(([kind, label]) => (
-        <Pressable
-          key={kind}
-          onPress={() => onChange(kind)}
-          className={`flex-1 rounded-lg border px-3 py-2.5 ${
-            value === kind ? 'border-brand bg-amber-50' : 'border-gray-200'
-          }`}
-        >
-          <Text
-            className={`text-center text-sm ${
-              value === kind ? 'font-medium text-amber-700' : 'text-gray-600'
-            }`}
-          >
-            {label}
-          </Text>
-        </Pressable>
-      ))}
+    <View>
+      <Pressable
+        onPress={() => setOpen((o) => !o)}
+        className="flex-row items-center justify-between rounded-lg border border-gray-200 px-3 py-2.5"
+      >
+        <Text className="text-base text-gray-900">{selected ? selected[1] : 'Select'}</Text>
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color="#9ca3af" />
+      </Pressable>
+      {open ? (
+        <View className="mt-1 overflow-hidden rounded-lg border border-gray-200">
+          {KIND_OPTIONS.map(([kind, label]) => {
+            const sel = kind === value;
+            return (
+              <Pressable
+                key={kind}
+                onPress={() => {
+                  onChange(kind);
+                  setOpen(false);
+                }}
+                className={`flex-row items-center justify-between border-b border-gray-100 px-3 py-2.5 active:bg-gray-50 ${
+                  sel ? 'bg-amber-50' : ''
+                }`}
+              >
+                <Text className="text-sm text-gray-800">{label}</Text>
+                {sel ? <Ionicons name="checkmark" size={16} color="#b45309" /> : null}
+              </Pressable>
+            );
+          })}
+        </View>
+      ) : null}
     </View>
   );
+}
+
+/** Row geometry, needed because the drag maths converts a finger offset into a
+ *  number of positions moved. Keep in sync with the row's style below. */
+const ROW_H = 52;
+const ROW_GAP = 8;
+const ROW_STEP = ROW_H + ROW_GAP;
+
+/** The shared drag state a row needs; the list owns it so rows can react to
+ *  each other's drags. */
+interface DragApi {
+  dragIndex: number | null;
+  targetIndex: number | null;
+  begin: (index: number) => void;
+  moveTo: (index: number, dy: number) => void;
+  end: () => void;
 }
 
 function ActionRow({
   action,
   index,
-  count,
-  onMove,
+  drag,
   onEdit,
   onDelete,
 }: {
   action: QuickAction;
   index: number;
-  count: number;
-  onMove: (index: number, delta: number) => void;
+  drag: DragApi;
   onEdit: (action: QuickAction) => void;
   onDelete: (action: QuickAction) => void;
 }) {
+  // Animated.Value must be created once; a lazy initializer rather than a ref
+  // because the React Compiler doesn't re-read `.current` during render.
+  const [pan] = useState(() => new Animated.Value(0));
+  const { dragIndex, targetIndex, begin, moveTo, end } = drag;
+
+  const responder = useMemo(
+    () =>
+      PanResponder.create({
+        // Claiming on touch-down (not on move) stops the sheet's ScrollView
+        // from stealing the vertical gesture once the finger travels.
+        onStartShouldSetPanResponder: () => true,
+        onPanResponderGrant: () => {
+          pan.setValue(0);
+          begin(index);
+        },
+        onPanResponderMove: (_, gesture) => {
+          pan.setValue(gesture.dy);
+          moveTo(index, gesture.dy);
+        },
+        onPanResponderRelease: () => {
+          pan.setValue(0);
+          end();
+        },
+        onPanResponderTerminate: () => {
+          pan.setValue(0);
+          end();
+        },
+      }),
+    [pan, begin, moveTo, end, index],
+  );
+
+  const isDragging = dragIndex === index;
+  // Rows between the drag's origin and its target slide one slot to open the gap.
+  let shift = 0;
+  if (dragIndex !== null && targetIndex !== null && !isDragging) {
+    if (dragIndex < targetIndex && index > dragIndex && index <= targetIndex) {
+      shift = -ROW_STEP;
+    } else if (dragIndex > targetIndex && index >= targetIndex && index < dragIndex) {
+      shift = ROW_STEP;
+    }
+  }
+
   return (
-    <View className="mb-2 flex-row items-center gap-2 rounded-xl border border-gray-200 bg-gray-50 p-2">
-      <View
-        style={{ backgroundColor: action.color }}
-        className="h-9 w-9 items-center justify-center rounded-xl"
-      >
-        <QuickActionGlyph
-          icon={action.icon}
-          color={quickActionForeground(action.color)}
-          size={18}
-        />
-      </View>
-      <Text className="flex-1 text-sm text-gray-800" numberOfLines={1}>
-        {quickActionLabel(action)}
-      </Text>
+    <Animated.View
+      style={{
+        height: ROW_H,
+        marginBottom: ROW_GAP,
+        transform: [{ translateY: isDragging ? pan : shift }],
+        zIndex: isDragging ? 10 : 0,
+        elevation: isDragging ? 6 : 0,
+      }}
+    >
+      {/* The row body opens the editor — no pencil. The handle and the delete
+          button are nested responders, so they don't also trigger the row. */}
       <Pressable
-        disabled={index === 0}
-        onPress={() => onMove(index, -1)}
-        hitSlop={6}
-        style={{ opacity: index === 0 ? 0.3 : 1 }}
-        accessibilityLabel="Move left"
+        onPress={() => onEdit(action)}
+        accessibilityLabel={`Edit ${quickActionLabel(action)}`}
+        accessibilityRole="button"
+        className={`h-full flex-row items-center gap-2 rounded-xl border bg-gray-50 px-2 active:bg-gray-100 ${
+          isDragging ? 'border-brand' : 'border-gray-200'
+        }`}
       >
-        <Ionicons name="chevron-back" size={18} color="#6b7280" />
+        <View
+          {...responder.panHandlers}
+          hitSlop={6}
+          accessibilityLabel={`Reorder ${quickActionLabel(action)}`}
+        >
+          <Ionicons name="reorder-three" size={20} color="#111827" />
+        </View>
+        <View
+          style={{ backgroundColor: action.color }}
+          className="h-9 w-9 items-center justify-center rounded-xl"
+        >
+          <QuickActionGlyph
+            icon={action.icon}
+            color={quickActionForeground(action.color)}
+            size={18}
+          />
+        </View>
+        <Text className="flex-1 text-sm text-gray-800" numberOfLines={1}>
+          {quickActionLabel(action)}
+        </Text>
+        <Pressable onPress={() => onDelete(action)} hitSlop={6} accessibilityLabel="Delete">
+          <Ionicons name="trash-outline" size={16} color="#ef4444" />
+        </Pressable>
       </Pressable>
-      <Pressable
-        disabled={index === count - 1}
-        onPress={() => onMove(index, 1)}
-        hitSlop={6}
-        style={{ opacity: index === count - 1 ? 0.3 : 1 }}
-        accessibilityLabel="Move right"
-      >
-        <Ionicons name="chevron-forward" size={18} color="#6b7280" />
-      </Pressable>
-      <Pressable onPress={() => onEdit(action)} hitSlop={6} accessibilityLabel="Edit">
-        <Ionicons name="pencil" size={16} color="#6b7280" />
-      </Pressable>
-      <Pressable onPress={() => onDelete(action)} hitSlop={6} accessibilityLabel="Delete">
-        <Ionicons name="trash-outline" size={16} color="#ef4444" />
-      </Pressable>
-    </View>
+    </Animated.View>
   );
 }
 
@@ -160,17 +253,66 @@ export function QuickActionsSheet({
 }) {
   const store = useStore();
   const [draft, setDraft] = useState<Draft | null>(null);
+  // The emoji grid is long, so it stays collapsed unless this action already
+  // uses an emoji — in which case hiding the current choice would be confusing.
+  const [emojiOpen, setEmojiOpen] = useState(false);
+
+  const openDraft = (d: Draft) => {
+    setDraft(d);
+    setEmojiOpen(isEmojiIcon(d.icon));
+  };
 
   const actions = store.quickActions;
   const nextPlan = activePlanOrder(store.plans, store.monthKey)[0] ?? null;
 
-  const move = (index: number, delta: number) => {
-    const to = index + delta;
-    if (to < 0 || to >= actions.length) return;
-    const next = [...actions];
-    [next[index], next[to]] = [next[to]!, next[index]!];
-    store.setQuickActions(next);
-  };
+  // Drag-to-reorder. The live indices are mirrored into refs so the callbacks
+  // below can stay identity-stable — a PanResponder rebuilt mid-gesture drops
+  // the drag — while still committing the latest values on release.
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [targetIndex, setTargetIndex] = useState<number | null>(null);
+  const dragRef = useRef<number | null>(null);
+  const targetRef = useRef<number | null>(null);
+  // Synced in an effect, not assigned in the render body — the React Compiler
+  // lint forbids ref writes during render — so the stable callbacks below can
+  // still read the current list when the gesture ends.
+  const latest = useRef({ actions, setQuickActions: store.setQuickActions });
+  useEffect(() => {
+    latest.current = { actions, setQuickActions: store.setQuickActions };
+  });
+
+  const begin = useCallback((index: number) => {
+    dragRef.current = index;
+    targetRef.current = index;
+    setDragIndex(index);
+    setTargetIndex(index);
+  }, []);
+
+  const moveTo = useCallback((index: number, dy: number) => {
+    const last = latest.current.actions.length - 1;
+    const next = Math.max(0, Math.min(last, index + Math.round(dy / ROW_STEP)));
+    if (next === targetRef.current) return;
+    targetRef.current = next;
+    setTargetIndex(next);
+  }, []);
+
+  const end = useCallback(() => {
+    const from = dragRef.current;
+    const to = targetRef.current;
+    dragRef.current = null;
+    targetRef.current = null;
+    setDragIndex(null);
+    setTargetIndex(null);
+    if (from === null || to === null || from === to) return;
+    const next = [...latest.current.actions];
+    const [moved] = next.splice(from, 1);
+    if (moved) next.splice(to, 0, moved);
+    latest.current.setQuickActions(next);
+  }, []);
+
+  const drag = useMemo<DragApi>(
+    () => ({ dragIndex, targetIndex, begin, moveTo, end }),
+    [dragIndex, targetIndex, begin, moveTo, end],
+  );
 
   const remove = async (a: QuickAction) => {
     if (await confirmDelete(`Remove “${quickActionLabel(a)}” from the dashboard?`)) {
@@ -220,7 +362,7 @@ export function QuickActionsSheet({
         title={editing ? 'Edit Action' : 'New Action'}
       >
         <Field label="Action">
-          <KindField value={draft.kind} onChange={(kind) => setDraft({ ...draft, kind })} />
+          <KindSelect value={draft.kind} onChange={(kind) => setDraft({ ...draft, kind })} />
         </Field>
 
         {draft.kind === 'expense' ? (
@@ -276,36 +418,69 @@ export function QuickActionsSheet({
         </Field>
 
         <Field label="Icon">
-          <View className="flex-row flex-wrap gap-2">
-            {QUICK_ACTION_ICONS.map((key) => (
-              <Pressable
-                key={key}
-                onPress={() => setDraft({ ...draft, icon: key })}
-                accessibilityLabel={key}
-                className={`h-10 w-10 items-center justify-center rounded-lg border ${
-                  draft.icon === key ? 'border-brand bg-amber-50' : 'border-gray-200'
-                }`}
-              >
-                <QuickActionGlyph
-                  icon={key}
-                  color={draft.icon === key ? '#b45309' : '#6b7280'}
-                  size={18}
-                />
-              </Pressable>
+          <View className="gap-2">
+            {ICON_ROWS.map((row, r) => (
+              <View key={r} className="flex-row gap-2">
+                {row.map((key) => (
+                  <Pressable
+                    key={key}
+                    onPress={() => setDraft({ ...draft, icon: key })}
+                    accessibilityLabel={key}
+                    style={CELL}
+                    className={`items-center justify-center rounded-lg border ${
+                      draft.icon === key ? 'border-brand bg-amber-50' : 'border-gray-200'
+                    }`}
+                  >
+                    <QuickActionGlyph
+                      icon={key}
+                      color={draft.icon === key ? '#b45309' : '#6b7280'}
+                      size={18}
+                    />
+                  </Pressable>
+                ))}
+              </View>
             ))}
           </View>
         </Field>
 
-        <Field label="…or use an emoji">
-          <Input
-            value={isQuickActionIcon(draft.icon) ? '' : draft.icon}
-            onChangeText={(v) =>
-              setDraft({ ...draft, icon: v.trim() || DEFAULT_QUICK_ACTION_ICON })
-            }
-            maxLength={4}
-            placeholder="☕"
-          />
-        </Field>
+        {/* A picker, not a text field: RN can't force the emoji keyboard open, so
+            typing could never guarantee the glyph is exactly one emoji. Six rows
+            is a lot of sheet, so it's collapsed until asked for. */}
+        <View className="mb-3">
+          <Pressable
+            onPress={() => setEmojiOpen((o) => !o)}
+            accessibilityRole="button"
+            className="flex-row items-center justify-between py-1"
+          >
+            <Text className="text-xs font-medium text-gray-500">…or use an emoji</Text>
+            <Ionicons
+              name={emojiOpen ? 'chevron-up' : 'chevron-down'}
+              size={16}
+              color="#9ca3af"
+            />
+          </Pressable>
+          {emojiOpen ? (
+            <View className="mt-1 gap-2">
+              {EMOJI_ROWS.map((row, r) => (
+                <View key={r} className="flex-row gap-2">
+                  {row.map((emoji) => (
+                    <Pressable
+                      key={emoji}
+                      onPress={() => setDraft({ ...draft, icon: emoji })}
+                      accessibilityLabel={emoji}
+                      style={CELL}
+                      className={`items-center justify-center rounded-lg border ${
+                        draft.icon === emoji ? 'border-brand bg-amber-50' : 'border-gray-200'
+                      }`}
+                    >
+                      <Text className="text-lg">{emoji}</Text>
+                    </Pressable>
+                  ))}
+                </View>
+              ))}
+            </View>
+          ) : null}
+        </View>
 
         <View className="mb-4 flex-row items-center gap-2">
           <Text className="text-xs text-gray-500">Preview</Text>
@@ -336,19 +511,21 @@ export function QuickActionsSheet({
           No quick actions yet.
         </Text>
       ) : (
-        <ScrollView style={{ maxHeight: 320 }} keyboardShouldPersistTaps="handled">
+        // Plain View, not a ScrollView: Sheet already wraps its children in one,
+        // and nesting two vertical scrollers fights for the gesture so the list
+        // couldn't be scrolled to the bottom.
+        <View>
           {actions.map((a, i) => (
             <ActionRow
               key={a.id}
               action={a}
               index={i}
-              count={actions.length}
-              onMove={move}
-              onEdit={(x) => setDraft(toDraft(x))}
+              drag={drag}
+              onEdit={(x) => openDraft(toDraft(x))}
               onDelete={remove}
             />
           ))}
-        </ScrollView>
+        </View>
       )}
 
       <View className="mt-2 gap-2">
@@ -357,7 +534,7 @@ export function QuickActionsSheet({
             Maximum of {MAX_QUICK_ACTIONS} actions.
           </Text>
         ) : (
-          <Button title="Add Action" onPress={() => setDraft(newDraft())} />
+          <Button title="Add Action" onPress={() => openDraft(newDraft())} />
         )}
         <Button title="Done" variant="secondary" onPress={onClose} />
       </View>

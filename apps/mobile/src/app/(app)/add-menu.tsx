@@ -10,7 +10,6 @@ import { IncomeFormModal } from '@/components/IncomeFormModal';
 import { PlanFormModal } from '@/components/PlanModals';
 import { ImportSheet } from '@/components/ImportSheet';
 import { GoalFormModal } from '@/components/GoalFormModal';
-import { useStore } from '@/lib/store';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 type Kind = 'expense' | 'income' | 'plan' | 'import' | 'goal' | null;
@@ -29,7 +28,6 @@ function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPr
 
 export default function AddModal() {
   const insets = useSafeAreaInsets();
-  const store = useStore();
   // `kind` param (home-screen quick actions deep-link here) skips the menu
   // and opens that form directly.
   const params = useLocalSearchParams<{ kind?: string }>();
@@ -56,13 +54,11 @@ export default function AddModal() {
               <MenuRow icon="receipt-outline" label="Add Expense" onPress={() => setKind('expense')} />
               <MenuRow icon="wallet-outline" label="Add Income" onPress={() => setKind('income')} />
               <MenuRow icon="flag-outline" label="Create Plan" onPress={() => setKind('plan')} />
-              {store.isPro ? (
-                <MenuRow
-                  icon="speedometer-outline"
-                  label="Add Budget Goal"
-                  onPress={() => setKind('goal')}
-                />
-              ) : null}
+              <MenuRow
+                icon="speedometer-outline"
+                label="Add Budget Goal"
+                onPress={() => setKind('goal')}
+              />
               <MenuRow icon="cloud-upload-outline" label="Upload Document" onPress={() => setKind('import')} />
             </View>
           </GlassSurface>

@@ -1,7 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { activePlanOrder, planAsOf, type PlanLike } from "./plans";
-import { isEmojiIcon, quickActionForeground } from "./quick-actions";
+import {
+  QUICK_ACTION_EMOJI,
+  QUICK_ACTION_ICONS,
+  isEmojiIcon,
+  quickActionForeground,
+} from "./quick-actions";
 
 const plan = (
   name: string,
@@ -92,4 +97,15 @@ test("quickActionForeground picks a readable glyph color per swatch", () => {
 test("isEmojiIcon separates curated keys from emoji glyphs", () => {
   assert.equal(isEmojiIcon("coffee"), false);
   assert.equal(isEmojiIcon("☕"), true);
+});
+
+// Both editors lay these out in fixed rows of six, so a count that isn't a
+// multiple of 6 renders a ragged last row.
+test("the icon and emoji grids fill whole rows of six", () => {
+  assert.equal(QUICK_ACTION_ICONS.length % 6, 0);
+  assert.equal(QUICK_ACTION_EMOJI.length % 6, 0);
+});
+
+test("no emoji collides with a curated icon key", () => {
+  for (const e of QUICK_ACTION_EMOJI) assert.equal(isEmojiIcon(e), true);
 });

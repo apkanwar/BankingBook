@@ -1,5 +1,5 @@
 /**
- * Dashboard quick actions: up to 7 one-tap tiles the user configures once and
+ * Dashboard quick actions: up to 4 one-tap tiles the user configures once and
  * then fires from the dashboard without opening a form.
  *
  * Core owns the *keys* (icon names, swatches) so web and mobile can never offer
@@ -10,12 +10,17 @@
  * built on one device shows up on the other.
  */
 
-export const MAX_QUICK_ACTIONS = 7;
+/** Four actions plus the edit button fills one row of five tiles exactly. It is
+ *  also iOS's cap on dynamic home-screen shortcuts (QuickActions.maxCount). */
+export const MAX_QUICK_ACTIONS = 4;
 
 /**
  * Curated icon keys. Every key must exist in BOTH icon maps
  * (apps/web/src/components/QuickActionsCard.tsx and the mobile twin) — adding a
  * key here without adding it there falls back to a generic glyph.
+ *
+ * KEEP THE COUNT A MULTIPLE OF 6: both editors lay the grid out in fixed rows of
+ * six, so any other count leaves a ragged last row.
  */
 export const QUICK_ACTION_ICONS = [
   "coffee",
@@ -51,6 +56,23 @@ export const QUICK_ACTION_ICONS = [
 ] as const;
 
 export type QuickActionIcon = (typeof QUICK_ACTION_ICONS)[number];
+
+/**
+ * Emoji offered as tile glyphs, as an alternative to the curated icons. Picking
+ * from a grid rather than typing is deliberate: React Native can't force the
+ * emoji keyboard open (iOS exposes no API for it), so a text field could never
+ * guarantee the value is exactly one emoji.
+ *
+ * KEEP THE COUNT A MULTIPLE OF 6 — same fixed-row grid as QUICK_ACTION_ICONS.
+ */
+export const QUICK_ACTION_EMOJI = [
+  "☕", "🍕", "🍺", "🍦", "🍔", "🌮",
+  "⛽", "🚗", "🚌", "🚆", "✈️", "🚕",
+  "🏠", "📶", "📱", "💡", "👕", "🎁",
+  "🐾", "💊", "🏋️", "📚", "🎬", "🎵",
+  "🎮", "✂️", "🔧", "💳", "👛", "🧾",
+  "🏦", "🛒", "🎯", "🍷", "🧴", "🌐",
+] as const;
 
 /**
  * Tile background swatches. These are chrome, not category data, so unlike

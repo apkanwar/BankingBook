@@ -49,9 +49,7 @@ export function TopBar() {
     store.setMonth(m);
   };
 
-  // Global add shortcuts: ⌘/Ctrl + Shift + E / I / P (+ G on pro), and U to
-  // import.
-  const { isPro } = store;
+  // Global add shortcuts: ⌘/Ctrl + Shift + E / I / P / G, and U to import.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey) return;
@@ -66,7 +64,7 @@ export function TopBar() {
         k === "e" ? "expense"
         : k === "i" ? "income"
         : k === "p" ? "plan"
-        : k === "g" && isPro ? "goal"
+        : k === "g" ? "goal"
         : null;
       if (target) {
         e.preventDefault();
@@ -76,7 +74,7 @@ export function TopBar() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [isPro]);
+  }, []);
 
   return (
     <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-3 sm:px-8">
@@ -151,9 +149,7 @@ export function TopBar() {
                 <MenuItem icon={Receipt} label="Expense" shortcut={`${modKey}⇧E`} onClick={() => open("expense")} />
                 <MenuItem icon={Wallet} label="Income" shortcut={`${modKey}⇧I`} onClick={() => open("income")} />
                 <MenuItem icon={Target} label="Payment Plan" shortcut={`${modKey}⇧P`} onClick={() => open("plan")} />
-                {store.isPro && (
-                  <MenuItem icon={Gauge} label="Budget Goal" shortcut={`${modKey}⇧G`} onClick={() => open("goal")} />
-                )}
+                <MenuItem icon={Gauge} label="Budget Goal" shortcut={`${modKey}⇧G`} onClick={() => open("goal")} />
               </div>
             </>
           )}

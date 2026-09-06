@@ -285,7 +285,7 @@ function withRevision<R extends { month: string }>(revisions: R[], rev: R): R[] 
 /* Context                                                            */
 /* ------------------------------------------------------------------ */
 
-interface Store {
+export interface Store {
   loading: boolean;
 
   year: number;
@@ -400,8 +400,7 @@ interface Store {
   notificationSettings: NotificationSettings;
   setNotificationSetting: (key: keyof NotificationSettings, value: boolean) => void;
 
-  /* ---- Smart Budget Targets (pro) ---- */
-  isPro: boolean;
+  /* ---- Smart Budget Targets ---- */
   targetSettings: TargetSettings;
   setTargetSettings: (patch: Partial<TargetSettings>) => void;
   categoryGoals: CategoryGoalView[];
@@ -452,7 +451,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [descriptions, setDescriptions] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [isPro, setIsPro] = useState(false);
   const [notificationSettings, setNotificationSettings] =
     useState<NotificationSettings>({ billReminders: true, tripReminders: true });
   const [targetSettings, setTargetSettingsState] = useState<TargetSettings>(
@@ -525,12 +523,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         });
       }
 
-      // No entitlements row = free tier; an expired pro row is free too.
-      setIsPro(
-        raw.entitlement?.tier === "pro" &&
-          (!raw.entitlement.expires_at ||
-            raw.entitlement.expires_at > new Date().toISOString()),
-      );
       setCategoryGoals(
         raw.categoryGoals.map((g) => ({
           id: g.id,
@@ -1784,7 +1776,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       },
 
       /* ---- Smart Budget Targets (pro) ---- */
-      isPro,
       targetSettings,
       setTargetSettings: (patch) => {
         setTargetSettingsState((prev) => ({ ...prev, ...patch }));
@@ -1875,9 +1866,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         // (per-goal — grading a June goal on April would fabricate history
         // the user never opted into). Idempotent: months already frozen are
         // skipped locally, and the DB upsert dedupes on (user, month,
-        // category). Free users don't record — nothing to grade without
-        // goals, and RLS gates goal writes.
-        if (!isPro || !uoid || categoryGoals.length === 0) return;
+        // category). Nothing to grade without goals, so bail early.
+        if (!uoid || categoryGoals.length === 0) return;
         const lastComplete = prevMonthKey(realMonthKey);
         const have = new Set(
           targetResults.map((r) => `${r.month}|${r.category}`),
@@ -1969,7 +1959,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     supabase, loading, user, merchantRules, quickActions,
     year, month, monthKey, yearToDate, defaultSavingsPercent, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
-    isPro, targetSettings, categoryGoals, targetResults, notificationSettings,
+    targetSettings, categoryGoals, targetResults, notificationSettings,
   ]);
 
   /**

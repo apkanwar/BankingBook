@@ -12,7 +12,6 @@ import {
   BarChart3,
   User,
 } from "lucide-react";
-import { useStore } from "@/lib/store";
 
 // Shared with the mobile bottom TabBar — `short` is the label that fits
 // under a tab icon.
@@ -28,7 +27,6 @@ export const NAV = [
 
 export function Sidebar() {
   const pathname = usePathname();
-  const store = useStore();
   return (
     <aside className="hidden w-60 shrink-0 flex-col border-r border-gray-200 bg-white md:flex">
       <Link href="/" className="flex items-center px-6 py-5">
@@ -54,13 +52,6 @@ export function Sidebar() {
         })}
       </nav>
 
-      {store.isPro && (
-        <div className="mx-3 mb-4 rounded-xl border border-amber-200 bg-linear-to-br from-amber-50 to-yellow-50 px-3 py-2.5">
-          <div className="flex items-center gap-2 text-sm font-semibold text-amber-700">
-            Pro User
-          </div>
-        </div>
-      )}
     </aside>
   );
 }

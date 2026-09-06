@@ -243,7 +243,7 @@ export default function Expenses() {
       {rows.length === 0 && (
         <Card>
           <p className="py-8 text-center text-sm text-gray-400">
-            No expenses this month. Use “+ Add expense” at the top to add one.
+            No expenses this month. Use “+ Add Expense” at the top to add one.
           </p>
         </Card>
       )}

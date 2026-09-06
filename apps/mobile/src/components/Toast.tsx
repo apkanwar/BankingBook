@@ -1,0 +1,124 @@
+/**
+ * App-wide toast with an optional Undo. Used by every path that fires a quick
+ * action — the dashboard card and the home-screen shortcut route — so a tap
+ * gives the same feedback wherever it came from.
+ *
+ * Deliberately not a Modal: an RN Modal would steal focus and can't sit under
+ * the floating tab bar. This renders as an absolutely-positioned sibling of the
+ * navigator, so it floats over whatever screen is showing.
+ */
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+
+/** How long a toast stays up before fading out. */
+const TOAST_MS = 6000;
+
+export interface ToastOptions {
+  message: string;
+  /** When given, the toast shows an "Undo" button that runs this and dismisses. */
+  undo?: () => void;
+}
+
+interface ToastApi {
+  showToast: (options: ToastOptions) => void;
+}
+
+const Ctx = createContext<ToastApi | null>(null);
+
+export function useToast(): ToastApi {
+  const ctx = useContext(Ctx);
+  if (!ctx) throw new Error('useToast must be used inside a ToastProvider');
+  return ctx;
+}
+
+export function ToastProvider({ children }: { children: ReactNode }) {
+  const insets = useSafeAreaInsets();
+  const [toast, setToast] = useState<ToastOptions | null>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const [opacity] = useState(() => new Animated.Value(0));
+
+  const clearTimer = useCallback(() => {
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
+  }, []);
+
+  const dismiss = useCallback(() => {
+    clearTimer();
+    Animated.timing(opacity, {
+      toValue: 0,
+      duration: 180,
+      easing: Easing.in(Easing.quad),
+      useNativeDriver: true,
+    }).start(() => setToast(null));
+  }, [clearTimer, opacity]);
+
+  const showToast = useCallback(
+    (options: ToastOptions) => {
+      clearTimer();
+      setToast(options);
+      opacity.setValue(0);
+      Animated.timing(opacity, {
+        toValue: 1,
+        duration: 200,
+        easing: Easing.out(Easing.quad),
+        useNativeDriver: true,
+      }).start();
+      timer.current = setTimeout(dismiss, TOAST_MS);
+    },
+    [clearTimer, dismiss, opacity],
+  );
+
+  useEffect(() => clearTimer, [clearTimer]);
+
+  const api = useMemo(() => ({ showToast }), [showToast]);
+
+  return (
+    <Ctx.Provider value={api}>
+      {children}
+      {toast ? (
+        <Animated.View
+          pointerEvents="box-none"
+          style={{
+            position: 'absolute',
+            left: 16,
+            right: 16,
+            // Clears the floating tab bar, same anchor the add menu uses.
+            bottom: insets.bottom + 72,
+            opacity,
+          }}
+        >
+          <View className="flex-row items-center gap-3 rounded-2xl bg-gray-900 px-4 py-4">
+            <Text className="flex-1 text-sm text-white" numberOfLines={2}>
+              {toast.message}
+            </Text>
+            {toast.undo ? (
+              <Pressable
+                onPress={() => {
+                  toast.undo?.();
+                  dismiss();
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+              >
+                <Text className="text-sm font-semibold text-brand">Undo</Text>
+              </Pressable>
+            ) : null}
+          </View>
+        </Animated.View>
+      ) : null}
+    </Ctx.Provider>
+  );
+}

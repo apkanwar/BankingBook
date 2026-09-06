@@ -235,7 +235,14 @@ export function Sheet({
               <View className="mb-4 pt-8 flex-row items-center justify-center">
                 <Text className="text-2xl font-semibold text-gray-900">{title}</Text>
               </View>
-              <ScrollView className="mb-4" keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false}>
+              {/* flexShrink lets the panel's maxHeight actually bound this, so a
+                  tall form scrolls instead of overflowing on a short screen. */}
+              <ScrollView
+                className="mb-4"
+                style={{ flexShrink: 1 }}
+                keyboardShouldPersistTaps="handled"
+                showsVerticalScrollIndicator={false}
+              >
                 {children}
               </ScrollView>
             </Pressable>
@@ -330,13 +337,31 @@ export function AddButton({ onPress }: { onPress: () => void }) {
   );
 }
 
+/** Small pill marking a feature, e.g. "Beta". `leading-none` + no Android font
+ *  padding so the pill hugs its text instead of sitting low in its box. */
+export function Badge({ label }: { label: string }) {
+  return (
+    <View className="rounded-full bg-blue-600 px-2 py-1">
+      <Text
+        className="text-xs font-semibold uppercase leading-none text-white"
+        style={{ includeFontPadding: false }}
+      >
+        {label}
+      </Text>
+    </View>
+  );
+}
+
 /** Glass back button + centered title for pushed detail screens (modal-style). */
 export function DetailHeader({
   title,
+  badge,
   onBack,
   right,
 }: {
   title: string;
+  /** Small pill beside the title, e.g. "Beta". */
+  badge?: string;
   onBack: () => void;
   right?: ReactNode;
 }) {
@@ -345,12 +370,25 @@ export function DetailHeader({
   return (
     <View className="h-10 flex-row items-center justify-between">
       <GlassIconButton icon="chevron-back" onPress={onBack} />
-      <View pointerEvents="none" className="inset-0 items-center justify-center">
+      {/* `absolute` is load-bearing: without it RN treats inset-0 as a zero
+          offset on a normal flex child, so justify-between shoves the title
+          left as soon as the right-hand controls grow (e.g. select mode). */}
+      <View
+        pointerEvents="none"
+        className="absolute inset-0 items-center justify-center px-14"
+      >
         <Text className="text-2xl font-bold text-gray-900" numberOfLines={1}>
           {title}
         </Text>
       </View>
-      {right ?? <View className="w-10" />}
+      {badge || right ? (
+        <View className="flex-row items-center gap-2">
+          {badge ? <Badge label={badge} /> : null}
+          {right}
+        </View>
+      ) : (
+        <View className="w-10" />
+      )}
     </View>
   );
 }

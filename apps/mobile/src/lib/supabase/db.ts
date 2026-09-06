@@ -155,13 +155,6 @@ export interface DbTargetResult {
   met: boolean;
 }
 
-export interface DbEntitlement {
-  user_id: string;
-  tier: "free" | "pro";
-  expires_at: string | null;
-  source: string | null;
-}
-
 export interface DbNotification {
   id: string;
   user_id: string;
@@ -202,7 +195,6 @@ export interface RawData {
   notifications: DbNotification[];
   categoryGoals: DbCategoryGoal[];
   targetResults: DbTargetResult[];
-  entitlement: DbEntitlement | null;
 }
 
 /** Loads the full dataset for the current user. Returns null if signed out. */
@@ -236,7 +228,6 @@ export async function fetchAll(client: Db): Promise<RawData | null> {
     notifications,
     categoryGoals,
     targetResults,
-    entitlement,
   ] = await Promise.all([
     client.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     client.from("categories").select("*"), // RLS returns system + own
@@ -254,7 +245,6 @@ export async function fetchAll(client: Db): Promise<RawData | null> {
       .order("created_at", { ascending: false }),
     client.from("category_goals").select("*").eq("is_active", true),
     client.from("budget_target_results").select("*"),
-    client.from("entitlements").select("*").maybeSingle(),
   ]);
 
   return {
@@ -273,7 +263,6 @@ export async function fetchAll(client: Db): Promise<RawData | null> {
     notifications: (notifications.data as DbNotification[]) ?? [],
     categoryGoals: (categoryGoals.data as DbCategoryGoal[]) ?? [],
     targetResults: (targetResults.data as DbTargetResult[]) ?? [],
-    entitlement: (entitlement.data as DbEntitlement | null) ?? null,
   };
 }
 

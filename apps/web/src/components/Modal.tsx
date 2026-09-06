@@ -7,10 +7,15 @@ export function Modal({
   title,
   onClose,
   children,
+  footer,
 }: {
   title: string;
   onClose: () => void;
   children: ReactNode;
+  /** Action row pinned below the scrolling body, for forms tall enough to
+   *  scroll. A submit button here needs `form="<the form's id>"`, since it
+   *  sits outside the form element in `children`. */
+  footer?: ReactNode;
 }) {
   // Close on Escape.
   useEffect(() => {
@@ -26,11 +31,15 @@ export function Modal({
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 p-4"
       onClick={onClose}
     >
+      {/* Bounded height with a scrolling body (same shape as
+          ImportExpensesModal): a tall form — the quick-action editor with its
+          icon and emoji grids open — otherwise runs off the viewport and its
+          Save button becomes unreachable. The title row stays pinned. */}
       <div
-        className="w-full max-w-md rounded-2xl bg-white p-6 shadow-xl"
+        className="flex max-h-[85vh] w-full max-w-md flex-col rounded-2xl bg-white shadow-xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="mb-4 flex items-center justify-between">
+        <div className="flex shrink-0 items-center justify-between px-6 pb-4 pt-6">
           <h2 className="text-lg font-semibold">{title}</h2>
           <button
             onClick={onClose}
@@ -40,7 +49,12 @@ export function Modal({
             <X className="h-5 w-5" />
           </button>
         </div>
-        {children}
+        <div className="overflow-y-auto px-6 pb-6">{children}</div>
+        {footer && (
+          <div className="shrink-0 rounded-b-2xl border-t border-gray-100 bg-white px-6 py-3">
+            {footer}
+          </div>
+        )}
       </div>
     </div>
   );
