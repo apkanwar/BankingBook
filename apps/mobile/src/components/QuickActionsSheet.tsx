@@ -505,7 +505,9 @@ export function QuickActionsSheet({
   }
 
   return (
-    <Sheet visible={visible} onClose={onClose} title="Quick Actions">
+    // Not scrollable: at most 4 rows always fit, and a ScrollView would win the
+    // vertical pan over the rows' drag handles, making reordering impossible.
+    <Sheet visible={visible} onClose={onClose} title="Quick Actions" scrollable={false}>
       {actions.length === 0 ? (
         <Text className="py-6 text-center text-sm text-gray-400">
           No quick actions yet.

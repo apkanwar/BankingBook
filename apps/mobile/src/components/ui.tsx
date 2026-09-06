@@ -179,11 +179,15 @@ export function Sheet({
   onClose,
   title,
   children,
+  scrollable = true,
 }: {
   visible: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
+  /** Set false for short content that owns a drag gesture — a ScrollView wins
+   *  vertical pans over a child PanResponder, which makes dragging impossible. */
+  scrollable?: boolean;
 }) {
   // Bottom sheet (iOS + Android) — RN content stays fully interactive.
   // The dim tint just appears (no slide); only the sheet slides up, so we drive
@@ -237,14 +241,18 @@ export function Sheet({
               </View>
               {/* flexShrink lets the panel's maxHeight actually bound this, so a
                   tall form scrolls instead of overflowing on a short screen. */}
-              <ScrollView
-                className="mb-4"
-                style={{ flexShrink: 1 }}
-                keyboardShouldPersistTaps="handled"
-                showsVerticalScrollIndicator={false}
-              >
-                {children}
-              </ScrollView>
+              {scrollable ? (
+                <ScrollView
+                  className="mb-4"
+                  style={{ flexShrink: 1 }}
+                  keyboardShouldPersistTaps="handled"
+                  showsVerticalScrollIndicator={false}
+                >
+                  {children}
+                </ScrollView>
+              ) : (
+                <View className="mb-4">{children}</View>
+              )}
             </Pressable>
           </Animated.View>
         </KeyboardAvoidingView>
