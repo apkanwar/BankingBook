@@ -14,6 +14,14 @@ import {
   type Category,
 } from "@/lib/store";
 
+type Sort = "newest" | "oldest" | "highest" | "lowest";
+const SORTS: [Sort, string][] = [
+  ["newest", "Newest first"],
+  ["oldest", "Oldest first"],
+  ["highest", "Most expensive first"],
+  ["lowest", "Least expensive first"],
+];
+
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
   "July", "August", "September", "October", "November", "December",
@@ -114,7 +122,7 @@ export default function Expenses() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState("");
-  const [sortAsc, setSortAsc] = useState(false); // newest first
+  const [sort, setSort] = useState<Sort>("newest");
 
   const rows = store.monthExpenseRows;
   const total = rows.reduce((s, e) => s + e.amount, 0);
@@ -125,8 +133,13 @@ export default function Expenses() {
           e.description.toLowerCase().includes(q) || e.category.toLowerCase().includes(q),
       )
     : rows;
-  const cmp = (a: ExpenseRow, b: ExpenseRow) =>
-    sortAsc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date);
+  const cmp = (a: ExpenseRow, b: ExpenseRow) => {
+    if (sort === "oldest") return a.date.localeCompare(b.date);
+    // Equal amounts fall back to newest first.
+    const byAmount =
+      sort === "highest" ? b.amount - a.amount : sort === "lowest" ? a.amount - b.amount : 0;
+    return byAmount || b.date.localeCompare(a.date);
+  };
   const recurring = filtered.filter((e) => e.type === "recurring").sort(cmp);
   const oneTime = filtered.filter((e) => e.type === "one_time").sort(cmp);
   const plan = filtered.filter((e) => e.type === "plan").sort(cmp);
@@ -207,14 +220,21 @@ export default function Expenses() {
               placeholder="Search"
               className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none bg-white sm:w-56"
             />
-            <button
-              onClick={() => setSortAsc((s) => !s)}
-              className={`${btnSecondary} inline-flex items-center gap-1.5`}
-              aria-label="Toggle date order"
-            >
+            <label className={`${btnSecondary} relative inline-flex items-center gap-1.5`}>
               <ArrowDownUp className="h-4 w-4" />
-              {sortAsc ? "Oldest first" : "Newest first"}
-            </button>
+              <select
+                value={sort}
+                onChange={(e) => setSort(e.target.value as Sort)}
+                className="cursor-pointer appearance-none bg-transparent pr-1 focus:outline-none"
+                aria-label="Sort expenses"
+              >
+                {SORTS.map(([value, label]) => (
+                  <option key={value} value={value}>
+                    {label}
+                  </option>
+                ))}
+              </select>
+            </label>
             {selecting ? (
               <>
                 <button onClick={toggleAll} className={btnSecondary}>

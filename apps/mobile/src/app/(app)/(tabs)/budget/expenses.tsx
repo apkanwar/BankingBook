@@ -10,6 +10,16 @@ import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { ExpenseFormModal } from '@/components/ExpenseFormModal';
 import { useStore, categoryColor, type ExpenseRow } from '@/lib/store';
 
+// The sort chip cycles through these in order.
+type Sort = 'newest' | 'oldest' | 'highest' | 'lowest';
+const SORTS: Sort[] = ['newest', 'oldest', 'highest', 'lowest'];
+const SORT_LABEL: Record<Sort, string> = {
+  newest: 'Newest',
+  oldest: 'Oldest',
+  highest: 'Highest',
+  lowest: 'Lowest',
+};
+
 export default function Expenses() {
   const store = useStore();
   const router = useRouter();
@@ -17,11 +27,15 @@ export default function Expenses() {
   const [selecting, setSelecting] = useState(false);
   const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
-  const [sortAsc, setSortAsc] = useState(false); // newest first
+  const [sort, setSort] = useState<Sort>('newest');
 
-  const rows = [...store.monthExpenseRows].sort((a, b) =>
-    sortAsc ? a.date.localeCompare(b.date) : b.date.localeCompare(a.date),
-  );
+  const rows = [...store.monthExpenseRows].sort((a, b) => {
+    if (sort === 'oldest') return a.date.localeCompare(b.date);
+    // Equal amounts fall back to newest first.
+    const byAmount =
+      sort === 'highest' ? b.amount - a.amount : sort === 'lowest' ? a.amount - b.amount : 0;
+    return byAmount || b.date.localeCompare(a.date);
+  });
   const total = rows.reduce((s, e) => s + e.amount, 0);
   const q = search.trim().toLowerCase();
   const filtered = q
@@ -130,13 +144,14 @@ export default function Expenses() {
             ) : null}
           </View>
           <Pressable
-            onPress={() => setSortAsc((s) => !s)}
+            onPress={() => setSort((s) => SORTS[(SORTS.indexOf(s) + 1) % SORTS.length]!)}
+            accessibilityLabel={`Sort: ${SORT_LABEL[sort]}. Tap to change.`}
             hitSlop={6}
             className="h-10 flex-row items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 active:opacity-70"
           >
             <Ionicons name="swap-vertical" size={16} color="#6b7280" />
             <Text className="text-xs text-gray-600">
-              {sortAsc ? 'Oldest' : 'Newest'}
+              {SORT_LABEL[sort]}
             </Text>
           </Pressable>
         </View>
