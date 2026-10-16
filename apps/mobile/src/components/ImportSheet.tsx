@@ -48,7 +48,6 @@ export function ImportSheet({
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showCols, setShowCols] = useState(false);
-  const [showSources, setShowSources] = useState(false);
 
   function buildRows(txns: Txn[]): ReviewRow[] {
     return txns.map((t, i) => {
@@ -138,7 +137,6 @@ export function ImportSheet({
   /** Screenshots are read on the device, then reviewed like a file import. */
   async function importImages(uris: string[]) {
     setError('');
-    setShowSources(false);
     try {
       setStatus('loading');
       const today = todayKey();
@@ -198,7 +196,6 @@ export function ImportSheet({
     setMapping(null);
     setEditingId(null);
     setShowCols(false);
-    setShowSources(false);
     setError('');
     onClose();
   }
@@ -215,14 +212,11 @@ export function ImportSheet({
             transactions. Spending rows are auto-named and categorized;
             refunds/credits start unchecked.
           </Text>
-          <Button title="Choose File" onPress={() => setShowSources((s) => !s)} />
-          {showSources ? (
-            <View className="overflow-hidden rounded-xl border border-gray-200">
-              <SourceRow icon="images-outline" label="Photos" onPress={pickPhotos} />
-              <SourceRow icon="folder-outline" label="Files" onPress={pick} />
-              <SourceRow icon="clipboard-outline" label="Paste Screenshot" onPress={pasteScreenshot} last />
-            </View>
-          ) : null}
+          <View className="overflow-hidden rounded-xl border border-gray-200">
+            <SourceRow icon="images-outline" label="Photos" onPress={pickPhotos} />
+            <SourceRow icon="folder-outline" label="Files" onPress={pick} />
+            <SourceRow icon="clipboard-outline" label="Paste Screenshot" onPress={pasteScreenshot} last />
+          </View>
           <Text className="text-center text-xs text-gray-400">
             Screenshots are read on your phone and never uploaded.
           </Text>
