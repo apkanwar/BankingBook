@@ -72,6 +72,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
   const [source, setSource] = useState<ParseResult | null>(null);
   const [mapping, setMapping] = useState<CsvMapping | null>(null);
   const [rows, setRows] = useState<ReviewRow[]>([]);
+  const [dragging, setDragging] = useState(false);
 
   // Close on Escape (this modal has its own overlay, not the shared Modal).
   useEffect(() => {
@@ -81,6 +82,23 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  // Ctrl/Cmd+V a screenshot (or a copied file) anywhere in the modal. No deps
+  // array: re-subscribing each render keeps handleFiles' store snapshot fresh.
+  useEffect(() => {
+    function onPaste(e: ClipboardEvent) {
+      if (status === "loading") return;
+      // Leave normal text pastes into the review table's inputs alone.
+      const target = e.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable]")) return;
+      const files = Array.from(e.clipboardData?.files ?? []);
+      if (files.length === 0) return;
+      e.preventDefault();
+      handleFiles(files);
+    }
+    window.addEventListener("paste", onPaste);
+    return () => window.removeEventListener("paste", onPaste);
+  });
 
   async function handleFiles(files: File[]) {
     const images = files.filter((f) => f.type.startsWith("image/"));
@@ -213,7 +231,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
             <h2 className="text-lg font-semibold">Import Expenses</h2>
             <p className="text-sm text-gray-500">
               Upload a file exported from your bank (OFX/QFX/QBO is most
-              reliable; CSV and QIF also work) or screenshots of your
+              reliable; CSV and QIF also work) or a screenshot of your
               transactions.
             </p>
           </div>
@@ -243,17 +261,27 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
           <div className="flex flex-col items-center gap-3 py-8">
             <button
               onClick={() => fileInput.current?.click()}
-              onDragOver={(e) => e.preventDefault()}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setDragging(true);
+              }}
+              onDragLeave={() => setDragging(false)}
               onDrop={(e) => {
                 e.preventDefault();
+                setDragging(false);
                 const files = Array.from(e.dataTransfer.files);
                 if (files.length) handleFiles(files);
               }}
-              className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-gray-300 px-10 py-10 text-gray-500 hover:border-amber-400 hover:bg-amber-50/40"
+              className={`flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-10 py-10 text-gray-500 hover:border-amber-400 hover:bg-amber-50/40 ${
+                dragging ? "border-amber-400 bg-amber-50/60" : "border-gray-300"
+              }`}
             >
               <Upload className="h-8 w-8" />
               <span className="text-sm font-medium">
-                Choose a .ofx, .qfx, .qbo, .qif or .csv file, or screenshots
+                Drop, paste or choose a bank file or screenshot
+              </span>
+              <span className="text-xs text-gray-400">
+                .ofx · .qfx · .qbo · .qif · .csv · .png · .jpg
               </span>
             </button>
             <p className="max-w-sm text-center text-xs text-gray-400">
@@ -264,9 +292,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
               works for all three.
             </p>
             <p className="max-w-sm text-center text-xs text-gray-400">
-              Screenshots from your bank app, Apple Wallet or Google Wallet are
-              read on this device and never uploaded. Check the results before
-              adding them.
+              Screenshots are read in your browser and never uploaded.
             </p>
             {status === "error" && (
               <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">

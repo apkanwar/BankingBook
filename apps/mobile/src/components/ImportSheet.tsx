@@ -3,7 +3,8 @@ import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-nati
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
-import { readAsStringAsync } from 'expo-file-system/legacy';
+import * as Clipboard from 'expo-clipboard';
+import { cacheDirectory, readAsStringAsync, writeAsStringAsync } from 'expo-file-system/legacy';
 import { formatCAD } from '@bankingbook/ui';
 import { parseScreenshotLines, dedupeScreenshotTxns } from '@bankingbook/core';
 
@@ -47,6 +48,7 @@ export function ImportSheet({
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [showCols, setShowCols] = useState(false);
+  const [showSources, setShowSources] = useState(false);
 
   function buildRows(txns: Txn[]): ReviewRow[] {
     return txns.map((t, i) => {
@@ -71,6 +73,9 @@ export function ImportSheet({
       if (res.canceled) return;
       const asset = res.assets[0];
       if (!asset) return;
+      if (asset.mimeType?.startsWith('image/') || /\.(png|jpe?g|heic|heif|webp)$/i.test(asset.name)) {
+        return importImages([asset.uri]);
+      }
       setStatus('loading');
       const text = await readAsStringAsync(asset.uri);
       const p = parseFile(asset.name, text);
@@ -90,8 +95,7 @@ export function ImportSheet({
     }
   }
 
-  /** Screenshots are read on the device, then reviewed like a file import. */
-  async function pickScreenshots() {
+  async function pickPhotos() {
     setError('');
     try {
       const res = await ImagePicker.launchImageLibraryAsync({
@@ -101,11 +105,46 @@ export function ImportSheet({
         quality: 1,
       });
       if (res.canceled || res.assets.length === 0) return;
+      await importImages(res.assets.map((a) => a.uri));
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not open your photos.');
+      setStatus('error');
+    }
+  }
+
+  async function pasteScreenshot() {
+    setError('');
+    try {
+      const img = (await Clipboard.hasImageAsync())
+        ? await Clipboard.getImageAsync({ format: 'png' })
+        : null;
+      if (!img) {
+        setError('No screenshot on the clipboard. Copy one first, then paste.');
+        setStatus('error');
+        return;
+      }
+      // The native text reader takes a file, so park the pasted image in the cache.
+      const uri = `${cacheDirectory}paste-${Date.now()}.png`;
+      await writeAsStringAsync(uri, img.data.replace(/^data:image\/\w+;base64,/, ''), {
+        encoding: 'base64',
+      });
+      await importImages([uri]);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not paste that screenshot.');
+      setStatus('error');
+    }
+  }
+
+  /** Screenshots are read on the device, then reviewed like a file import. */
+  async function importImages(uris: string[]) {
+    setError('');
+    setShowSources(false);
+    try {
       setStatus('loading');
       const today = todayKey();
       const txns: Txn[] = [];
-      for (const asset of res.assets) {
-        const { lines, height } = await recognizeText(asset.uri);
+      for (const uri of uris) {
+        const { lines, height } = await recognizeText(uri);
         txns.push(...parseScreenshotLines(lines, { today, imageHeight: height }));
       }
       const unique = dedupeScreenshotTxns(txns);
@@ -159,6 +198,7 @@ export function ImportSheet({
     setMapping(null);
     setEditingId(null);
     setShowCols(false);
+    setShowSources(false);
     setError('');
     onClose();
   }
@@ -171,12 +211,18 @@ export function ImportSheet({
       {status === 'idle' || status === 'error' ? (
         <View className="gap-3">
           <Text className="text-sm text-gray-500">
-            Pick a CSV, OFX/QFX/QBO, or QIF export from your bank, or screenshots from
-            your bank app, Apple Wallet or Google Wallet. Spending rows are auto-named
-            and categorized; refunds/credits start unchecked.
+            Pick a bank export (CSV, OFX/QFX/QBO, QIF) or a screenshot of your
+            transactions. Spending rows are auto-named and categorized;
+            refunds/credits start unchecked.
           </Text>
-          <Button title="Choose File" onPress={pick} />
-          <Button title="From Screenshots" variant="secondary" onPress={pickScreenshots} />
+          <Button title="Choose File" onPress={() => setShowSources((s) => !s)} />
+          {showSources ? (
+            <View className="overflow-hidden rounded-xl border border-gray-200">
+              <SourceRow icon="images-outline" label="Photos" onPress={pickPhotos} />
+              <SourceRow icon="folder-outline" label="Files" onPress={pick} />
+              <SourceRow icon="clipboard-outline" label="Paste Screenshot" onPress={pasteScreenshot} last />
+            </View>
+          ) : null}
           <Text className="text-center text-xs text-gray-400">
             Screenshots are read on your phone and never uploaded.
           </Text>
@@ -262,6 +308,29 @@ export function ImportSheet({
         </View>
       )}
     </Sheet>
+  );
+}
+
+function SourceRow({
+  icon,
+  label,
+  onPress,
+  last,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  last?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      className={`flex-row items-center gap-3 bg-white px-4 py-3 active:bg-gray-50 ${last ? '' : 'border-b border-gray-100'}`}
+    >
+      <Ionicons name={icon} size={20} color="#6b7280" />
+      <Text className="flex-1 text-base text-gray-800">{label}</Text>
+      <Ionicons name="chevron-forward" size={16} color="#d1d5db" />
+    </Pressable>
   );
 }
 
