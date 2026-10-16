@@ -24,6 +24,14 @@ import {
 import { todayKey } from '@/lib/dates';
 import { recognizeText } from '../../modules/screenshot-ocr';
 
+/** Where each bank's export lives; shown above the import options. */
+const BANK_TIPS: [string, string][] = [
+  ['Amex', 'Microsoft Money / QIF'],
+  ['TD', 'Microsoft Money / Quicken / QuickBooks'],
+  ['BMO', 'OFX'],
+  ['', "Check other banks' options"],
+];
+
 interface ReviewRow {
   id: string;
   date: string;
@@ -207,11 +215,17 @@ export function ImportSheet({
     <Sheet visible={visible} onClose={close} title="Import Transactions">
       {status === 'idle' || status === 'error' ? (
         <View className="gap-3">
-          <Text className="text-sm text-gray-500">
-            Pick a bank export (CSV, OFX/QFX/QBO, QIF) or a screenshot of your
-            transactions. Spending rows are auto-named and categorized;
-            refunds/credits start unchecked.
-          </Text>
+          <View className="gap-1">
+            {BANK_TIPS.map(([bank, formats]) => (
+              <View key={bank} className="flex-row gap-2">
+                <Text className="text-sm text-gray-500">•</Text>
+                <Text className="flex-1 text-sm text-gray-500">
+                  {bank ? <Text className="font-medium text-gray-600">{bank}</Text> : null}
+                  {bank ? ` → ${formats}` : formats}
+                </Text>
+              </View>
+            ))}
+          </View>
           <View className="overflow-hidden rounded-xl border border-gray-200">
             <SourceRow icon="images-outline" label="Photos" onPress={pickPhotos} />
             <SourceRow icon="folder-outline" label="Files" onPress={pick} />
