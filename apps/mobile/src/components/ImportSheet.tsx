@@ -2,8 +2,10 @@ import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
+import * as ImagePicker from 'expo-image-picker';
 import { readAsStringAsync } from 'expo-file-system/legacy';
 import { formatCAD } from '@bankingbook/ui';
+import { parseScreenshotLines, dedupeScreenshotTxns } from '@bankingbook/core';
 
 import { Button, Input, Sheet } from './ui';
 import { CategoryPicker } from './CategoryPicker';
@@ -18,6 +20,8 @@ import {
   type CsvMapping,
   type Txn,
 } from '@/lib/import-transactions';
+import { todayKey } from '@/lib/dates';
+import { recognizeText } from '../../modules/screenshot-ocr';
 
 interface ReviewRow {
   id: string;
@@ -86,6 +90,40 @@ export function ImportSheet({
     }
   }
 
+  /** Screenshots are read on the device, then reviewed like a file import. */
+  async function pickScreenshots() {
+    setError('');
+    try {
+      const res = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsMultipleSelection: true,
+        selectionLimit: 10,
+        quality: 1,
+      });
+      if (res.canceled || res.assets.length === 0) return;
+      setStatus('loading');
+      const today = todayKey();
+      const txns: Txn[] = [];
+      for (const asset of res.assets) {
+        const { lines, height } = await recognizeText(asset.uri);
+        txns.push(...parseScreenshotLines(lines, { today, imageHeight: height }));
+      }
+      const unique = dedupeScreenshotTxns(txns);
+      if (unique.length === 0) {
+        setError('No transactions found. Try a clear, uncropped screenshot of the transaction list.');
+        setStatus('error');
+        return;
+      }
+      setParsed(null);
+      setMapping(null);
+      setRows(buildRows(unique));
+      setStatus('review');
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not read that screenshot.');
+      setStatus('error');
+    }
+  }
+
   /** Re-derive rows after the user adjusts CSV column mapping. */
   function applyMapping(next: CsvMapping) {
     if (!parsed || parsed.kind !== 'csv') return;
@@ -129,14 +167,19 @@ export function ImportSheet({
   const total = rows.filter((r) => r.included).reduce((s, r) => s + r.amount, 0);
 
   return (
-    <Sheet visible={visible} onClose={close} title="Import from Bank File">
+    <Sheet visible={visible} onClose={close} title="Import Transactions">
       {status === 'idle' || status === 'error' ? (
         <View className="gap-3">
           <Text className="text-sm text-gray-500">
-            Pick a CSV, OFX/QFX/QBO, or QIF export from your bank. Spending rows are
-            auto-named and categorized; refunds/credits start unchecked.
+            Pick a CSV, OFX/QFX/QBO, or QIF export from your bank, or screenshots from
+            your bank app, Apple Wallet or Google Wallet. Spending rows are auto-named
+            and categorized; refunds/credits start unchecked.
           </Text>
           <Button title="Choose File" onPress={pick} />
+          <Button title="From Screenshots" variant="secondary" onPress={pickScreenshots} />
+          <Text className="text-center text-xs text-gray-400">
+            Screenshots are read on your phone and never uploaded.
+          </Text>
           {status === 'error' ? (
             <Text className="text-center text-sm text-red-500">{error}</Text>
           ) : null}

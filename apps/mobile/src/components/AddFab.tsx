@@ -66,7 +66,7 @@ export function AddFab() {
           <Row icon="receipt-outline" label="Add Expense" onPress={() => pick('expense')} />
           <Row icon="wallet-outline" label="Add Income" onPress={() => pick('income')} />
           <Row icon="flag-outline" label="Create Plan" onPress={() => pick('plan')} />
-          <Row icon="cloud-upload-outline" label="Upload Document" onPress={() => pick('import')} />
+          <Row icon="cloud-upload-outline" label="Import Transactions" onPress={() => pick('import')} />
         </View>
       ) : null}
 

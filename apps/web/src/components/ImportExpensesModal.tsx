@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { X, Upload, Trash2 } from "lucide-react";
 import { formatCAD } from "@bankingbook/ui";
+import { parseScreenshotLines, dedupeScreenshotTxns } from "@bankingbook/core";
 import { Combobox } from "./Combobox";
 import { inputClass } from "./Modal";
 import { useStore, categoryColor } from "@/lib/store";
@@ -17,6 +18,8 @@ import {
   type Txn,
   type MerchantRule,
 } from "@/lib/import-transactions";
+import { readScreenshot } from "@/lib/screenshot-ocr";
+import { todayKey } from "@/lib/dates";
 
 interface ReviewRow {
   id: string;
@@ -64,7 +67,7 @@ function buildRows(
 export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
   const store = useStore();
   const fileInput = useRef<HTMLInputElement>(null);
-  const [status, setStatus] = useState<"idle" | "review" | "error">("idle");
+  const [status, setStatus] = useState<"idle" | "loading" | "review" | "error">("idle");
   const [error, setError] = useState("");
   const [source, setSource] = useState<ParseResult | null>(null);
   const [mapping, setMapping] = useState<CsvMapping | null>(null);
@@ -78,6 +81,40 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
+
+  async function handleFiles(files: File[]) {
+    const images = files.filter((f) => f.type.startsWith("image/"));
+    if (images.length) return handleScreenshots(images);
+    if (files[0]) return handleFile(files[0]);
+  }
+
+  /** Screenshots are read on this device, then reviewed like a file import. */
+  async function handleScreenshots(images: File[]) {
+    setError("");
+    setStatus("loading");
+    try {
+      const txns: Txn[] = [];
+      for (const img of images) {
+        const { lines, height } = await readScreenshot(img);
+        txns.push(...parseScreenshotLines(lines, { today: todayKey(), imageHeight: height }));
+      }
+      const unique = dedupeScreenshotTxns(txns);
+      if (unique.length === 0) {
+        setStatus("error");
+        setError(
+          "No transactions found in that screenshot. Try a clearer, uncropped screenshot of the transaction list.",
+        );
+        return;
+      }
+      setSource(null);
+      setMapping(null);
+      setRows(buildRows(unique, store.descriptions, store.merchantRules, store.categoryFor));
+      setStatus("review");
+    } catch {
+      setStatus("error");
+      setError("Could not read that screenshot.");
+    }
+  }
 
   async function handleFile(file: File) {
     setError("");
@@ -175,8 +212,9 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
           <div>
             <h2 className="text-lg font-semibold">Import Expenses</h2>
             <p className="text-sm text-gray-500">
-              Upload a file exported from your bank — OFX/QFX/QBO is most
-              reliable; CSV and QIF also work.
+              Upload a file exported from your bank (OFX/QFX/QBO is most
+              reliable; CSV and QIF also work) or screenshots of your
+              transactions.
             </p>
           </div>
           <button
@@ -191,11 +229,12 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
         <input
           ref={fileInput}
           type="file"
-          accept=".ofx,.qfx,.qbo,.qif,.csv,text/csv,application/x-ofx"
+          accept=".ofx,.qfx,.qbo,.qif,.csv,text/csv,application/x-ofx,image/*"
+          multiple
           className="hidden"
           onChange={(e) => {
-            const f = e.target.files?.[0];
-            if (f) handleFile(f);
+            const files = Array.from(e.target.files ?? []);
+            if (files.length) handleFiles(files);
             e.target.value = "";
           }}
         />
@@ -204,11 +243,17 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
           <div className="flex flex-col items-center gap-3 py-8">
             <button
               onClick={() => fileInput.current?.click()}
+              onDragOver={(e) => e.preventDefault()}
+              onDrop={(e) => {
+                e.preventDefault();
+                const files = Array.from(e.dataTransfer.files);
+                if (files.length) handleFiles(files);
+              }}
               className="flex flex-col items-center gap-3 rounded-2xl border-2 border-dashed border-gray-300 px-10 py-10 text-gray-500 hover:border-amber-400 hover:bg-amber-50/40"
             >
               <Upload className="h-8 w-8" />
               <span className="text-sm font-medium">
-                Choose a .ofx, .qfx, .qbo, .qif or .csv file
+                Choose a .ofx, .qfx, .qbo, .qif or .csv file, or screenshots
               </span>
             </button>
             <p className="max-w-sm text-center text-xs text-gray-400">
@@ -218,11 +263,23 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
               / QuickBooks · <span className="font-medium">BMO</span> → OFX. CSV
               works for all three.
             </p>
+            <p className="max-w-sm text-center text-xs text-gray-400">
+              Screenshots from your bank app, Apple Wallet or Google Wallet are
+              read on this device and never uploaded. Check the results before
+              adding them.
+            </p>
             {status === "error" && (
               <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-600">
                 {error}
               </p>
             )}
+          </div>
+        )}
+
+        {status === "loading" && (
+          <div className="flex flex-col items-center gap-3 py-16 text-sm text-gray-500">
+            <span className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-amber-500" />
+            Reading screenshot…
           </div>
         )}
 

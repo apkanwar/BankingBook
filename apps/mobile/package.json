@@ -22,6 +22,7 @@
     "expo-font": "~56.0.7",
     "expo-glass-effect": "~56.0.4",
     "expo-image": "~56.0.11",
+    "expo-image-picker": "~56.0.25",
     "expo-linking": "~56.0.14",
     "expo-notifications": "~56.0.20",
     "expo-quick-actions": "^6.0.2",

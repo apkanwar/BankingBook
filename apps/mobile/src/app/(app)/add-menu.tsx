@@ -59,7 +59,7 @@ export default function AddModal() {
                 label="Add Budget Goal"
                 onPress={() => setKind('goal')}
               />
-              <MenuRow icon="cloud-upload-outline" label="Upload Document" onPress={() => setKind('import')} />
+              <MenuRow icon="cloud-upload-outline" label="Import Transactions" onPress={() => setKind('import')} />
             </View>
           </GlassSurface>
         </Pressable>

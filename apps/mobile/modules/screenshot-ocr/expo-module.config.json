@@ -1,0 +1,9 @@
+{
+  "platforms": ["apple", "android"],
+  "apple": {
+    "modules": ["ScreenshotOcrModule"]
+  },
+  "android": {
+    "modules": ["expo.modules.screenshotocr.ScreenshotOcrModule"]
+  }
+}
