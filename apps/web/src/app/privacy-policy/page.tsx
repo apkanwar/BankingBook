@@ -65,7 +65,8 @@ export default function PrivacyPolicy() {
                 </li>
                 <li>
                   Imported transaction records that you choose to save after
-                  importing or reviewing files such as CSV or OFX exports
+                  importing or reviewing files such as CSV or OFX exports, or
+                  screenshots of transactions
                 </li>
               </ul>
               <p>
@@ -139,6 +140,13 @@ export default function PrivacyPolicy() {
                 files you provide, such as CSV or OFX exports from your
                 financial institution. The app uses those files only to help you
                 review, categorize, and save transaction records.
+              </p>
+              <p>
+                You can also import transactions from screenshots, such as your
+                bank app or Apple Wallet or Google Wallet. The text in a
+                screenshot is read on your device (in the app or your browser)
+                and the image is never uploaded or stored by BankingBook. Only
+                the transactions you choose to save are kept.
               </p>
               <p>
                 BankingBook does not connect directly to your bank account, does
