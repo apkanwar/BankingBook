@@ -25,8 +25,8 @@ const compact = (n: number) =>
   n >= 1000 ? `$${(n / 1000).toFixed(n % 1000 === 0 ? 0 : 1)}K` : `$${Math.round(n)}`;
 
 /**
- * Monthly spend per category (solid) with each category's trend (dashed, same
- * colour). Trends skip outlier months, which are drawn as hollow dots.
+ * Each ticked category's spending trend (dashed, in its colour). Trends skip
+ * outlier months, which are drawn as hollow dots at the actual amount.
  */
 export function CategoryTrendChart({
   months,
@@ -58,7 +58,17 @@ export function CategoryTrendChart({
     [series],
   );
 
-  const max = niceMax(Math.max(1, ...series.flatMap((s) => s.values)));
+  const visible = series.filter((s) => shown.has(s.category));
+  // Scale to what's drawn: the trend lines plus any outlier dots.
+  const max = niceMax(
+    Math.max(
+      1,
+      ...visible.flatMap((s) => {
+        const t = trends.get(s.category)!;
+        return [...t.points, ...s.values.filter((_, i) => t.outliers[i])];
+      }),
+    ),
+  );
   const plotW = width - PAD.left - PAD.right;
   const plotH = HEIGHT - PAD.top - PAD.bottom;
   const x = (i: number) =>
@@ -99,7 +109,7 @@ export function CategoryTrendChart({
           onPointerMove={onMove}
           onPointerLeave={() => setHover(null)}
           role="img"
-          aria-label="Monthly spending per category with trend lines"
+          aria-label="Spending trend per category"
         >
           {ticks.map((t) => (
             <g key={t}>
@@ -145,20 +155,7 @@ export function CategoryTrendChart({
             />
           )}
 
-          {series.map((s) => (
-            <path
-              key={s.category}
-              d={path(s.values)}
-              fill="none"
-              stroke={s.color}
-              strokeWidth={2}
-              strokeLinejoin="round"
-              strokeLinecap="round"
-            />
-          ))}
-          {series
-            .filter((s) => shown.has(s.category))
-            .map((s) => {
+          {visible.map((s) => {
               const t = trends.get(s.category)!;
               return (
                 <g key={`trend-${s.category}`}>
@@ -187,11 +184,11 @@ export function CategoryTrendChart({
               );
             })}
           {hover !== null &&
-            series.map((s) => (
+            visible.map((s) => (
               <circle
                 key={`dot-${s.category}`}
                 cx={x(hover)}
-                cy={y(s.values[hover]!)}
+                cy={y(trends.get(s.category)!.points[hover]!)}
                 r={4}
                 fill={s.color}
                 stroke="white"
@@ -200,13 +197,13 @@ export function CategoryTrendChart({
             ))}
         </svg>
 
-        {hover !== null && (
+        {hover !== null && visible.length > 0 && (
           <div
             className="pointer-events-none absolute top-2 z-10 w-56 rounded-lg border border-gray-200 bg-white p-2 text-xs shadow-lg"
             style={tipOnLeft ? { right: width - tipLeft + 12 } : { left: tipLeft + 12 }}
           >
             <div className="mb-1 font-medium text-gray-500">{months[hover]}</div>
-            {[...series]
+            {[...visible]
               .sort((a, b) => b.values[hover]! - a.values[hover]!)
               .map((s) => {
                 const t = trends.get(s.category)!;
@@ -214,12 +211,12 @@ export function CategoryTrendChart({
                   <div key={s.category} className="flex items-center gap-2 py-0.5">
                     <span className="h-0.5 w-3 rounded" style={{ background: s.color }} />
                     <span className="flex-1 truncate text-gray-500">{s.category}</span>
-                    <span className="font-semibold tabular-nums text-gray-900">
-                      {formatCAD(s.values[hover]!)}
-                    </span>
                     {t.outliers[hover] && (
                       <span className="text-[10px] text-gray-400">outlier</span>
                     )}
+                    <span className="font-semibold tabular-nums text-gray-900">
+                      {formatCAD(s.values[hover]!)}
+                    </span>
                   </div>
                 );
               })}
@@ -249,32 +246,28 @@ export function CategoryTrendChart({
             </button>
           </div>
         </div>
-        <div className="grid gap-x-4 gap-y-1.5 sm:grid-cols-2 lg:grid-cols-3">
-          {series.map((s) => {
-            const t = trends.get(s.category)!;
-            return (
-              <label
-                key={s.category}
-                className="flex cursor-pointer items-center gap-2 text-sm text-gray-600"
-              >
+        <ul className="grid grid-cols-2 gap-x-6 gap-y-1.5">
+          {series.map((s) => (
+            <li key={s.category}>
+              <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-600">
                 <input
                   type="checkbox"
                   className="accent-amber-500"
                   checked={shown.has(s.category)}
                   onChange={() => toggle(s.category)}
                 />
-                <span className="h-0.5 w-4 rounded" style={{ background: s.color }} />
+                <span
+                  className="h-2.5 w-2.5 shrink-0 rounded-full"
+                  style={{ background: s.color }}
+                />
                 <span className="flex-1 truncate">{s.category}</span>
-                <span className="text-xs tabular-nums text-gray-400">
-                  avg {formatCAD(t.average)}
-                </span>
               </label>
-            );
-          })}
-        </div>
+            </li>
+          ))}
+        </ul>
         <p className="mt-3 text-xs text-gray-400">
-          Solid lines are monthly spending; dashed lines are trends. Hollow dots
-          mark unusual months that are left out of the trend.
+          Dashed lines are trends. Hollow dots mark unusual months that are left
+          out of the trend.
         </p>
       </div>
     </div>

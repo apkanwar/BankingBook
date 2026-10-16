@@ -133,7 +133,7 @@ export default function Yearly() {
           </div>
 
           <div className="grid items-start gap-6 lg:grid-cols-2">
-            <Card title="Spending Trends by Category">
+            <Card title="Spending Trends">
               {trendSeries.length === 0 ? (
                 <p className="py-6 text-center text-sm text-gray-400">
                   No expenses this year.
