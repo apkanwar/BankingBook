@@ -19,7 +19,8 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
   const all = useMemo(() => summarizeDescriptions(rows), [rows]);
   const byKey = useMemo(() => new Map(all.map((d) => [d.key, d])), [all]);
   const q = query.trim().toLowerCase();
-  const matches = q ? all.filter((d) => d.key.includes(q)) : all;
+  // Results only appear while searching; picks stay as chips below.
+  const matches = q ? all.filter((d) => d.key.includes(q)) : [];
   const months = useMemo(() => lookupByMonth(rows, selected), [rows, selected]);
   const picked = selected.map((k) => byKey.get(k)).filter((d) => d !== undefined);
   const totalCount = picked.reduce((s, d) => s + d.count, 0);
@@ -47,41 +48,43 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
         />
       </View>
 
-      <View className="max-h-56 overflow-hidden rounded-lg border border-gray-200">
-        <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
-          {matches.length === 0 ? (
-            <Text className="px-3 py-4 text-center text-sm text-gray-400">No matching expenses.</Text>
-          ) : (
-            matches.map((d, i) => {
-              const on = selected.includes(d.key);
-              return (
-                <Pressable
-                  key={d.key}
-                  onPress={() => toggle(d.key)}
-                  className={`flex-row items-center gap-2 px-3 py-2 active:bg-gray-50 ${
-                    i < matches.length - 1 ? 'border-b border-gray-100' : ''
-                  }`}
-                >
-                  <Ionicons
-                    name={on ? 'checkbox' : 'square-outline'}
-                    size={20}
-                    color={on ? '#f5b301' : '#d1d5db'}
-                  />
-                  <Text className="flex-1 text-sm text-gray-700" numberOfLines={1}>
-                    {d.label}
-                  </Text>
-                  <Text className="text-xs text-gray-400">{d.count}×</Text>
-                  <Text className="w-20 text-right text-xs text-gray-500">{formatCAD(d.total)}</Text>
-                </Pressable>
-              );
-            })
-          )}
-        </ScrollView>
-      </View>
+      {q ? (
+        <View className="max-h-56 overflow-hidden rounded-lg border border-gray-200">
+          <ScrollView nestedScrollEnabled keyboardShouldPersistTaps="handled">
+            {matches.length === 0 ? (
+              <Text className="px-3 py-4 text-center text-sm text-gray-400">No matching expenses.</Text>
+            ) : (
+              matches.map((d, i) => {
+                const on = selected.includes(d.key);
+                return (
+                  <Pressable
+                    key={d.key}
+                    onPress={() => toggle(d.key)}
+                    className={`flex-row items-center gap-2 px-3 py-2 active:bg-gray-50 ${
+                      i < matches.length - 1 ? 'border-b border-gray-100' : ''
+                    }`}
+                  >
+                    <Ionicons
+                      name={on ? 'checkbox' : 'square-outline'}
+                      size={20}
+                      color={on ? '#f5b301' : '#d1d5db'}
+                    />
+                    <Text className="flex-1 text-sm text-gray-700" numberOfLines={1}>
+                      {d.label}
+                    </Text>
+                    <Text className="text-xs text-gray-400">{d.count}×</Text>
+                    <Text className="w-20 text-right text-xs text-gray-500">{formatCAD(d.total)}</Text>
+                  </Pressable>
+                );
+              })
+            )}
+          </ScrollView>
+        </View>
+      ) : null}
 
       {picked.length === 0 ? (
         <Text className="py-2 text-center text-sm text-gray-400">
-          Tick one or more expenses to see how often you bought them.
+          Search for an expense and tick it to see how often you bought it.
         </Text>
       ) : (
         <>
@@ -141,14 +144,15 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
               ) : null}
             </View>
           ) : (
-            <View>
-              {months.map((m, i) => (
-                <View
-                  key={m.month}
-                  className={`flex-row py-2 ${i < months.length - 1 ? 'border-b border-gray-100' : ''}`}
-                >
-                  <View className="flex-1">
-                    <Text className="text-sm font-medium text-gray-800">{MONTHS[m.month - 1]}</Text>
+            <View className="-mx-1 flex-row flex-wrap">
+              {months.map((m) => (
+                <View key={m.month} className="w-1/2 p-1">
+                  <View className="rounded-lg border border-gray-100 p-2.5">
+                    <View className="flex-row items-baseline justify-between">
+                      <Text className="text-sm font-medium text-gray-800">{MONTHS[m.month - 1]}</Text>
+                      <Text className="text-sm font-semibold text-gray-900">{formatCAD(m.total)}</Text>
+                    </View>
+                    <Text className="text-xs text-gray-500">{times(m.count)}</Text>
                     {picked.length > 1
                       ? picked
                           .filter((d) => m.byKey[d.key])
@@ -159,10 +163,6 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
                           ))
                       : null}
                   </View>
-                  <Text className="w-20 text-right text-sm text-gray-500">{times(m.count)}</Text>
-                  <Text className="w-24 text-right text-sm font-medium text-gray-900">
-                    {formatCAD(m.total)}
-                  </Text>
                 </View>
               ))}
             </View>

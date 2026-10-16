@@ -21,7 +21,8 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
   const all = useMemo(() => summarizeDescriptions(rows), [rows]);
   const byKey = useMemo(() => new Map(all.map((d) => [d.key, d])), [all]);
   const q = query.trim().toLowerCase();
-  const matches = q ? all.filter((d) => d.key.includes(q)) : all;
+  // Results only appear while searching; picks stay as chips below.
+  const matches = q ? all.filter((d) => d.key.includes(q)) : [];
   const months = useMemo(() => lookupByMonth(rows, selected), [rows, selected]);
   const picked = selected.map((k) => byKey.get(k)).filter((d) => d !== undefined);
   const totalCount = picked.reduce((s, d) => s + d.count, 0);
@@ -47,33 +48,35 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
         />
       </div>
 
-      <ul className="max-h-48 overflow-auto rounded-lg border border-gray-200">
-        {matches.length === 0 ? (
-          <li className="px-3 py-4 text-center text-sm text-gray-400">No matching expenses.</li>
-        ) : (
-          matches.map((d) => (
-            <li key={d.key} className="border-b border-gray-100 last:border-0">
-              <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-50">
-                <input
-                  type="checkbox"
-                  className="accent-amber-500"
-                  checked={selected.includes(d.key)}
-                  onChange={() => toggle(d.key)}
-                />
-                <span className="flex-1 truncate text-gray-700">{d.label}</span>
-                <span className="text-xs tabular-nums text-gray-400">{d.count}×</span>
-                <span className="w-20 text-right text-xs tabular-nums text-gray-500">
-                  {formatCAD(d.total)}
-                </span>
-              </label>
-            </li>
-          ))
-        )}
-      </ul>
+      {q && (
+        <ul className="max-h-48 overflow-auto rounded-lg border border-gray-200">
+          {matches.length === 0 ? (
+            <li className="px-3 py-4 text-center text-sm text-gray-400">No matching expenses.</li>
+          ) : (
+            matches.map((d) => (
+              <li key={d.key} className="border-b border-gray-100 last:border-0">
+                <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-50">
+                  <input
+                    type="checkbox"
+                    className="accent-amber-500"
+                    checked={selected.includes(d.key)}
+                    onChange={() => toggle(d.key)}
+                  />
+                  <span className="flex-1 truncate text-gray-700">{d.label}</span>
+                  <span className="text-xs tabular-nums text-gray-400">{d.count}×</span>
+                  <span className="w-20 text-right text-xs tabular-nums text-gray-500">
+                    {formatCAD(d.total)}
+                  </span>
+                </label>
+              </li>
+            ))
+          )}
+        </ul>
+      )}
 
       {picked.length === 0 ? (
         <p className="py-4 text-center text-sm text-gray-400">
-          Tick one or more expenses to see how often you bought them.
+          Search for an expense and tick it to see how often you bought it.
         </p>
       ) : (
         <>
@@ -138,34 +141,25 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
               </tbody>
             </table>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
-                  <th className="pb-2 font-medium">Month</th>
-                  <th className="pb-2 text-right font-medium">Times</th>
-                  <th className="pb-2 text-right font-medium">Spent</th>
-                </tr>
-              </thead>
-              <tbody>
-                {months.map((m) => (
-                  <tr key={m.month} className="border-t border-gray-100 align-top">
-                    <td className="py-2">
-                      <div className="font-medium">{MONTHS[m.month - 1]}</div>
-                      {picked.length > 1 &&
-                        picked
-                          .filter((d) => m.byKey[d.key])
-                          .map((d) => (
-                            <div key={d.key} className="truncate text-xs text-gray-400">
-                              {d.label}: {m.byKey[d.key]!.count}× · {formatCAD(m.byKey[d.key]!.total)}
-                            </div>
-                          ))}
-                    </td>
-                    <td className="py-2 text-right tabular-nums text-gray-500">{m.count}</td>
-                    <td className="py-2 text-right font-medium tabular-nums">{formatCAD(m.total)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <ul className="grid grid-cols-2 gap-2">
+              {months.map((m) => (
+                <li key={m.month} className="rounded-lg border border-gray-100 p-2.5">
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="text-sm font-medium">{MONTHS[m.month - 1]}</span>
+                    <span className="text-sm font-semibold tabular-nums">{formatCAD(m.total)}</span>
+                  </div>
+                  <div className="text-xs text-gray-500">{times(m.count)}</div>
+                  {picked.length > 1 &&
+                    picked
+                      .filter((d) => m.byKey[d.key])
+                      .map((d) => (
+                        <div key={d.key} className="truncate text-xs text-gray-400">
+                          {d.label}: {m.byKey[d.key]!.count}× · {formatCAD(m.byKey[d.key]!.total)}
+                        </div>
+                      ))}
+                </li>
+              ))}
+            </ul>
           )}
         </>
       )}

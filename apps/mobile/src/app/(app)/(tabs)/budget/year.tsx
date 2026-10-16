@@ -108,7 +108,7 @@ export default function Yearly() {
           </Card>
 
           {trendSeries.length > 0 ? (
-            <Card title="Spending Trends by Category">
+            <Card title="Spending Trends">
               <CategoryTrendChart
                 // Remount when the year or months change so trend picks reset.
                 key={`${store.year}-${monthly.length}`}
