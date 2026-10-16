@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { summarizeDescriptions, lookupByMonth, descriptionKey } from "./expense-lookup";
+import { summarizeDescriptions, lookupByMonth, descriptionKey, cleanDescription } from "./expense-lookup";
 
 const rows = [
   { date: "2026-01-04", description: "McDonald's", amount: 12.5 },
@@ -40,4 +40,17 @@ test("lookup counts times and spend per month for the selected descriptions", ()
 
 test("nothing selected gives no months", () => {
   assert.deepEqual(lookupByMonth(rows, []), []);
+});
+
+test("curly apostrophes and non-breaking spaces don't split a description", () => {
+  assert.equal(cleanDescription("McDonald\u2019s"), "McDonald's");
+  assert.equal(cleanDescription("Rosie\u2019s\u00A0 Burgers "), "Rosie's Burgers");
+  assert.equal(cleanDescription("\u201CThe Keg\u201D"), '"The Keg"');
+  assert.equal(descriptionKey("McDonald\u2019s"), descriptionKey("mcdonald's"));
+  const s = summarizeDescriptions([
+    { date: "2026-06-30", description: "McDonald\u2019s", amount: 10 },
+    { date: "2026-07-01", description: "McDonald's", amount: 12 },
+    { date: "2026-07-02", description: "McDonald's", amount: 8 },
+  ]);
+  assert.deepEqual(s.map((d) => [d.label, d.count, d.total]), [["McDonald's", 3, 30]]);
 });

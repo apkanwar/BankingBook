@@ -1,4 +1,5 @@
 import Papa from "papaparse";
+import { descriptionKey } from "@bankingbook/core";
 
 /** A parsed transaction. `amount` is signed; negative = money spent. */
 export interface Txn {
@@ -430,9 +431,9 @@ export function applyMerchantRules(
   raw: string,
   rules: MerchantRule[],
 ): MerchantRule | null {
-  const hay = (raw ?? "").toLowerCase();
+  const hay = descriptionKey(raw ?? "");
   for (const r of rules) {
-    const m = r.match.trim().toLowerCase();
+    const m = descriptionKey(r.match);
     if (m && hay.includes(m)) return r;
   }
   return null;
