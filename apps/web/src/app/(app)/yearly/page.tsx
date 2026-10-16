@@ -5,7 +5,9 @@ import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { BarChart } from "@/components/charts/BarChart";
+import { CategoryTrendChart } from "@/components/charts/CategoryTrendChart";
 import { Toggle } from "@/components/Toggle";
+import { ExpenseLookup } from "@/components/ExpenseLookup";
 import { useStore, categoryColor } from "@/lib/store";
 
 export default function Yearly() {
@@ -22,7 +24,20 @@ export default function Yearly() {
     color: categoryColor(store.categories, c.category),
   }));
 
+  const trendSeries = categoryTotals.map((c) => ({
+    category: c.category,
+    color: categoryColor(store.categories, c.category),
+    values: monthly.map((m) => m.byCategory[c.category] ?? 0),
+  }));
+
   const isCurrentYear = store.year === new Date().getFullYear();
+
+  // Expense rows for the period the page covers (year-to-date or full year).
+  const lastMonth = store.yearToDate && isCurrentYear ? new Date().getMonth() + 1 : 12;
+  const lookupRows = store.expenseRowsInRange(
+    `${store.year}-01-01`,
+    `${store.year}-${String(lastMonth).padStart(2, "0")}-31`,
+  );
 
   return (
     <div className="space-y-6">
@@ -114,6 +129,27 @@ export default function Yearly() {
                 ]}
                 formatValue={(n) => formatCAD(n)}
               />
+            </Card>
+          </div>
+
+          <div className="grid items-start gap-6 lg:grid-cols-2">
+            <Card title="Spending Trends by Category">
+              {trendSeries.length === 0 ? (
+                <p className="py-6 text-center text-sm text-gray-400">
+                  No expenses this year.
+                </p>
+              ) : (
+                <CategoryTrendChart
+                  // Remount when the year or months change so trend picks reset.
+                  key={`${store.year}-${monthly.length}`}
+                  months={monthly.map((m) => m.month)}
+                  series={trendSeries}
+                />
+              )}
+            </Card>
+
+            <Card title="Expense Lookup">
+              <ExpenseLookup key={store.year} rows={lookupRows} />
             </Card>
           </div>
 

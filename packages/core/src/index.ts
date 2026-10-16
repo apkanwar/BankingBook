@@ -5,3 +5,5 @@ export * from "./avatars";
 export * from "./plans";
 export * from "./quick-actions";
 export * from "./screenshot-import";
+export * from "./trends";
+export * from "./expense-lookup";

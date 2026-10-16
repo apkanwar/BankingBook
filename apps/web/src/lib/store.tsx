@@ -229,6 +229,8 @@ export interface YearSummary {
     income: number;
     expenses: number;
     savings: number;
+    /** Spending per category this month. */
+    byCategory: Record<string, number>;
   }[];
 }
 
@@ -856,12 +858,21 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         explicitSavings: (inc * pct) / 100,
         savingsPercent: pct,
       });
-      monthly.push({ month: MONTH_SHORT[m - 1]!, income: inc, expenses: exp, savings: s.actualSavings });
+      const byCategory: Record<string, number> = {};
+      for (const r of rows) {
+        byCategory[r.category] = (byCategory[r.category] ?? 0) + r.amount;
+        catTotals.set(r.category, (catTotals.get(r.category) ?? 0) + r.amount);
+      }
+      monthly.push({
+        month: MONTH_SHORT[m - 1]!,
+        income: inc,
+        expenses: exp,
+        savings: s.actualSavings,
+        byCategory,
+      });
       yIncome += inc;
       yExpenses += exp;
       ySavings += s.actualSavings;
-      for (const r of rows)
-        catTotals.set(r.category, (catTotals.get(r.category) ?? 0) + r.amount);
     }
     const yearSummary: YearSummary = {
       totals: { income: yIncome, expenses: yExpenses, savings: ySavings },

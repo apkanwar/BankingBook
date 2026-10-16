@@ -5,6 +5,8 @@ import { formatCAD, formatPercent } from '@bankingbook/ui';
 
 import { Card, DetailHeader, EmptyText, Screen, StatCard } from '@/components/ui';
 import { DonutChart, BarChart, Legend } from '@/components/charts';
+import { CategoryTrendChart } from '@/components/CategoryTrendChart';
+import { ExpenseLookup } from '@/components/ExpenseLookup';
 import { useStore, categoryColor } from '@/lib/store';
 
 export default function Yearly() {
@@ -20,6 +22,19 @@ export default function Yearly() {
     value: c.total,
     color: categoryColor(store.categories, c.category),
   }));
+
+  const trendSeries = categoryTotals.map((c) => ({
+    category: c.category,
+    color: categoryColor(store.categories, c.category),
+    values: monthly.map((m) => m.byCategory[c.category] ?? 0),
+  }));
+
+  // Expense rows for the period the screen covers (year-to-date or full year).
+  const lastMonth = store.yearToDate && isCurrentYear ? new Date().getMonth() + 1 : 12;
+  const lookupRows = store.expenseRowsInRange(
+    `${store.year}-01-01`,
+    `${store.year}-${String(lastMonth).padStart(2, '0')}-31`,
+  );
 
   return (
     <Screen>
@@ -90,6 +105,21 @@ export default function Yearly() {
               ]}
               formatValue={formatCAD}
             />
+          </Card>
+
+          {trendSeries.length > 0 ? (
+            <Card title="Spending Trends by Category">
+              <CategoryTrendChart
+                // Remount when the year or months change so trend picks reset.
+                key={`${store.year}-${monthly.length}`}
+                months={monthly.map((m) => m.month)}
+                series={trendSeries}
+              />
+            </Card>
+          ) : null}
+
+          <Card title="Expense Lookup">
+            <ExpenseLookup key={store.year} rows={lookupRows} />
           </Card>
 
           <Card title="Monthly Breakdown">
