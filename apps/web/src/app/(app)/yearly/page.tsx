@@ -5,6 +5,7 @@ import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { DonutChart } from "@/components/charts/DonutChart";
 import { BarChart } from "@/components/charts/BarChart";
+import { CategoryTrendChart } from "@/components/charts/CategoryTrendChart";
 import { Toggle } from "@/components/Toggle";
 import { useStore, categoryColor } from "@/lib/store";
 
@@ -20,6 +21,12 @@ export default function Yearly() {
     label: c.category,
     value: c.total,
     color: categoryColor(store.categories, c.category),
+  }));
+
+  const trendSeries = categoryTotals.map((c) => ({
+    category: c.category,
+    color: categoryColor(store.categories, c.category),
+    values: monthly.map((m) => m.byCategory[c.category] ?? 0),
   }));
 
   const isCurrentYear = store.year === new Date().getFullYear();
@@ -116,6 +123,17 @@ export default function Yearly() {
               />
             </Card>
           </div>
+
+          {trendSeries.length > 0 && (
+            <Card title="Spending Trends by Category">
+              <CategoryTrendChart
+                // Remount when the year or months change so trend picks reset.
+                key={`${store.year}-${monthly.length}`}
+                months={monthly.map((m) => m.month)}
+                series={trendSeries}
+              />
+            </Card>
+          )}
 
           <Card title="Monthly Breakdown">
             <table className="w-full text-sm">

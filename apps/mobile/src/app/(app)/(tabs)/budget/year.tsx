@@ -5,6 +5,7 @@ import { formatCAD, formatPercent } from '@bankingbook/ui';
 
 import { Card, DetailHeader, EmptyText, Screen, StatCard } from '@/components/ui';
 import { DonutChart, BarChart, Legend } from '@/components/charts';
+import { CategoryTrendChart } from '@/components/CategoryTrendChart';
 import { useStore, categoryColor } from '@/lib/store';
 
 export default function Yearly() {
@@ -19,6 +20,12 @@ export default function Yearly() {
     label: c.category,
     value: c.total,
     color: categoryColor(store.categories, c.category),
+  }));
+
+  const trendSeries = categoryTotals.map((c) => ({
+    category: c.category,
+    color: categoryColor(store.categories, c.category),
+    values: monthly.map((m) => m.byCategory[c.category] ?? 0),
   }));
 
   return (
@@ -91,6 +98,17 @@ export default function Yearly() {
               formatValue={formatCAD}
             />
           </Card>
+
+          {trendSeries.length > 0 ? (
+            <Card title="Spending Trends by Category">
+              <CategoryTrendChart
+                // Remount when the year or months change so trend picks reset.
+                key={`${store.year}-${monthly.length}`}
+                months={monthly.map((m) => m.month)}
+                series={trendSeries}
+              />
+            </Card>
+          ) : null}
 
           <Card title="Monthly Breakdown">
             {monthly.map((m, i) => (
