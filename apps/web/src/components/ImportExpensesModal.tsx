@@ -227,14 +227,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="mb-4 flex items-center justify-between">
-          <div>
-            <h2 className="text-lg font-semibold">Import Expenses</h2>
-            <p className="text-sm text-gray-500">
-              Upload a file exported from your bank (OFX/QFX/QBO is most
-              reliable; CSV and QIF also work) or a screenshot of your
-              transactions.
-            </p>
-          </div>
+          <h2 className="text-lg font-semibold">Import Expenses</h2>
           <button
             onClick={onClose}
             className="text-gray-400 hover:text-gray-600"
@@ -284,13 +277,21 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                 .ofx · .qfx · .qbo · .qif · .csv · .png · .jpg
               </span>
             </button>
-            <p className="max-w-sm text-center text-xs text-gray-400">
-              Export from your bank&apos;s download menu:{" "}
-              <span className="font-medium">Amex</span> → Microsoft Money / QIF ·{" "}
-              <span className="font-medium">TD</span> → Microsoft Money / Quicken
-              / QuickBooks · <span className="font-medium">BMO</span> → OFX. CSV
-              works for all three.
-            </p>
+            <div className="max-w-sm text-xs text-gray-400">
+              <p>Export from your bank&apos;s download menu:</p>
+              <ul className="mt-1 list-disc space-y-0.5 pl-5">
+                <li>
+                  <span className="font-medium">Amex</span> → Microsoft Money / QIF
+                </li>
+                <li>
+                  <span className="font-medium">TD</span> → Microsoft Money / Quicken / QuickBooks
+                </li>
+                <li>
+                  <span className="font-medium">BMO</span> → OFX
+                </li>
+              </ul>
+              <p className="mt-1">CSV works for all three.</p>
+            </div>
             <p className="max-w-sm text-center text-xs text-gray-400">
               Screenshots are read in your browser and never uploaded.
             </p>
