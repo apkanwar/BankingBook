@@ -25,8 +25,22 @@ export interface LookupMonth {
   byKey: Record<string, { count: number; total: number }>;
 }
 
-/** Case- and spacing-insensitive key, so "Tim Hortons" and "tim  hortons" match. */
-export const descriptionKey = (s: string) => s.trim().toLowerCase().replace(/\s+/g, " ");
+/**
+ * Tidy a description before it's saved: iPhone "smart punctuation" turns a typed
+ * ' into ’, which made "McDonald’s" and "McDonald's" two different expenses.
+ * Curly quotes become straight, non-breaking spaces become spaces, and runs of
+ * spaces collapse.
+ */
+export const cleanDescription = (s: string) =>
+  s
+    .replace(/[\u2018\u2019\u02BC\u2032]/g, "'")
+    .replace(/[\u201C\u201D\u2033]/g, '"')
+    .replace(/[\u00A0\u2007\u202F]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Case-, spacing- and quote-insensitive key, so "Tim Hortons" and "tim  hortons" match. */
+export const descriptionKey = (s: string) => cleanDescription(s).toLowerCase();
 
 /** Every distinct description with its total times and spend, biggest spend first. */
 export function summarizeDescriptions(rows: LookupRow[]): DescriptionSummary[] {
@@ -37,7 +51,7 @@ export function summarizeDescriptions(rows: LookupRow[]): DescriptionSummary[] {
     const g = groups.get(key) ?? { count: 0, total: 0, spellings: new Map() };
     g.count += 1;
     g.total += r.amount;
-    const label = r.description.trim();
+    const label = cleanDescription(r.description);
     g.spellings.set(label, (g.spellings.get(label) ?? 0) + 1);
     groups.set(key, g);
   }

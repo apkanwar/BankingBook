@@ -26,6 +26,8 @@ import {
   type SmartTargetsResult,
   type StreakStats,
   type TargetSettings,
+  cleanDescription,
+  descriptionKey,
 } from "@bankingbook/core";
 import { endOfMonth, todayKey } from "./dates";
 import type { MerchantRule } from "./import-transactions";
@@ -885,7 +887,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     /* ---- learned categories: description → most-used category ---- */
     const catVotes = new Map<string, Map<string, number>>();
     const vote = (desc: string, cat: string) => {
-      const key = desc.trim().toLowerCase();
+      const key = descriptionKey(desc);
       if (!key || !cat) return;
       const m = catVotes.get(key) ?? new Map<string, number>();
       m.set(cat, (m.get(cat) ?? 0) + 1);
@@ -904,7 +906,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       if (best) learnedCategory.set(key, best);
     }
     const categoryFor = (description: string) =>
-      learnedCategory.get(description.trim().toLowerCase());
+      learnedCategory.get(descriptionKey(description));
 
     /* ---- Smart Budget Targets (pro) ---- */
     const prevMonthKey = (mk: string) => {
@@ -1299,7 +1301,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       },
 
       /* ---- expenses ---- */
-      addExpense: (e) => {
+      addExpense: (raw) => {
+        const e = { ...raw, description: cleanDescription(raw.description) };
         // One id for whichever bucket the row lands in, returned to the caller.
         const id = uid();
         if (e.type === "plan" && e.planId) {
@@ -1387,7 +1390,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         );
         if (uoid) pUpdateTemplateEnd(supabase, id, end);
       },
-      updateExpense: (row, patch) => {
+      updateExpense: (row, rawPatch) => {
+        const patch =
+          rawPatch.description === undefined
+            ? rawPatch
+            : { ...rawPatch, description: cleanDescription(rawPatch.description) };
         if (row.type === "plan" && row.planId) {
           setPlans((prev) =>
             prev.map((pl) =>
@@ -1545,8 +1552,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           });
         return cat;
       },
-      addDescription: (d) =>
-        setDescriptions((p) => (p.includes(d) || !d.trim() ? p : [...p, d])),
+      addDescription: (raw) => {
+        const d = cleanDescription(raw);
+        setDescriptions((p) => (p.includes(d) || !d ? p : [...p, d]));
+      },
 
       addPlan: (p) => {
         const id = uid();
