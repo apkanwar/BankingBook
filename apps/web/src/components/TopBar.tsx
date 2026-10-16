@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, ChevronLeft, ChevronRight, Gauge, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
+import { Bell, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ExpenseModal } from "./ExpenseModal";
 import { IncomeModal } from "./IncomeModal";
 import { PlanModal } from "./PlanModal";
-import { GoalModal } from "./GoalModal";
 import { ImportExpensesModal } from "./ImportExpensesModal";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 
@@ -15,7 +14,7 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-type AddModal = "expense" | "income" | "plan" | "goal";
+type AddModal = "expense" | "income" | "plan";
 
 export function TopBar() {
   const store = useStore();
@@ -64,7 +63,6 @@ export function TopBar() {
         k === "e" ? "expense"
         : k === "i" ? "income"
         : k === "p" ? "plan"
-        : k === "g" ? "goal"
         : null;
       if (target) {
         e.preventDefault();
@@ -149,7 +147,6 @@ export function TopBar() {
                 <MenuItem icon={Receipt} label="Expense" shortcut={`${modKey}⇧E`} onClick={() => open("expense")} />
                 <MenuItem icon={Wallet} label="Income" shortcut={`${modKey}⇧I`} onClick={() => open("income")} />
                 <MenuItem icon={Target} label="Payment Plan" shortcut={`${modKey}⇧P`} onClick={() => open("plan")} />
-                <MenuItem icon={Gauge} label="Budget Goal" shortcut={`${modKey}⇧G`} onClick={() => open("goal")} />
               </div>
             </>
           )}
@@ -167,7 +164,6 @@ export function TopBar() {
       )}
       {modal === "income" && <IncomeModal onClose={() => setModal(null)} />}
       {modal === "plan" && <PlanModal onClose={() => setModal(null)} />}
-      {modal === "goal" && <GoalModal onClose={() => setModal(null)} />}
       {showUpload && <ImportExpensesModal onClose={() => setShowUpload(false)} />}
       {showNotifs && <NotificationsDrawer onClose={() => setShowNotifs(false)} />}
     </div>

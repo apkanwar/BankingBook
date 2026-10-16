@@ -3,35 +3,30 @@
 import { useState } from "react";
 import { formatCAD } from "@bankingbook/ui";
 import { Modal, Field, inputClass, btnDanger } from "./Modal";
-import { Combobox } from "./Combobox";
 import { useStore, categoryColor, type CategoryGoalView } from "@/lib/store";
 
-/** Create/edit a per-category budget goal (Smart Budget Targets). */
+/** Edit or remove an existing per-category budget goal (Smart Budget Targets). */
 export function GoalModal({
   onClose,
   edit,
 }: {
   onClose: () => void;
-  edit?: CategoryGoalView;
+  edit: CategoryGoalView;
 }) {
   const store = useStore();
-  const isEdit = !!edit;
-  const [category, setCategory] = useState(edit?.category ?? "");
-  const [kind, setKind] = useState<"reduce" | "hold">(edit?.kind ?? "reduce");
+  const category = edit.category;
+  const [kind, setKind] = useState<"reduce" | "hold">(edit.kind);
   const [nudge, setNudge] = useState(
-    edit?.nudgePercent != null ? String(edit.nudgePercent) : "",
+    edit.nudgePercent != null ? String(edit.nudgePercent) : "",
   );
   const [floor, setFloor] = useState(
-    edit?.hardFloor != null ? String(edit.hardFloor) : "",
+    edit.hardFloor != null ? String(edit.hardFloor) : "",
   );
 
   const target = store.smartTargets.targets.find((t) => t.category === category);
-  const baseline = edit?.baselineAmount ?? target?.baseline ?? null;
-  // A goal needs a baseline to nudge against; block until history exists.
-  const learning = !isEdit && category !== "" && (target?.baseline ?? null) === null;
+  const baseline = edit.baselineAmount ?? target?.baseline ?? null;
 
   function save() {
-    if (!category || learning) return;
     const nudgePct = nudge === "" ? null : Math.min(100, Math.max(0, parseFloat(nudge)));
     const hardFloor = floor === "" ? null : Math.max(0, parseFloat(floor));
     store.setCategoryGoal({
@@ -44,7 +39,7 @@ export function GoalModal({
   }
 
   return (
-    <Modal title={isEdit ? "Edit Goal" : "Add Budget Goal"} onClose={onClose}>
+    <Modal title="Edit Goal" onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -53,23 +48,13 @@ export function GoalModal({
         }}
       >
         <Field label="Category">
-          {isEdit ? (
-            <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600">
-              <span
-                className="h-2.5 w-2.5 rounded-full"
-                style={{ background: categoryColor(store.categories, category) }}
-              />
-              {category}
-            </div>
-          ) : (
-            <Combobox
-              value={category}
-              onChange={setCategory}
-              options={store.categories.map((c) => c.name)}
-              colorFor={(name) => categoryColor(store.categories, name)}
-              placeholder="Pick a category"
+          <div className="flex items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2 text-sm text-gray-600">
+            <span
+              className="h-2.5 w-2.5 rounded-full"
+              style={{ background: categoryColor(store.categories, category) }}
             />
-          )}
+            {category}
+          </div>
         </Field>
 
         <Field label="Goal">
@@ -119,12 +104,7 @@ export function GoalModal({
           </div>
         )}
 
-        {learning ? (
-          <p className="text-xs text-gray-400">
-            Still learning this category — it needs at least 2 months of history
-            before a goal can anchor to a baseline.
-          </p>
-        ) : baseline !== null ? (
+        {baseline !== null ? (
           <p className="text-xs text-gray-400">
             Trailing baseline: {formatCAD(baseline)}/month.{" "}
             {kind === "reduce"
@@ -134,20 +114,16 @@ export function GoalModal({
         ) : null}
 
         <div className="flex justify-between gap-2 pt-2">
-          {isEdit ? (
-            <button
-              type="button"
-              className={btnDanger}
-              onClick={() => {
-                store.deleteCategoryGoal(edit!.category);
-                onClose();
-              }}
-            >
-              Remove Goal
-            </button>
-          ) : (
-            <span />
-          )}
+          <button
+            type="button"
+            className={btnDanger}
+            onClick={() => {
+              store.deleteCategoryGoal(category);
+              onClose();
+            }}
+          >
+            Remove Goal
+          </button>
           <div className="flex gap-2">
             <button
               type="button"
@@ -158,10 +134,9 @@ export function GoalModal({
             </button>
             <button
               type="submit"
-              disabled={!category || learning}
-              className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-dark hover:brightness-95 disabled:opacity-40"
+              className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-dark hover:brightness-95"
             >
-              {isEdit ? "Save Changes" : "Add Goal"}
+              Save Changes
             </button>
           </div>
         </div>

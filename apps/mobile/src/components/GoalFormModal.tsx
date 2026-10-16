@@ -3,7 +3,6 @@ import { Pressable, Text, View } from 'react-native';
 import { formatCAD } from '@bankingbook/ui';
 
 import { Button, Field, Input, Sheet, confirmDelete } from './ui';
-import { CategoryPicker } from './CategoryPicker';
 import { useStore, categoryColor, type CategoryGoalView } from '@/lib/store';
 
 const KINDS = [
@@ -11,7 +10,7 @@ const KINDS = [
   { value: 'hold' as const, label: 'Hold steady' },
 ];
 
-/** Create/edit a per-category budget goal (Smart Budget Targets, pro). */
+/** Edit or remove an existing per-category budget goal (Smart Budget Targets). */
 export function GoalFormModal({
   visible,
   onClose,
@@ -19,35 +18,18 @@ export function GoalFormModal({
 }: {
   visible: boolean;
   onClose: () => void;
-  edit?: CategoryGoalView;
+  edit: CategoryGoalView;
 }) {
   const store = useStore();
-  const isEdit = !!edit;
-
-  // Pull edit-derived values out explicitly — no optional chaining feeding the
-  // memoized `.find` below. The React Compiler can hoist `edit?.category` into
-  // an eager `edit.category` and crash on the Add path where `edit` is
-  // undefined (same trap documented in ExpenseFormModal).
-  const editCategory = edit ? edit.category : '';
-  const editKind = edit ? edit.kind : 'reduce';
-  const editNudge = edit && edit.nudgePercent != null ? String(edit.nudgePercent) : '';
-  const editFloor = edit && edit.hardFloor != null ? String(edit.hardFloor) : '';
-  const editBaseline = edit ? edit.baselineAmount : null;
-
-  const [category, setCategory] = useState(editCategory);
-  const [kind, setKind] = useState<'reduce' | 'hold'>(editKind);
-  const [nudge, setNudge] = useState(editNudge);
-  const [floor, setFloor] = useState(editFloor);
+  const category = edit.category;
+  const [kind, setKind] = useState<'reduce' | 'hold'>(edit.kind);
+  const [nudge, setNudge] = useState(edit.nudgePercent != null ? String(edit.nudgePercent) : '');
+  const [floor, setFloor] = useState(edit.hardFloor != null ? String(edit.hardFloor) : '');
 
   const target = store.smartTargets.targets.find((t) => t.category === category);
-  const targetBaseline = target ? target.baseline : null;
-  const baseline = editBaseline ?? targetBaseline;
-  // A goal needs a baseline to nudge against; block until history exists.
-  const learning = !isEdit && category !== '' && targetBaseline === null;
-  const canSave = !!category && !learning;
+  const baseline = edit.baselineAmount ?? (target ? target.baseline : null);
 
   function save() {
-    if (!canSave) return;
     const nudgePct = nudge === '' ? null : Math.min(100, Math.max(0, parseFloat(nudge)));
     const hardFloor = floor === '' ? null : Math.max(0, parseFloat(floor));
     store.setCategoryGoal({
@@ -60,26 +42,22 @@ export function GoalFormModal({
   }
 
   async function remove() {
-    if (await confirmDelete(`Remove the ${editCategory} goal?`)) {
-      store.deleteCategoryGoal(editCategory);
+    if (await confirmDelete(`Remove the ${category} goal?`)) {
+      store.deleteCategoryGoal(category);
       onClose();
     }
   }
 
   return (
-    <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Goal' : 'Add Budget Goal'}>
+    <Sheet visible={visible} onClose={onClose} title="Edit Goal">
       <Field label="Category">
-        {isEdit ? (
-          <View className="flex-row items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
-            <View
-              className="h-2.5 w-2.5 rounded-full"
-              style={{ backgroundColor: categoryColor(store.categories, category) }}
-            />
-            <Text className="text-base text-gray-600">{category}</Text>
-          </View>
-        ) : (
-          <CategoryPicker value={category} onChange={setCategory} />
-        )}
+        <View className="flex-row items-center gap-2 rounded-lg border border-gray-200 bg-gray-50 px-3 py-2.5">
+          <View
+            className="h-2.5 w-2.5 rounded-full"
+            style={{ backgroundColor: categoryColor(store.categories, category) }}
+          />
+          <Text className="text-base text-gray-600">{category}</Text>
+        </View>
       </Field>
 
       <Field label="Goal">
@@ -130,12 +108,7 @@ export function GoalFormModal({
         </View>
       ) : null}
 
-      {learning ? (
-        <Text className="mb-3 text-xs text-gray-400">
-          Still learning this category — it needs at least 2 months of history
-          before a goal can anchor to a baseline.
-        </Text>
-      ) : baseline !== null ? (
+      {baseline !== null ? (
         <Text className="mb-3 text-xs text-gray-400">
           Trailing baseline: {formatCAD(baseline)}/month.{' '}
           {kind === 'reduce'
@@ -144,16 +117,10 @@ export function GoalFormModal({
         </Text>
       ) : null}
 
-      <Button
-        title={isEdit ? 'Save Changes' : 'Add Goal'}
-        onPress={save}
-        disabled={!canSave}
-      />
-      {isEdit ? (
-        <View className="mt-2">
-          <Button title="Remove Goal" variant="danger" onPress={remove} />
-        </View>
-      ) : null}
+      <Button title="Save Changes" onPress={save} />
+      <View className="mt-2">
+        <Button title="Remove Goal" variant="danger" onPress={remove} />
+      </View>
     </Sheet>
   );
 }

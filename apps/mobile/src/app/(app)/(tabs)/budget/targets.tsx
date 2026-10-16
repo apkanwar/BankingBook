@@ -59,7 +59,7 @@ export default function Targets() {
   const currentPct = store.savingsPercentForMonth;
   // Explicit guard rather than `catchUp?.perMonth.find(...)` — the React
   // Compiler can hoist an optional chain feeding a memoized callback into an
-  // eager read and crash when catchUp is null (see GoalFormModal).
+  // eager read and crash when catchUp is null (see ExpenseFormModal).
   const nowRow = catchUp
     ? catchUp.perMonth.find((m) => m.month === store.monthKey)
     : undefined;

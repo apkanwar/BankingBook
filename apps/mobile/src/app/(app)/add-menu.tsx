@@ -9,10 +9,9 @@ import { ExpenseFormModal } from '@/components/ExpenseFormModal';
 import { IncomeFormModal } from '@/components/IncomeFormModal';
 import { PlanFormModal } from '@/components/PlanModals';
 import { ImportSheet } from '@/components/ImportSheet';
-import { GoalFormModal } from '@/components/GoalFormModal';
 
 type IconName = keyof typeof Ionicons.glyphMap;
-type Kind = 'expense' | 'income' | 'plan' | 'import' | 'goal' | null;
+type Kind = 'expense' | 'income' | 'plan' | 'import' | null;
 
 function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
@@ -42,7 +41,6 @@ export default function AddModal() {
   if (kind === 'income') return <IncomeFormModal visible onClose={close} />;
   if (kind === 'plan') return <PlanFormModal visible onClose={close} />;
   if (kind === 'import') return <ImportSheet visible onClose={close} />;
-  if (kind === 'goal') return <GoalFormModal visible onClose={close} />;
 
   // The options menu, anchored above the + (search) tab at the bottom-right.
   return (
@@ -54,11 +52,6 @@ export default function AddModal() {
               <MenuRow icon="receipt-outline" label="Add Expense" onPress={() => setKind('expense')} />
               <MenuRow icon="wallet-outline" label="Add Income" onPress={() => setKind('income')} />
               <MenuRow icon="flag-outline" label="Create Plan" onPress={() => setKind('plan')} />
-              <MenuRow
-                icon="speedometer-outline"
-                label="Add Budget Goal"
-                onPress={() => setKind('goal')}
-              />
               <MenuRow icon="cloud-upload-outline" label="Import Transactions" onPress={() => setKind('import')} />
             </View>
           </GlassSurface>
