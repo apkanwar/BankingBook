@@ -16,10 +16,10 @@ import {
 
 type Sort = "newest" | "oldest" | "highest" | "lowest";
 const SORTS: [Sort, string][] = [
-  ["newest", "Newest first"],
-  ["oldest", "Oldest first"],
-  ["highest", "Most expensive first"],
-  ["lowest", "Least expensive first"],
+  ["newest", "Newest First"],
+  ["oldest", "Oldest First"],
+  ["highest", "Most Expensive First"],
+  ["lowest", "Least Expensive First"],
 ];
 
 const MONTH_NAMES = [
@@ -220,12 +220,17 @@ export default function Expenses() {
               placeholder="Search"
               className="w-full rounded-lg border border-gray-200 px-3 py-2 text-sm focus:border-brand focus:outline-none bg-white sm:w-56"
             />
-            <label className={`${btnSecondary} relative inline-flex items-center gap-1.5`}>
+            {/* The visible label sizes the button to the current choice; the
+                native select sits invisibly on top so it still opens the list. */}
+            <label
+              className={`${btnSecondary} relative inline-flex items-center justify-center gap-1.5 focus-within:ring-2 focus-within:ring-blue-200`}
+            >
               <ArrowDownUp className="h-4 w-4" />
+              {SORTS.find(([value]) => value === sort)![1]}
               <select
                 value={sort}
                 onChange={(e) => setSort(e.target.value as Sort)}
-                className="cursor-pointer appearance-none bg-transparent pr-1 focus:outline-none"
+                className="absolute inset-0 cursor-pointer opacity-0"
                 aria-label="Sort expenses"
               >
                 {SORTS.map(([value, label]) => (
