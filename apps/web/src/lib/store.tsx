@@ -16,7 +16,7 @@ import {
   round2,
   savingsCatchUp as computeCatchUp,
   savingsGoalForYear as resolveYearGoal,
-  withPinnedYear,
+  withPinnedYears,
   smartTargets as computeSmartTargets,
   spreadOverMonths,
   streakStats,
@@ -448,9 +448,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
   const [yearToDate, setYearToDate] = useState(true);
   const [yearlyGoals, setYearlyGoals] = useState<YearlySavingsGoals>({});
-  /** profiles.default_savings_percent: only the fallback for years before the
-   *  first yearly goal now (see migration 0018). */
-  const [legacyDefault, setLegacyDefault] = useState(50);
   const [merchantRules, setMerchantRules] = useState<MerchantRule[]>([]);
   const [quickActions, setQuickActions] = useState<QuickAction[]>([]);
   const [savingsOverrides, setSavingsOverrides] = useState<
@@ -508,45 +505,19 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setCategories(cats);
 
       if (raw.profile) {
-        const legacy = Number(raw.profile.default_savings_percent);
         const goals: YearlySavingsGoals = {};
-        for (const [y, v] of Object.entries(
-          raw.profile.yearly_savings_goals ?? {},
-        ))
+        for (const [y, v] of Object.entries(raw.profile.yearly_savings_goals))
           goals[y] = Number(v);
-        // Pin the year under way to the goal it resolves to (carried over from
-        // the last year set), so later edits to earlier years can't reach it.
-        // Only once the column exists (migration 0018).
-        const pinned = withPinnedYear(goals, new Date().getFullYear(), legacy);
-        if (pinned !== goals && raw.profile.yearly_savings_goals !== undefined)
-          pUpdateProfile(supabase, raw.userId, {
-            yearly_savings_goals: pinned,
-          });
-        setLegacyDefault(legacy);
-        setYearlyGoals(pinned);
-        setMerchantRules(raw.profile.merchant_rules ?? []);
-        // `?? []` also covers the pre-0016 profile, where the column is absent.
-        setQuickActions((raw.profile.quick_actions ?? []) as QuickAction[]);
-        if (raw.profile.notification_settings)
-          setNotificationSettings({
-            billReminders: raw.profile.notification_settings.billReminders ?? true,
-            tripReminders: raw.profile.notification_settings.tripReminders ?? true,
-          });
-        // NOT `||` — 0 is meaningful here (windowMonths 0 = WINDOW_YTD, and a
-        // 0% nudge is a valid choice); `||` would swallow both back to the
-        // defaults on every refresh.
-        const windowRaw = Number(raw.profile.target_window_months);
-        const nudgeRaw = Number(raw.profile.target_nudge_percent);
+        setYearlyGoals(goals);
+        setMerchantRules(raw.profile.merchant_rules);
+        setQuickActions(raw.profile.quick_actions as QuickAction[]);
+        setNotificationSettings(raw.profile.notification_settings);
+        // Number(): numeric columns arrive as strings. 0 is meaningful for
+        // both (windowMonths 0 = year to date, a 0% nudge is valid).
         setTargetSettingsState({
-          windowMonths: Number.isFinite(windowRaw)
-            ? windowRaw
-            : DEFAULT_TARGET_SETTINGS.windowMonths,
-          nudgePercent: Number.isFinite(nudgeRaw)
-            ? nudgeRaw
-            : DEFAULT_TARGET_SETTINGS.nudgePercent,
-          averageMethod:
-            raw.profile.target_average_method ??
-            DEFAULT_TARGET_SETTINGS.averageMethod,
+          windowMonths: Number(raw.profile.target_window_months),
+          nudgePercent: Number(raw.profile.target_nudge_percent),
+          averageMethod: raw.profile.target_average_method,
         });
       }
 
@@ -735,8 +706,13 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     for (let y = minYear; y <= maxYear; y++) availableYears.push(y);
 
     // A month's savings %: its own override, else its year's goal.
-    const goalFor = (y: number) =>
-      resolveYearGoal(yearlyGoals, y, legacyDefault);
+    // Years under way or with data are pinned (see the effect below), so
+    // the numbers use those pins before they're saved.
+    const goals = withPinnedYears(
+      yearlyGoals,
+      availableYears.filter((y) => y <= currentYear),
+    );
+    const goalFor = (y: number) => resolveYearGoal(goals, y);
     const pctForMonth = (mk: string) =>
       savingsOverrides[mk] ?? goalFor(Number(mk.slice(0, 4)));
     const savingsGoal = goalFor(year);
@@ -1217,9 +1193,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       savingsGoal,
       savingsGoalForYear: goalFor,
       setSavingsGoalForYear: (y, p) => {
-        const next = { ...yearlyGoals, [String(y)]: p };
+        const next = { ...goals, [String(y)]: p };
         setYearlyGoals(next);
-        if (uoid) pUpdateProfile(supabase, uoid, { yearly_savings_goals: next });
+        if (uoid)
+          pUpdateProfile(supabase, uoid, { yearly_savings_goals: next });
       },
       savingsPercentForMonth,
       hasMonthOverride,
@@ -2010,7 +1987,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     };
   }, [
     supabase, loading, user, merchantRules, quickActions,
-    year, month, monthKey, yearToDate, yearlyGoals, legacyDefault, savingsOverrides,
+    year, month, monthKey, yearToDate, yearlyGoals, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
     targetSettings, categoryGoals, targetResults, notificationSettings,
   ]);
@@ -2035,7 +2012,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       incomeSeries.map((s) => [s.id, s.revisions]),
       savingsOverrides,
       yearlyGoals,
-      legacyDefault,
       targetSettings,
       categoryGoals.map((g) => [g.category, g.kind, g.nudgePercent, g.hardFloor]),
       plans.map((p) => [
@@ -2055,8 +2031,30 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     value.rebalanceAutoPlans();
   }, [
     loading, oneTime, recExpenses, incomeSeries, savingsOverrides,
-    yearlyGoals, legacyDefault, targetSettings, categoryGoals, plans, value,
+    yearlyGoals, targetSettings, categoryGoals, plans, value,
   ]);
+
+  /**
+   * Pin each year that's under way or has data to the goal it resolves to
+   * (carried over, or the earliest goal for years before it), so a later edit
+   * to another year can't change it. Runs after load and whenever data reaches
+   * a new year (e.g. an import); the ref keeps it to one write per change.
+   */
+  const savedPins = useRef<string | null>(null);
+  useEffect(() => {
+    const uid = userId.current;
+    if (loading || !uid) return;
+    const currentYear = new Date().getFullYear();
+    const pinned = withPinnedYears(
+      yearlyGoals,
+      value.availableYears.filter((y) => y <= currentYear),
+    );
+    if (pinned === yearlyGoals) return;
+    const json = JSON.stringify(pinned);
+    if (savedPins.current === json) return;
+    savedPins.current = json;
+    pUpdateProfile(supabase, uid, { yearly_savings_goals: pinned });
+  }, [loading, supabase, yearlyGoals, value.availableYears]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

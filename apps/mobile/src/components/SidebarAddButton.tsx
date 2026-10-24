@@ -1,6 +1,5 @@
 import { View } from 'react-native';
 import { router } from 'expo-router';
-import { requireOptionalNativeModule } from 'expo-modules-core';
 import { Button, Host, Menu } from '@expo/ui/swift-ui';
 import {
   buttonBorderShape,
@@ -11,11 +10,7 @@ import {
   tint,
 } from '@expo/ui/swift-ui/modifiers';
 
-import { GlassIconButton } from './glass';
 import { ADD_BUTTON_SIZE, useLayout } from '@/lib/layout';
-
-// @expo/ui is a native module; fall back to a plain glass button without it.
-const HAS_EXPO_UI = !!requireOptionalNativeModule('ExpoUI');
 
 type Kind = 'expense' | 'income' | 'plan' | 'import';
 /** Menu items: white icons on the dark menu. */
@@ -51,51 +46,42 @@ export function SidebarAddButton() {
         justifyContent: 'center',
       }}
     >
-      {HAS_EXPO_UI ? (
-        // Dark so the menu matches the folded one (whose window runs dark).
-        <Host style={{ width: box, height: box }} ignoreSafeArea="all" colorScheme="dark">
-          <Menu
-            label="Add"
-            systemImage="plus"
-            modifiers={[
-              labelStyle('iconOnly'),
-              buttonStyle('glassProminent'),
-              buttonBorderShape('circle'),
-              controlSize('extraLarge'),
-              tint('#1c1c1e'),
-              frame({ width: box, height: box, alignment: 'center' }),
-            ]}
-          >
-            {/* The Menu's dark tint (for the button's glass) would color these
-                icons too; keep them white like the item text. */}
-            <Button
-              label="Add Expense"
-              systemImage="receipt"
-              onPress={add('expense')}
-              modifiers={ITEM}
-            />
-            <Button
-              label="Add Income"
-              systemImage="wallet.bifold"
-              onPress={add('income')}
-              modifiers={ITEM}
-            />
-            <Button label="Create Plan" systemImage="flag" onPress={add('plan')} modifiers={ITEM} />
-            <Button
-              label="Import Transactions"
-              systemImage="icloud.and.arrow.up"
-              onPress={add('import')}
-              modifiers={ITEM}
-            />
-          </Menu>
-        </Host>
-      ) : (
-        <GlassIconButton
-          icon="add"
-          size={ADD_BUTTON_SIZE}
-          onPress={() => router.push('/add-menu')}
-        />
-      )}
+      <Host style={{ width: box, height: box }} ignoreSafeArea="all" colorScheme="dark">
+        <Menu
+          label="Add"
+          systemImage="plus"
+          modifiers={[
+            labelStyle('iconOnly'),
+            buttonStyle('glassProminent'),
+            buttonBorderShape('circle'),
+            controlSize('extraLarge'),
+            tint('#1c1c1e'),
+            frame({ width: box, height: box, alignment: 'center' }),
+          ]}
+        >
+          {/* The Menu's dark tint (for the button's glass) would color these
+              icons too; keep them white like the item text. */}
+          <Button
+            label="Add Expense"
+            systemImage="receipt"
+            onPress={add('expense')}
+            modifiers={ITEM}
+          />
+          <Button
+            label="Add Income"
+            systemImage="wallet.bifold"
+            onPress={add('income')}
+            modifiers={ITEM}
+          />
+          <Button label="Create Plan" systemImage="flag" onPress={add('plan')} modifiers={ITEM} />
+          <Button
+            label="Import Transactions"
+            systemImage="icloud.and.arrow.up"
+            onPress={add('import')}
+            modifiers={ITEM}
+          />
+        </Menu>
+      </Host>
     </View>
   );
 }

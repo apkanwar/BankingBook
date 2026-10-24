@@ -6,18 +6,9 @@ import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
 /** Dark wash so glass chrome reads dark over the light app (see GlassSurface). */
 export const DARK_TINT = 'rgba(28,28,30,0.84)';
 
-/**
- * True on iOS 26+ builds compiled with Liquid Glass support; false elsewhere.
- * Guarded so a dev build that predates `expo-glass-effect` degrades to the
- * styled fallback instead of red-screening at import time.
- */
-export const HAS_GLASS = (() => {
-  try {
-    return isLiquidGlassAvailable();
-  } catch {
-    return false;
-  }
-})();
+/** True on iOS 26+ (Liquid Glass); Android and older iOS get the styled
+ *  fallback in GlassSurface. */
+export const HAS_GLASS = isLiquidGlassAvailable();
 
 /**
  * Floating liquid-glass surface. Renders a native `GlassView` on supported

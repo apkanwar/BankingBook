@@ -46,16 +46,128 @@
         "expo-quick-actions",
         {
           "androidIcons": {
-            "shortcut_expense": {
-              "foregroundImage": "./assets/images/shortcut-expense.png",
+            "qa_bank": {
+              "foregroundImage": "./assets/images/shortcuts/qa_bank.png",
               "backgroundColor": "#FFFFFF"
             },
-            "shortcut_income": {
-              "foregroundImage": "./assets/images/shortcut-income.png",
+            "qa_basket": {
+              "foregroundImage": "./assets/images/shortcuts/qa_basket.png",
               "backgroundColor": "#FFFFFF"
             },
-            "shortcut_plan": {
-              "foregroundImage": "./assets/images/shortcut-plan.png",
+            "qa_beer": {
+              "foregroundImage": "./assets/images/shortcuts/qa_beer.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_book": {
+              "foregroundImage": "./assets/images/shortcuts/qa_book.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_bus": {
+              "foregroundImage": "./assets/images/shortcuts/qa_bus.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_car": {
+              "foregroundImage": "./assets/images/shortcuts/qa_car.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_card": {
+              "foregroundImage": "./assets/images/shortcuts/qa_card.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_cart": {
+              "foregroundImage": "./assets/images/shortcuts/qa_cart.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_coffee": {
+              "foregroundImage": "./assets/images/shortcuts/qa_coffee.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_emoji": {
+              "foregroundImage": "./assets/images/shortcuts/qa_emoji.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_film": {
+              "foregroundImage": "./assets/images/shortcuts/qa_film.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_fitness": {
+              "foregroundImage": "./assets/images/shortcuts/qa_fitness.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_fuel": {
+              "foregroundImage": "./assets/images/shortcuts/qa_fuel.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_game": {
+              "foregroundImage": "./assets/images/shortcuts/qa_game.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_gift": {
+              "foregroundImage": "./assets/images/shortcuts/qa_gift.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_home": {
+              "foregroundImage": "./assets/images/shortcuts/qa_home.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_ice_cream": {
+              "foregroundImage": "./assets/images/shortcuts/qa_ice_cream.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_medkit": {
+              "foregroundImage": "./assets/images/shortcuts/qa_medkit.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_music": {
+              "foregroundImage": "./assets/images/shortcuts/qa_music.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_paw": {
+              "foregroundImage": "./assets/images/shortcuts/qa_paw.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_phone": {
+              "foregroundImage": "./assets/images/shortcuts/qa_phone.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_pizza": {
+              "foregroundImage": "./assets/images/shortcuts/qa_pizza.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_plane": {
+              "foregroundImage": "./assets/images/shortcuts/qa_plane.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_receipt": {
+              "foregroundImage": "./assets/images/shortcuts/qa_receipt.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_restaurant": {
+              "foregroundImage": "./assets/images/shortcuts/qa_restaurant.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_scissors": {
+              "foregroundImage": "./assets/images/shortcuts/qa_scissors.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_shirt": {
+              "foregroundImage": "./assets/images/shortcuts/qa_shirt.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_tools": {
+              "foregroundImage": "./assets/images/shortcuts/qa_tools.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_train": {
+              "foregroundImage": "./assets/images/shortcuts/qa_train.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_wallet": {
+              "foregroundImage": "./assets/images/shortcuts/qa_wallet.png",
+              "backgroundColor": "#FFFFFF"
+            },
+            "qa_wifi": {
+              "foregroundImage": "./assets/images/shortcuts/qa_wifi.png",
               "backgroundColor": "#FFFFFF"
             }
           }

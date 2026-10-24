@@ -14,7 +14,7 @@ interface VerticalBarNative {
   addListener(event: 'onTabMenuSelect', listener: (e: { id: string }) => void): { remove(): void };
 }
 
-// Optional: missing on Android, in Expo Go, and in builds made before this module existed.
+// Optional: iOS only, so missing on Android.
 const native = requireOptionalNativeModule<VerticalBarNative>('VerticalBar');
 
 /** Which edge iOS 27.1's vertical bar (iPhone Duo) is on, or null when there is none. */

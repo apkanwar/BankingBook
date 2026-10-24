@@ -58,10 +58,13 @@ const SF_SYMBOL: Record<QuickActionIcon, SFSymbol> = {
 /** Emoji glyphs have no SF Symbol equivalent, so they fall back to a generic one. */
 const FALLBACK_SYMBOL: SFSymbol = 'bolt.fill';
 
-function iconFor(icon: string): string | undefined {
-  // Android has no per-action drawables (only the old static shortcut_* assets),
-  // so it goes without an icon rather than showing the wrong one.
-  if (Platform.OS !== 'ios') return undefined;
+function iconFor(icon: string): string {
+  // Android: a drawable per curated key, rendered from the same Ionicons glyph
+  // as the dashboard tile (assets/images/shortcuts, registered as
+  // `androidIcons` in app.json); emoji get a bolt, like iOS.
+  if (Platform.OS === 'android') {
+    return isEmojiIcon(icon) ? 'qa_emoji' : `qa_${icon.replace(/-/g, '_')}`;
+  }
   const symbol = isEmojiIcon(icon)
     ? FALLBACK_SYMBOL
     : (SF_SYMBOL[icon as QuickActionIcon] ?? FALLBACK_SYMBOL);

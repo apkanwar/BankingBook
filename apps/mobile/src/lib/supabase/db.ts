@@ -121,16 +121,13 @@ export interface DbQuickAction {
 
 export interface DbProfile {
   id: string;
-  /** Fallback for years before the first `yearly_savings_goals` entry; no
-   *  longer written (see migration 0018). */
-  default_savings_percent: number;
-  /** Savings goal % per year ("2026" → 35); absent before migration 0018. */
-  yearly_savings_goals?: Record<string, number>;
+  /** Savings goal % per year ("2026" → 35). */
+  yearly_savings_goals: Record<string, number>;
   auto_sweep_remaining: boolean;
   avatar: string;
-  merchant_rules?: DbMerchantRule[];
-  quick_actions?: DbQuickAction[];
-  notification_settings?: DbNotificationSettings;
+  merchant_rules: DbMerchantRule[];
+  quick_actions: DbQuickAction[];
+  notification_settings: DbNotificationSettings;
   target_window_months: number;
   target_nudge_percent: number;
   target_average_method: "trimmed" | "mean" | "median";

@@ -5,36 +5,46 @@
  */
 export type YearlySavingsGoals = Record<string, number>;
 
+/** A new account's goal, before any year has one. */
+export const DEFAULT_SAVINGS_GOAL = 50;
+
 /**
  * The goal for `year`: its own entry, else the nearest earlier year's (a new
- * year carries the last goal over until one is set), else `fallback` for years
- * before the first entry.
+ * year carries the last goal over until one is set), else the earliest later
+ * year's (years before the first goal), else DEFAULT_SAVINGS_GOAL.
  */
 export function savingsGoalForYear(
   goals: YearlySavingsGoals,
   year: number,
-  fallback: number,
 ): number {
   const own = goals[String(year)];
   if (own !== undefined) return own;
-  let best: number | null = null;
+  let earlier: number | null = null;
+  let later: number | null = null;
   for (const key of Object.keys(goals)) {
     const y = Number(key);
-    if (Number.isInteger(y) && y < year && (best === null || y > best)) best = y;
+    if (!Number.isInteger(y)) continue;
+    if (y < year && (earlier === null || y > earlier)) earlier = y;
+    if (y > year && (later === null || y < later)) later = y;
   }
-  return best === null ? fallback : goals[String(best)]!;
+  const from = earlier ?? later;
+  return from === null ? DEFAULT_SAVINGS_GOAL : goals[String(from)]!;
 }
 
 /**
- * `goals` with `year` pinned to the goal it currently resolves to, or `goals`
- * itself when the year already has one. Pinning a year once it's under way
- * stops later edits to an earlier year from carrying into it.
+ * `goals` with each of `years` that has no goal pinned to the one it currently
+ * resolves to, or `goals` itself when none were missing. Pinning a year once
+ * it's under way (or has data) stops later edits to another year from
+ * carrying into it.
  */
-export function withPinnedYear(
+export function withPinnedYears(
   goals: YearlySavingsGoals,
-  year: number,
-  fallback: number,
+  years: number[],
 ): YearlySavingsGoals {
-  if (goals[String(year)] !== undefined) return goals;
-  return { ...goals, [String(year)]: savingsGoalForYear(goals, year, fallback) };
+  let next = goals;
+  for (const year of [...years].sort((a, b) => a - b)) {
+    if (next[String(year)] !== undefined) continue;
+    next = { ...next, [String(year)]: savingsGoalForYear(next, year) };
+  }
+  return next;
 }
