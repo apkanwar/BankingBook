@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { planTotals, round2 } from '@bankingbook/core';
 import { formatCAD } from '@bankingbook/ui';
@@ -24,6 +24,7 @@ import { DateField } from '@/components/DateField';
 import { DonutChart, Legend } from '@/components/charts';
 import { todayKey } from '@/lib/dates';
 import { useLayout } from '@/lib/layout';
+import { barButton } from '@/lib/native-header';
 import {
   useStore,
   categoryColor,
@@ -127,10 +128,18 @@ export default function PlanDetail() {
 
   return (
     <Screen>
+      {/* In the vertical bar beside the native back, where it exists. */}
+      {nativeBack ? (
+        <Stack.Screen
+          options={{
+            unstable_headerRightItems: () => [barButton('Delete Plan', 'trash', removePlan)],
+          }}
+        />
+      ) : null}
       <DetailHeader
         title={plan.name}
         onBack={() => router.back()}
-        right={<GlassIconButton icon="trash-outline" onPress={removePlan} />}
+        right={nativeBack ? null : <GlassIconButton icon="trash-outline" onPress={removePlan} />}
         hideBack={nativeBack}
       />
 
