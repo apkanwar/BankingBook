@@ -1,9 +1,11 @@
+import { useCallback } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { useRouter, type Href } from 'expo-router';
+import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Badge, Screen } from '@/components/ui';
 import { AppHeader } from '@/components/AppHeader';
+import { useLayout } from '@/lib/layout';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -44,6 +46,16 @@ export default function Budget() {
   const router = useRouter();
   const go = (href: Href) => () => router.push(href);
 
+  // With the open-landscape sidebar listing every section, this menu would
+  // only duplicate it, so open Expenses on top (pushed, so rotating back to
+  // the tab bar still has the menu underneath).
+  const { sidebar } = useLayout();
+  useFocusEffect(
+    useCallback(() => {
+      if (sidebar) router.push('/budget/expenses');
+    }, [sidebar, router]),
+  );
+
   return (
     <Screen>
       <AppHeader title="Details" />
@@ -52,12 +64,7 @@ export default function Budget() {
         <MenuCard icon="receipt-outline" label="Expenses" onPress={go('/budget/expenses')} />
         <MenuCard icon="wallet-outline" label="Income" onPress={go('/budget/income')} />
         <MenuCard icon="flag-outline" label="Plans" onPress={go('/budget/plans')} />
-        <MenuCard
-          icon="speedometer-outline"
-          label="Budget Targets"
-          badge="Beta"
-          onPress={go('/budget/targets')}
-        />
+        <MenuCard icon="speedometer-outline" label="Budget Targets" onPress={go('/budget/targets')} />
         <MenuCard icon="calendar-outline" label="Year" onPress={go('/budget/year')} />
       </View>
     </Screen>

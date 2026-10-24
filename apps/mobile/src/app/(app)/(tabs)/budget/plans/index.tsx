@@ -6,6 +6,7 @@ import { formatCAD } from '@bankingbook/ui';
 
 import { Card, DetailHeader, EmptyText, ProgressBar, Screen } from '@/components/ui';
 import { useStore, categoryColor, type PaymentPlan } from '@/lib/store';
+import { useSectionStack } from '@/lib/section-stack';
 
 // A plan is only "paid off" once payments dated up to today cover the cost —
 // future-dated (scheduled) payoffs are commitments, not payments made. Goes
@@ -49,6 +50,7 @@ function planRank(plan: PaymentPlan, today: string): number {
 }
 
 export default function Plans() {
+  useSectionStack();
   const store = useStore();
   const router = useRouter();
   const today = new Date().toISOString().slice(0, 10);
@@ -61,7 +63,7 @@ export default function Plans() {
 
   return (
     <Screen>
-      <DetailHeader title="Payment Plans" onBack={() => router.back()} />
+      <DetailHeader title="Payment Plans" onBack={() => router.back()} hideBackWithSidebar />
 
       {plans.length === 0 ? (
         <Card>

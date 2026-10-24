@@ -22,6 +22,23 @@ export function avatarSource(name: string): ImageSourcePropType {
   return IMAGES[toAvatarPreset(name)];
 }
 
+// Pre-cut circles of the same presets, for native bar buttons, which draw an
+// image as-is (no borderRadius to round it).
+const ROUND_IMAGES: Record<AvatarPreset, ImageSourcePropType> = {
+  Astro: require('../../assets/profile/round/Astro.png'),
+  Bolt: require('../../assets/profile/round/Bolt.png'),
+  Camera: require('../../assets/profile/round/Camera.png'),
+  Car: require('../../assets/profile/round/Car.png'),
+  Chess: require('../../assets/profile/round/Chess.png'),
+  Coffee: require('../../assets/profile/round/Coffee.png'),
+  Game: require('../../assets/profile/round/Game.png'),
+  Rocket: require('../../assets/profile/round/Rocket.png'),
+};
+
+export function roundAvatarSource(name: string): ImageSourcePropType {
+  return ROUND_IMAGES[toAvatarPreset(name)];
+}
+
 /** Round preset profile picture. */
 export function Avatar({
   name,

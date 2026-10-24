@@ -5,10 +5,11 @@ import { Ionicons } from '@expo/vector-icons';
 import { round2, WINDOW_YTD } from '@bankingbook/core';
 import { formatCAD } from '@bankingbook/ui';
 
-import { Button, Card, DetailHeader, EmptyText, ProgressBar, Screen, StatCard } from '@/components/ui';
+import { Button, Card, DetailHeader, EmptyText, Grid, ProgressBar, Screen, StatCard } from '@/components/ui';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { GoalFormModal } from '@/components/GoalFormModal';
 import { useStore, categoryColor, type CategoryGoalView } from '@/lib/store';
+import { useSectionStack } from '@/lib/section-stack';
 
 const MONTH_NAMES = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -39,6 +40,7 @@ function InfoDot({ title, text }: { title: string; text: string }) {
 }
 
 export default function Targets() {
+  useSectionStack();
   const store = useStore();
   const router = useRouter();
   const [editGoal, setEditGoal] = useState<CategoryGoalView | null>(null);
@@ -124,14 +126,14 @@ export default function Targets() {
   return (
     <Screen>
       {/* Goals are added from the + tab's Add menu, so no header action here. */}
-      <DetailHeader title="Budget Targets" badge="Beta" onBack={() => router.back()} />
+      <DetailHeader title="Budget Targets" onBack={() => router.back()} hideBackWithSidebar />
 
       <MonthSwitcher />
       <Text className="text-center text-xs text-gray-400">
         Built from your {windowLabel}
       </Text>
 
-      <View className="flex-row gap-4">
+      <Grid columns={{ compact: 2, wide: 4 }}>
         <StatCard
           label="Expense Budget"
           value={formatCAD(st.expenseBudget)}
@@ -142,8 +144,6 @@ export default function Targets() {
           value={formatCAD(totalTarget)}
           sub={`${visibleTargets.length} categories`}
         />
-      </View>
-      <View className="flex-row gap-4">
         <StatCard
           label="Committed"
           value={formatCAD(totalCommitted)}
@@ -162,7 +162,7 @@ export default function Targets() {
                 : 'left over'
           }
         />
-      </View>
+      </Grid>
 
       {st.status === 'impossible' ? (
         <View className="rounded-2xl border border-red-200 bg-red-50 p-4">
@@ -186,16 +186,16 @@ export default function Targets() {
           >
             <Text className="font-semibold">Savings plan: </Text>
             {easing
-              ? `you're ahead of pace. Saving ${suggestedNow}% for the rest of the year still hits your ${store.defaultSavingsPercent}% goal — down from the ${currentPct}% these months are set to, freeing ${formatCAD(planBudgetShift)} a month for your categories.`
+              ? `you're ahead of pace. Saving ${suggestedNow}% for the rest of the year still hits your ${store.savingsGoal}% goal — down from the ${currentPct}% these months are set to, freeing ${formatCAD(planBudgetShift)} a month for your categories.`
               : cappedNow
                 ? `${MONTH_NAMES[store.month - 1]} is already spent down to ${suggestedNow}% — the most it can still save this month, down from the ${currentPct}% it's set to.${
                     laterRow
-                      ? ` The rest of the catch-up moves to the months that can absorb it: ${laterRow.suggestedPercent}% from ${monthLabel(laterRow.month)} keeps your ${store.defaultSavingsPercent}% yearly goal in reach.`
+                      ? ` The rest of the catch-up moves to the months that can absorb it: ${laterRow.suggestedPercent}% from ${monthLabel(laterRow.month)} keeps your ${store.savingsGoal}% yearly goal in reach.`
                       : ' There are no months left this year to move the rest to.'
                   }`
               : behindPace > 0
-                ? `you're ${formatCAD(behindPace)} behind pace on your ${store.defaultSavingsPercent}% yearly goal, with ${formatCAD(leftToSave)} left to save this year. Saving ${suggestedNow}% for the remaining months gets you back on track${catchUp.unrecoverable > 0 ? ` (${formatCAD(catchUp.unrecoverable)} can't be recovered this year)` : ''}.`
-                : `${formatCAD(leftToSave)} left to save to hit your ${store.defaultSavingsPercent}% yearly goal. Saving ${suggestedNow}% for the remaining months keeps you on track.`}
+                ? `you're ${formatCAD(behindPace)} behind pace on your ${store.savingsGoal}% yearly goal, with ${formatCAD(leftToSave)} left to save this year. Saving ${suggestedNow}% for the remaining months gets you back on track${catchUp.unrecoverable > 0 ? ` (${formatCAD(catchUp.unrecoverable)} can't be recovered this year)` : ''}.`
+                : `${formatCAD(leftToSave)} left to save to hit your ${store.savingsGoal}% yearly goal. Saving ${suggestedNow}% for the remaining months keeps you on track.`}
           </Text>
           <View className="mt-3">
             <Button

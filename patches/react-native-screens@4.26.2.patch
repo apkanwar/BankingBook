@@ -1,0 +1,284 @@
+diff --git a/ios/tabs/host/RNSTabBarController.mm b/ios/tabs/host/RNSTabBarController.mm
+index 481a9e6d5367ff6cad083b001d8b1dd780918b47..858f4e4d61c3c59e63eaf661e129aab24c5bfdab 100644
+--- a/ios/tabs/host/RNSTabBarController.mm
++++ b/ios/tabs/host/RNSTabBarController.mm
+@@ -89,6 +89,17 @@ @implementation RNSTabBarController {
+   RNSTabsNavigationStateObserverRegistry *_observerRegistry;
+ 
+   RNSParentContainerItemRegistry *_Nonnull _parentContainerRegistry;
++
++  /// iOS 27+: YES when the tabs are set through the `tabs` (UITab) API rather than `viewControllers`, so the
++  /// search-role tab can be made prominent (split off from the others) like on iOS 26. `viewControllers` is nil then.
++  BOOL _usesTabsAPI;
++  NSMapTable<UIViewController *, UITab *> *_tabsByController;
++
++  /// UIKit may report one tap through both the UITab and the view controller delegate methods; the
++  /// first call handles it and a repeat in the same run loop turn reuses its result.
++  __weak UIViewController *_Nullable _shouldSelectInFlight;
++  BOOL _shouldSelectInFlightResult;
++  __weak UIViewController *_Nullable _didSelectInFlight;
+ }
+ 
+ - (instancetype)init
+@@ -102,6 +113,8 @@ - (instancetype)init
+     _shouldProgressStateOnMoreNavigationControllerPush = NO;
+     _observerRegistry = [RNSTabsNavigationStateObserverRegistry new];
+     _parentContainerRegistry = [RNSParentContainerItemRegistry new];
++    _usesTabsAPI = NO;
++    _tabsByController = [NSMapTable weakToStrongObjectsMapTable];
+ 
+     // Delegate field retains weakly, no risk of cycle.
+     self.delegate = self;
+@@ -281,6 +294,7 @@ - (void)performContainerUpdate
+ 
+   [self updateTabBarAppearanceIfNeeded];
+   [self updateTabBarA11yIfNeeded];
++  [self syncTabsWithTabBarItems];
+   [self updateOrientationIfNeeded];
+ }
+ 
+@@ -313,6 +327,13 @@ - (BOOL)updateSelectedViewControllerTo:(nullable UIViewController *)nextSelected
+     return YES;
+   }
+ 
++  if (@available(iOS 18.0, *)) {
++    UITab *tab = _usesTabsAPI ? [_tabsByController objectForKey:nextSelectedViewController] : nil;
++    if (tab != nil) {
++      self.selectedTab = tab;
++      return YES;
++    }
++  }
+   [self setSelectedViewController:nextSelectedViewController];
+   return YES;
+ }
+@@ -397,6 +418,69 @@ - (BOOL)shouldPreventNativeTabSelection:(nonnull UIViewController *)nextViewCont
+ 
+ - (BOOL)tabBarController:(UITabBarController *)tabBarController
+     shouldSelectViewController:(UIViewController *)viewController
++{
++  return [self dedupedShouldSelectViewController:viewController];
++}
++
++- (void)tabBarController:(UITabBarController *)tabBarController
++    didSelectViewController:(UIViewController *)viewController
++{
++  [self dedupedDidSelectViewController:viewController];
++}
++
++- (BOOL)tabBarController:(UITabBarController *)tabBarController shouldSelectTab:(UITab *)tab
++    API_AVAILABLE(ios(18.0))
++{
++  UIViewController *viewController = tab.viewController;
++  return viewController == nil ? YES : [self dedupedShouldSelectViewController:viewController];
++}
++
++- (void)tabBarController:(UITabBarController *)tabBarController
++            didSelectTab:(UITab *)selectedTab
++             previousTab:(UITab *)previousTab API_AVAILABLE(ios(18.0))
++{
++  UIViewController *viewController = selectedTab.viewController;
++  if (viewController != nil) {
++    [self dedupedDidSelectViewController:viewController];
++  }
++}
++
++- (BOOL)dedupedShouldSelectViewController:(UIViewController *)viewController
++{
++  if (viewController == _shouldSelectInFlight) {
++    return _shouldSelectInFlightResult;
++  }
++  BOOL result = [self handleShouldSelectViewController:viewController tabBarController:self];
++  _shouldSelectInFlight = viewController;
++  _shouldSelectInFlightResult = result;
++  __weak RNSTabBarController *weakSelf = self;
++  dispatch_async(dispatch_get_main_queue(), ^{
++    RNSTabBarController *strongSelf = weakSelf;
++    if (strongSelf != nil) {
++      strongSelf->_shouldSelectInFlight = nil;
++    }
++  });
++  return result;
++}
++
++- (void)dedupedDidSelectViewController:(UIViewController *)viewController
++{
++  if (viewController == _didSelectInFlight) {
++    return;
++  }
++  [self handleDidSelectViewController:viewController tabBarController:self];
++  _didSelectInFlight = viewController;
++  __weak RNSTabBarController *weakSelf = self;
++  dispatch_async(dispatch_get_main_queue(), ^{
++    RNSTabBarController *strongSelf = weakSelf;
++    if (strongSelf != nil) {
++      strongSelf->_didSelectInFlight = nil;
++    }
++  });
++}
++
++- (BOOL)handleShouldSelectViewController:(UIViewController *)viewController
++                        tabBarController:(UITabBarController *)tabBarController
+ {
+   RCTAssert(tabBarController == self, @"[RNScreens] Unexpected type of controller: %@", tabBarController.class);
+ 
+@@ -447,8 +531,8 @@ - (BOOL)tabBarController:(UITabBarController *)tabBarController
+   return YES;
+ }
+ 
+-- (void)tabBarController:(UITabBarController *)tabBarController
+-    didSelectViewController:(UIViewController *)viewController
++- (void)handleDidSelectViewController:(UIViewController *)viewController
++                     tabBarController:(UITabBarController *)tabBarController
+ {
+   RCTAssert(self == tabBarController, @"[RNScreens] Unexpected type of controller: %@", tabBarController.class);
+ 
+@@ -501,9 +585,100 @@ - (void)updateReactChildrenControllers
+     return;
+   }
+ 
++  if (@available(iOS 27.0, *)) {
++    if ([self hasSearchRoleTab]) {
++      [self updateTabsFromTabScreenControllers];
++      return;
++    }
++    if (_usesTabsAPI) {
++      // Back to `viewControllers`: drop the tabs first.
++      _usesTabsAPI = NO;
++      self.tabs = @[];
++    }
++  }
++
+   [self setViewControllers:_tabScreenControllers animated:[[self viewControllers] count] != 0];
+ }
+ 
++- (BOOL)hasSearchRoleTab
++{
++  for (RNSTabsScreenViewController *controller in _tabScreenControllers) {
++    if (controller.tabScreenComponentView.systemItem == RNSTabsScreenSystemItemSearch) {
++      return YES;
++    }
++  }
++  return NO;
++}
++
++/// iOS 27 centers a search-role tab item with the others when tabs are set through `viewControllers`. Set them as
++/// UITabs instead and mark the search one prominent, which splits it off to the trailing side as on iOS 26. It stays
++/// a plain tab (not a UISearchTab), so selecting it never turns the bar into a search field.
++- (void)updateTabsFromTabScreenControllers API_AVAILABLE(ios(27.0))
++{
++  NSMutableArray<UITab *> *tabs = [NSMutableArray arrayWithCapacity:_tabScreenControllers.count];
++  NSString *prominentIdentifier = nil;
++  for (RNSTabsScreenViewController *controller in _tabScreenControllers) {
++    UITab *tab = [_tabsByController objectForKey:controller];
++    if (tab == nil) {
++      NSString *identifier = controller.getScreenKeyOrNull ?: [NSUUID UUID].UUIDString;
++      __weak RNSTabsScreenViewController *weakController = controller;
++      tab = [[UITab alloc] initWithTitle:controller.tabBarItem.title ?: @""
++                                   image:controller.tabBarItem.image
++                              identifier:identifier
++                  viewControllerProvider:^UIViewController *(__kindof UITab *_) {
++                    return weakController;
++                  }];
++      [_tabsByController setObject:tab forKey:controller];
++    }
++    if (controller.tabScreenComponentView.systemItem == RNSTabsScreenSystemItemSearch) {
++      prominentIdentifier = tab.identifier;
++    }
++    [tabs addObject:tab];
++  }
++
++  _usesTabsAPI = YES;
++  if (![self.tabs isEqualToArray:tabs]) {
++    self.tabs = tabs;
++  }
++  if (![self.prominentTabIdentifier isEqualToString:prominentIdentifier]) {
++    self.prominentTabIdentifier = prominentIdentifier;
++  }
++  [self syncTabsWithTabBarItems];
++}
++
++/// UITabs show their own title, image and badge, not their view controller's `tabBarItem` (which the rest of this
++/// file and the appearance coordinator configure), so copy them over.
++- (void)syncTabsWithTabBarItems
++{
++  if (!_usesTabsAPI) {
++    return;
++  }
++  for (RNSTabsScreenViewController *controller in _tabScreenControllers) {
++    UITab *tab = [_tabsByController objectForKey:controller];
++    UITabBarItem *item = controller.tabBarItem;
++    if (tab == nil || item == nil) {
++      continue;
++    }
++    NSString *title = item.title ?: @"";
++    if (![tab.title isEqualToString:title]) {
++      tab.title = title;
++    }
++    if (tab.image != item.image) {
++      tab.image = item.image;
++    }
++    if (tab.badgeValue != item.badgeValue && ![tab.badgeValue isEqualToString:item.badgeValue]) {
++      tab.badgeValue = item.badgeValue;
++    }
++    tab.accessibilityIdentifier = item.accessibilityIdentifier;
++    tab.accessibilityLabel = item.accessibilityLabel;
++  }
++}
++
++- (nullable NSArray<UIViewController *> *)managedViewControllers
++{
++  return _usesTabsAPI ? _tabScreenControllers : self.viewControllers;
++}
++
+ - (void)updateSelectedViewControllerIfNeeded
+ {
+   if (_pendingStateUpdate != nil) {
+@@ -513,7 +688,7 @@ - (void)updateSelectedViewControllerIfNeeded
+ 
+ - (void)updateSelectedViewController
+ {
+-  if (_pendingStateUpdate == nil || self.viewControllers.count == 0) {
++  if (_pendingStateUpdate == nil || [self managedViewControllers].count == 0) {
+     return;
+   }
+ 
+@@ -566,13 +741,17 @@ - (void)updateSelectedViewControllerInner
+   // TODO: This code MUST be moved to some callback.
+   // Should this be called only on JS updates?
+   auto *screenViewController = static_cast<RNSTabsScreenViewController *>(nextSelectedViewController);
+-  if (@available(iOS 26.0, *)) {
++  UIUserInterfaceStyle screenStyle = screenViewController.tabScreenComponentView.userInterfaceStyle;
++  // Leave the tab bar's style alone when the screen doesn't set one, so a style
++  // applied to the tab bar natively (outside react-native-screens) is kept.
++  if (screenStyle == UIUserInterfaceStyleUnspecified) {
++    // Nothing to apply.
++  } else if (@available(iOS 26.0, *)) {
+     // On iOS 26, we need to set user interface style 2 parent views above the tab bar
+     // for this prop to take effect.
+-    self.tabBar.superview.superview.overrideUserInterfaceStyle =
+-        screenViewController.tabScreenComponentView.userInterfaceStyle;
++    self.tabBar.superview.superview.overrideUserInterfaceStyle = screenStyle;
+   } else {
+-    self.tabBar.overrideUserInterfaceStyle = screenViewController.tabScreenComponentView.userInterfaceStyle;
++    self.tabBar.overrideUserInterfaceStyle = screenStyle;
+   }
+ 
+   RNSLog(@"Change selected view controller to: %@", nextSelectedViewControllerKey);
+@@ -614,7 +793,7 @@ - (void)updateTabBarAppearance
+ 
+ - (void)updateTabBarA11yIfNeeded
+ {
+-  for (UIViewController *tabViewController in self.viewControllers) {
++  for (UIViewController *tabViewController in [self managedViewControllers]) {
+     auto screenView = static_cast<RNSTabsScreenViewController *>(tabViewController).tabScreenComponentView;
+     if (!screenView.tabBarItemNeedsA11yUpdate) {
+       continue;
+@@ -633,7 +812,7 @@ - (nullable RNSTabsScreenViewController *)findChildViewControllerForKey:(nullabl
+   if (screenKey == nil) {
+     return nil;
+   }
+-  for (UIViewController *viewController in self.viewControllers) {
++  for (UIViewController *viewController in [self managedViewControllers]) {
+     RCTAssert([viewController isKindOfClass:RNSTabsScreenViewController.class],
+               @"[RNScreens] Unexpected type of controller: %@",
+               viewController.class);

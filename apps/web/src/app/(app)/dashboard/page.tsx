@@ -357,8 +357,8 @@ function SavingsGoalCard() {
       <div className="mt-2 flex items-center justify-between text-xs text-gray-400">
         <span>
           {store.hasMonthOverride
-            ? "Overriding your default for this month"
-            : `Using your ${store.defaultSavingsPercent}% default`}
+            ? `Overriding your ${store.year} goal for this month`
+            : `Using your ${store.year} goal of ${store.savingsGoal}%`}
         </span>
         {store.hasMonthOverride && (
           <button

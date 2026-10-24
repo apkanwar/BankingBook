@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { formatCAD } from '@bankingbook/ui';
 
@@ -9,6 +9,9 @@ import { GlassIconButton, GlassSurface, DARK_TINT } from '@/components/glass';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { ExpenseFormModal } from '@/components/ExpenseFormModal';
 import { useStore, categoryColor, type ExpenseRow } from '@/lib/store';
+import { useLayout } from '@/lib/layout';
+import { barButton } from '@/lib/native-header';
+import { useSectionStack } from '@/lib/section-stack';
 
 // The sort chip cycles through these in order.
 type Sort = 'newest' | 'oldest' | 'highest' | 'lowest';
@@ -21,6 +24,7 @@ const SORT_LABEL: Record<Sort, string> = {
 };
 
 export default function Expenses() {
+  useSectionStack();
   const store = useStore();
   const router = useRouter();
   const [edit, setEdit] = useState<ExpenseRow | null>(null);
@@ -67,6 +71,24 @@ export default function Expenses() {
 
   const toggleAll = () =>
     setSelected(allSelected ? new Set() : new Set(filtered.map((r) => r.id)));
+
+  // Folded and in open landscape, the select controls are native buttons in
+  // iOS 27.1's vertical bar (see budget/_layout).
+  const { nativeBack: nativeSelect } = useLayout();
+  const selectItems =
+    rows.length === 0
+      ? []
+      : !selecting
+        ? [barButton('Select', 'checkmark.circle', () => setSelecting(true))]
+        : [
+            barButton('Done', 'xmark', exitSelect),
+            barButton(
+              allSelected ? 'Deselect All' : 'Select All',
+              allSelected ? 'checkmark.circle.fill' : 'checklist',
+              toggleAll,
+            ),
+            barButton('Delete', 'trash', deleteSelected, { disabled: selected.size === 0 }),
+          ];
 
   const selectControls =
     rows.length === 0 ? null : !selecting ? (
@@ -115,7 +137,15 @@ export default function Expenses() {
 
   return (
     <Screen>
-      <DetailHeader title="Expenses" onBack={() => router.back()} right={selectControls} />
+      {nativeSelect ? (
+        <Stack.Screen options={{ unstable_headerRightItems: () => selectItems }} />
+      ) : null}
+      <DetailHeader
+        title="Expenses"
+        onBack={() => router.back()}
+        right={nativeSelect ? null : selectControls}
+        hideBackWithSidebar
+      />
       <MonthSwitcher />
 
       <Text className="text-lg text-black text-center">

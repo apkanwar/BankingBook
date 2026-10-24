@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
 
+import { SUPPORTED_ORIENTATIONS } from '@/lib/layout';
+
 type Mode = 'date' | 'month';
 
 const pad = (n: number) => String(n).padStart(2, '0');
@@ -86,7 +88,13 @@ function LegacyDateField({ value, onChange, mode = 'date', placeholder = 'Select
       ) : null}
 
       {Platform.OS === 'ios' ? (
-        <Modal visible={show} transparent animationType="slide" onRequestClose={() => setShow(false)}>
+        <Modal
+          visible={show}
+          transparent
+          animationType="slide"
+          supportedOrientations={SUPPORTED_ORIENTATIONS}
+          onRequestClose={() => setShow(false)}
+        >
           <Pressable className="flex-1 justify-end bg-black/40" onPress={() => setShow(false)}>
             <Pressable className="rounded-t-3xl bg-white p-4 pb-8" onPress={() => {}}>
               <View className="mb-2 flex-row justify-between">
@@ -107,6 +115,9 @@ function LegacyDateField({ value, onChange, mode = 'date', placeholder = 'Select
                 value={temp}
                 mode="date"
                 display="spinner"
+                // The folded iPhone Duo runs its window dark (vertical-bar
+                // module); this sits on a white sheet either way.
+                themeVariant="light"
                 onChange={(_event, d) => {
                   if (d) setTemp(d);
                 }}

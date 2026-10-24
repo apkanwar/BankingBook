@@ -7,8 +7,10 @@ import { Card, DetailHeader, EmptyText, Screen } from '@/components/ui';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { IncomeFormModal } from '@/components/IncomeFormModal';
 import { useStore, type Income as IncomeRow } from '@/lib/store';
+import { useSectionStack } from '@/lib/section-stack';
 
 export default function Income() {
+  useSectionStack();
   const store = useStore();
   const router = useRouter();
   const [edit, setEdit] = useState<IncomeRow | null>(null);
@@ -18,7 +20,7 @@ export default function Income() {
 
   return (
     <Screen>
-      <DetailHeader title="Income" onBack={() => router.back()} />
+      <DetailHeader title="Income" onBack={() => router.back()} hideBackWithSidebar />
       <MonthSwitcher />
       <Text className="text-sm text-gray-500">{formatCAD(total)} this month</Text>
 

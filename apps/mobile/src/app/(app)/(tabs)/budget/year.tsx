@@ -3,13 +3,15 @@ import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { formatCAD, formatPercent } from '@bankingbook/ui';
 
-import { Card, DetailHeader, EmptyText, Screen, StatCard } from '@/components/ui';
+import { Card, DetailHeader, EmptyText, Grid, Screen, StatCard } from '@/components/ui';
 import { DonutChart, BarChart, Legend } from '@/components/charts';
 import { CategoryTrendChart } from '@/components/CategoryTrendChart';
 import { ExpenseLookup } from '@/components/ExpenseLookup';
 import { useStore, categoryColor } from '@/lib/store';
+import { useSectionStack } from '@/lib/section-stack';
 
 export default function Yearly() {
+  useSectionStack();
   const store = useStore();
   const router = useRouter();
   const { totals, categoryTotals, monthly } = store.yearSummary;
@@ -38,7 +40,7 @@ export default function Yearly() {
 
   return (
     <Screen>
-      <DetailHeader title="Yearly" onBack={() => router.back()} />
+      <DetailHeader title="Yearly" onBack={() => router.back()} hideBackWithSidebar />
       <View className="flex-row items-center justify-between rounded-xl border border-gray-200 bg-white px-2 py-1.5">
         <Pressable onPress={() => store.setYear(store.year - 1)} hitSlop={10} className="p-1">
           <Ionicons name="chevron-back" size={20} color="#6b7280" />
@@ -71,11 +73,9 @@ export default function Yearly() {
         </Card>
       ) : (
         <>
-          <View className="flex-row gap-4">
+          <Grid columns={{ compact: 2, wide: 4 }}>
             <StatCard label="Income" value={formatCAD(totals.income)} tone="info" />
             <StatCard label="Saved" value={formatCAD(totals.savings)} tone="good" />
-          </View>
-          <View className="flex-row gap-4">
             <StatCard label="Spent" value={formatCAD(totals.expenses)} tone="bad" />
             <StatCard
               label="Savings Rate"
@@ -83,7 +83,7 @@ export default function Yearly() {
               tone="good"
               sub={`spent ${formatPercent(expenseRate)}`}
             />
-          </View>
+          </Grid>
 
           <Card title="Expenses by Category">
             {donut.length === 0 ? (

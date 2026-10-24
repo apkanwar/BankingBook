@@ -55,7 +55,7 @@ export function AddFab() {
         <View
           style={{
             position: 'absolute',
-            right: 16,
+            right: insets.right + 16,
             bottom: insets.bottom + 150,
             width: 210,
             zIndex: 21,
@@ -71,7 +71,7 @@ export function AddFab() {
       ) : null}
 
       <View
-        style={{ position: 'absolute', right: 16, bottom: insets.bottom + 100, zIndex: 22 }}
+        style={{ position: 'absolute', right: insets.right + 16, bottom: insets.bottom + 100, zIndex: 22 }}
       >
         {HAS_EXPO_UI ? (
           <Host matchContents>

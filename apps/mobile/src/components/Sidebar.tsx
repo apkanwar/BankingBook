@@ -1,0 +1,199 @@
+import { useState, type ReactNode } from 'react';
+import { Image, Pressable, Text, View } from 'react-native';
+import { router, usePathname, type Href } from 'expo-router';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+
+import { Avatar } from './Avatar';
+import { Badge } from './ui';
+import { useLayout } from '@/lib/layout';
+import { useStore } from '@/lib/store';
+
+type IconName = keyof typeof Ionicons.glyphMap;
+
+// Mirrors the web app's Sidebar NAV (apps/web/src/components/Sidebar.tsx);
+// icons match the Details menu cards.
+const NAV: { href: Href & string; label: string; icon: IconName; badge?: string }[] = [
+  { href: '/', label: 'Dashboard', icon: 'home-outline' },
+  { href: '/budget/income', label: 'Income', icon: 'wallet-outline' },
+  { href: '/budget/expenses', label: 'Expenses', icon: 'receipt-outline' },
+  { href: '/budget/plans', label: 'Payment Plans', icon: 'flag-outline' },
+  { href: '/budget/targets', label: 'Budget Targets', icon: 'speedometer-outline' },
+  { href: '/budget/year', label: 'Yearly', icon: 'calendar-outline' },
+];
+
+// Modal routes (opened over a section) that shouldn't clear its highlight.
+const MODAL_ROUTES = ['/add-menu', '/quick-action', '/profile', '/notifications'];
+
+function isActive(pathname: string, href: string) {
+  return href === '/' ? pathname === '/' : pathname.startsWith(href);
+}
+
+/** Jump to a section, keeping the Details menu underneath so rotating back to
+ *  the tab bar still has a working back button. The sections trim the stack
+ *  back to [menu, section] themselves (lib/section-stack). */
+function goSection(pathname: string, href: Href & string) {
+  if (pathname === href) return;
+  if (href === '/') router.navigate('/');
+  else router.navigate(href, { withAnchor: true });
+}
+
+function NavRow({
+  label,
+  icon,
+  badge,
+  active,
+  rail,
+  onPress,
+  trailing,
+}: {
+  label: string;
+  icon: ReactNode;
+  badge?: string;
+  active?: boolean;
+  /** Icons only; the label is kept for VoiceOver. */
+  rail?: boolean;
+  onPress: () => void;
+  trailing?: ReactNode;
+}) {
+  if (rail) {
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        accessibilityState={{ selected: !!active }}
+        // A style object, not a function: NativeWind's Pressable wrapper drops
+        // function styles.
+        className="active:opacity-70"
+        style={{
+          width: 48,
+          height: 44,
+          alignSelf: 'center',
+          alignItems: 'center',
+          justifyContent: 'center',
+          borderRadius: 12,
+          backgroundColor: active ? '#fffbeb' : 'transparent', // amber-50
+        }}
+      >
+        {icon}
+        {trailing}
+      </Pressable>
+    );
+  }
+  return (
+    <Pressable
+      onPress={onPress}
+      className={`flex-row items-center gap-3 rounded-lg px-3 py-2 active:opacity-70 ${active ? 'bg-amber-50' : ''}`}
+    >
+      {icon}
+      <Text
+        className={`flex-1 text-sm font-medium ${active ? 'text-amber-700' : 'text-gray-600'}`}
+        numberOfLines={1}
+      >
+        {label}
+      </Text>
+      {badge ? <Badge label={badge} /> : null}
+      {trailing}
+    </Pressable>
+  );
+}
+
+function NavIcon({ name, active, rail }: { name: IconName; active?: boolean; rail?: boolean }) {
+  return <Ionicons name={name} size={rail ? 22 : 18} color={active ? '#b45309' : '#4b5563'} />;
+}
+
+/** Web-style navigation for the iPhone Duo's open screen, in place of the tab
+ *  bar: the full sidebar in landscape, icons only (a rail) in portrait. The
+ *  "+" sits apart from it (SidebarAddButton). */
+export function Sidebar() {
+  const current = usePathname();
+  const [pathname, setPathname] = useState(current);
+  if (current !== pathname && !MODAL_ROUTES.some((r) => current.startsWith(r))) {
+    setPathname(current);
+  }
+  const store = useStore();
+  const { rail, sidebarWidth } = useLayout();
+  const unread = store.unreadCount;
+
+  return (
+    <SafeAreaView
+      edges={['top', 'bottom', 'left']}
+      className="border-r border-gray-200 bg-white"
+      style={{ width: sidebarWidth }}
+    >
+      {/* Clears the display's rounded top-left corner (the top inset is 0 in
+          landscape) and centers the logo level with page titles and the clock. */}
+      {rail ? (
+        // The icon artwork has built-in padding, so it's drawn larger than 36pt.
+        <View style={{ alignItems: 'center', paddingTop: 12, paddingBottom: 12 }}>
+          <Image
+            source={require('../../assets/images/appIcon.png')}
+            style={{ width: 56, height: 56 }}
+            accessibilityLabel="Banking Book"
+          />
+        </View>
+      ) : (
+        <View style={{ paddingHorizontal: 24, paddingTop: 27, paddingBottom: 24 }}>
+          <Image
+            source={require('../../assets/images/logo.png')}
+            style={{ width: 120, height: 27 }}
+            resizeMode="contain"
+          />
+        </View>
+      )}
+
+      <View style={{ flex: 1, gap: rail ? 8 : 4, paddingHorizontal: rail ? 0 : 12 }}>
+        {NAV.map((item) => {
+          const active = isActive(pathname, item.href);
+          return (
+            <NavRow
+              key={item.href}
+              label={item.label}
+              icon={<NavIcon name={item.icon} active={active} rail={rail} />}
+              badge={item.badge}
+              active={active}
+              rail={rail}
+              onPress={() => goSection(pathname, item.href)}
+            />
+          );
+        })}
+      </View>
+
+      {/* Profile's row centers level with the "+" beside it. */}
+      <View style={{ gap: rail ? 8 : 4, paddingBottom: 16, paddingHorizontal: rail ? 0 : 12 }}>
+        <NavRow
+          label={unread > 0 ? `Notifications, ${unread} unread` : 'Notifications'}
+          icon={<NavIcon name="notifications-outline" rail={rail} />}
+          rail={rail}
+          onPress={() => router.push('/notifications')}
+          trailing={
+            unread === 0 ? null : rail ? (
+              <View
+                style={{
+                  position: 'absolute',
+                  right: 10,
+                  top: 8,
+                  width: 10,
+                  height: 10,
+                  borderRadius: 5,
+                  backgroundColor: '#ef4444', // red-500
+                }}
+              />
+            ) : (
+              <View className="h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1">
+                <Text className="text-[11px] font-bold text-white">{unread}</Text>
+              </View>
+            )
+          }
+        />
+        <NavRow
+          label="Profile"
+          icon={store.user ? <Avatar name={store.user.avatar} size={rail ? 28 : 24} /> : null}
+          rail={rail}
+          onPress={() => router.push('/profile')}
+        />
+      </View>
+    </SafeAreaView>
+  );
+}

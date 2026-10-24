@@ -9,6 +9,7 @@ import { ExpenseFormModal } from '@/components/ExpenseFormModal';
 import { IncomeFormModal } from '@/components/IncomeFormModal';
 import { PlanFormModal } from '@/components/PlanModals';
 import { ImportSheet } from '@/components/ImportSheet';
+import { useLayout } from '@/lib/layout';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 type Kind = 'expense' | 'income' | 'plan' | 'import' | null;
@@ -27,11 +28,15 @@ function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPr
 
 export default function AddModal() {
   const insets = useSafeAreaInsets();
-  // `kind` param (home-screen quick actions deep-link here) skips the menu
-  // and opens that form directly.
+  const { inStrip, addButton, besideAdd } = useLayout();
+  // `kind` param (home-screen quick actions and the native "+" menus link here)
+  // skips the menu and opens that form directly.
   const params = useLocalSearchParams<{ kind?: string }>();
   const [kind, setKind] = useState<Kind>(
-    params.kind === 'expense' || params.kind === 'income' || params.kind === 'plan'
+    params.kind === 'expense' ||
+      params.kind === 'income' ||
+      params.kind === 'plan' ||
+      params.kind === 'import'
       ? params.kind
       : null,
   );
@@ -42,10 +47,14 @@ export default function AddModal() {
   if (kind === 'plan') return <PlanFormModal visible onClose={close} />;
   if (kind === 'import') return <ImportSheet visible onClose={close} />;
 
-  // The options menu, anchored above the + (search) tab at the bottom-right.
+  // The options menu, anchored above the + (search) tab at the bottom-right,
+  // or on the iPhone Duo beside its + on the side, bottoms aligned.
+  const anchor = inStrip
+    ? { right: besideAdd, bottom: addButton.bottom }
+    : { right: insets.right + 12, bottom: insets.bottom + 72 };
   return (
     <Pressable className="flex-1" onPress={close}>
-      <View style={{ position: 'absolute', right: 12, bottom: insets.bottom + 72 }}>
+      <View style={{ position: 'absolute', ...anchor }}>
         <Pressable onPress={() => {}}>
           <GlassSurface colorScheme="dark" tintColor={DARK_TINT} style={{ borderRadius: 22, width: 220 }}>
             <View className="p-1.5">

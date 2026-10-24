@@ -240,7 +240,7 @@ export function ImportSheet({
         </View>
       ) : status === 'loading' ? (
         <View className="py-8">
-          <ActivityIndicator />
+          <ActivityIndicator color="#374151" />
         </View>
       ) : (
         <View className="gap-3">

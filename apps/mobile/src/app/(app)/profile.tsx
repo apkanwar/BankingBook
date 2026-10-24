@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { AVATAR_PRESETS } from '@bankingbook/core';
 
@@ -9,15 +9,104 @@ import { Avatar } from '@/components/Avatar';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { MerchantRulesCard } from '@/components/MerchantRulesCard';
 import { useAuth } from '@/lib/auth';
+import { useLayout } from '@/lib/layout';
+import { barButton } from '@/lib/native-header';
 import { useStore } from '@/lib/store';
+
+/** Picker avatars: 4 a row, as large as 60pt while keeping 20pt of space
+ *  around each (the folded iPhone Duo's sheet is narrow once it clears the
+ *  vertical bar), and never below 44pt. The 2pt selection ring is extra. */
+const AVATAR_COLUMNS = 4;
+const AVATAR_MAX = 60;
+const AVATAR_MIN = 44;
+const AVATAR_GAP = 20;
+/** Widest the grid gets, so a wide sheet (open iPhone Duo) doesn't spread the
+ *  4 columns apart: about 40pt between full-size avatars. */
+const AVATAR_GRID_MAX = AVATAR_COLUMNS * (AVATAR_MAX + 40);
+
+/** Small gray square button, as used by the savings goal steppers. */
+function StepButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+}: {
+  icon: keyof typeof Ionicons.glyphMap;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityLabel={label}
+      className={`h-10 w-10 items-center justify-center rounded-lg bg-gray-100 active:opacity-70 ${disabled ? 'opacity-40' : ''}`}
+    >
+      <Ionicons name={icon} size={20} color="#374151" />
+    </Pressable>
+  );
+}
+
+/**
+ * Each year keeps its own savings goal, so setting next year's never changes
+ * the rate this year's numbers were calculated with. Opens on the year being
+ * viewed; a year without a goal shows the one it carries over.
+ */
+function YearlySavingsGoal() {
+  const store = useStore();
+  const [goalYear, setGoalYear] = useState(store.year);
+  const minYear = Math.min(...store.availableYears);
+  const maxYear = Math.max(...store.availableYears, new Date().getFullYear() + 1);
+  const pct = store.savingsGoalForYear(goalYear);
+  const set = (p: number) => store.setSavingsGoalForYear(goalYear, Math.max(0, Math.min(90, p)));
+
+  return (
+    <Card title="Yearly Savings Goal">
+      <View className="mb-3 flex-row items-center gap-3">
+        <StepButton
+          icon="chevron-back"
+          label="Previous year"
+          disabled={goalYear <= minYear}
+          onPress={() => setGoalYear(goalYear - 1)}
+        />
+        <Text className="flex-1 text-center text-base font-semibold text-gray-900">{goalYear}</Text>
+        <StepButton
+          icon="chevron-forward"
+          label="Next year"
+          disabled={goalYear >= maxYear}
+          onPress={() => setGoalYear(goalYear + 1)}
+        />
+      </View>
+      <View className="flex-row items-center gap-3">
+        <StepButton icon="remove" label="Decrease goal" onPress={() => set(pct - 5)} />
+        <Text className="flex-1 text-center text-2xl font-semibold text-emerald-600">{pct}%</Text>
+        <StepButton icon="add" label="Increase goal" onPress={() => set(pct + 5)} />
+      </View>
+      <Text className="mt-2 text-xs text-gray-400">
+        Applied to {goalYear} months where you haven&apos;t set a custom goal, and the target for{' '}
+        {goalYear}&apos;s savings catch-up.
+      </Text>
+    </Card>
+  );
+}
 
 export default function Profile() {
   const store = useStore();
+  const { nativeBack } = useLayout();
   const { signOut, deleteAccount } = useAuth();
   const user = store.user;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
+  const [pickerWidth, setPickerWidth] = useState(0);
+  const avatarSize =
+    pickerWidth === 0
+      ? AVATAR_MAX
+      : Math.max(
+          AVATAR_MIN,
+          Math.min(AVATAR_MAX, pickerWidth / AVATAR_COLUMNS - AVATAR_GAP - 4),
+        );
 
   // Account deletion is required by Apple (guideline 5.1.1(v)); Android/web are
   // out of scope, so the entry point is gated to iOS.
@@ -46,10 +135,29 @@ export default function Profile() {
 
   return (
     <Screen modal>
+      {/* In the vertical bar beside the native ✕, where it exists. */}
+      {nativeBack ? (
+        <Stack.Screen
+          options={{
+            unstable_headerRightItems: () => [
+              barButton('Edit Profile', 'pencil', () => setPickerOpen(true)),
+            ],
+          }}
+        />
+      ) : null}
       <View className="flex-row items-center">
-        <GlassCloseButton onPress={() => router.back()} />
+        {/* A native ✕ replaces it in the vertical bar (see (app)/_layout). */}
+        {nativeBack ? (
+          <View className="w-10" />
+        ) : (
+          <GlassCloseButton onPress={() => router.back()} />
+        )}
         <Text className="flex-1 text-center text-2xl font-bold text-gray-900">Profile</Text>
-        <GlassIconButton icon="pencil" onPress={() => setPickerOpen(true)} />
+        {nativeBack ? (
+          <View className="w-10" />
+        ) : (
+          <GlassIconButton icon="pencil" onPress={() => setPickerOpen(true)} />
+        )}
       </View>
 
       <Card>
@@ -61,28 +169,7 @@ export default function Profile() {
         </View>
       </Card>
 
-      <Card title="Default Savings Goal">
-        <View className="flex-row items-center gap-3">
-          <Pressable
-            onPress={() => store.setDefaultSavingsPercent(Math.max(0, store.defaultSavingsPercent - 5))}
-            className="h-10 w-10 items-center justify-center rounded-lg bg-gray-100 active:opacity-70"
-          >
-            <Ionicons name="remove" size={20} color="#374151" />
-          </Pressable>
-          <Text className="flex-1 text-center text-2xl font-semibold text-emerald-600">
-            {store.defaultSavingsPercent}%
-          </Text>
-          <Pressable
-            onPress={() => store.setDefaultSavingsPercent(Math.min(90, store.defaultSavingsPercent + 5))}
-            className="h-10 w-10 items-center justify-center rounded-lg bg-gray-100 active:opacity-70"
-          >
-            <Ionicons name="add" size={20} color="#374151" />
-          </Pressable>
-        </View>
-        <Text className="mt-2 text-xs text-gray-400">
-          Applied to months where you haven&apos;t set a custom goal.
-        </Text>
-      </Card>
+      <YearlySavingsGoal />
 
       <MerchantRulesCard />
 
@@ -131,19 +218,29 @@ export default function Profile() {
         onClose={() => setPickerOpen(false)}
         title="Choose Profile Picture"
       >
-        <View className="flex-row flex-wrap">
+        <View
+          className="flex-row flex-wrap"
+          style={{ width: '100%', maxWidth: AVATAR_GRID_MAX, alignSelf: 'center' }}
+          onLayout={(e) => setPickerWidth(e.nativeEvent.layout.width)}
+        >
           {AVATAR_PRESETS.map((preset) => {
             const selected = user?.avatar === preset;
             return (
-              <View key={preset} className="w-1/4 items-center py-2">
+              <View
+                key={preset}
+                className="items-center py-4"
+                style={{ width: `${100 / AVATAR_COLUMNS}%` }}
+              >
                 <Pressable
                   onPress={() => {
                     store.setAvatar(preset);
                     setPickerOpen(false);
                   }}
                   className={`rounded-full border-2 ${selected ? 'border-brand' : 'border-transparent'}`}
+                  // The current picture stands out a size up; AVATAR_GAP leaves room.
+                  style={selected ? { transform: [{ scale: 1.15 }] } : undefined}
                 >
-                  <Avatar name={preset} size={60} />
+                  <Avatar name={preset} size={avatarSize} />
                 </Pressable>
               </View>
             );

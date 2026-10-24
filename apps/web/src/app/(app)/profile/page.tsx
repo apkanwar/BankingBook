@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
-import { Trash2, ChevronDown } from "lucide-react";
+import { Trash2, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import { AVATAR_PRESETS, toAvatarPreset } from "@bankingbook/core";
 import { Card } from "@/components/Card";
 import { Combobox } from "@/components/Combobox";
@@ -68,7 +68,7 @@ export default function Profile() {
         </div>
       </Card>
 
-      <DefaultSavingsGoal />
+      <YearlySavingsGoal />
 
       <NotificationSettingsCard />
 
@@ -93,12 +93,46 @@ export default function Profile() {
  * overrides a single month — this is the fallback every month without an
  * override uses, and what the yearly savings catch-up measures against.
  */
-function DefaultSavingsGoal() {
+/**
+ * Each year keeps its own savings goal, so setting next year's never changes
+ * the rate this year's numbers were calculated with. Opens on the year being
+ * viewed; a year without a goal shows the one it carries over.
+ */
+function YearlySavingsGoal() {
   const store = useStore();
-  const pct = store.defaultSavingsPercent;
+  const [goalYear, setGoalYear] = useState(store.year);
+  const minYear = Math.min(...store.availableYears);
+  const maxYear = Math.max(
+    ...store.availableYears,
+    new Date().getFullYear() + 1,
+  );
+  const pct = store.savingsGoalForYear(goalYear);
   const overrideMonths = store.savingsOverrideMonths;
+  const stepClass =
+    "rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent";
   return (
-    <Card title="Default Savings Goal">
+    <Card title="Yearly Savings Goal">
+      <div className="mb-3 flex items-center justify-center gap-4">
+        <button
+          onClick={() => setGoalYear(goalYear - 1)}
+          disabled={goalYear <= minYear}
+          className={stepClass}
+          aria-label="Previous year"
+        >
+          <ChevronLeft className="h-4 w-4" />
+        </button>
+        <span className="min-w-14 text-center text-base font-semibold tabular-nums">
+          {goalYear}
+        </span>
+        <button
+          onClick={() => setGoalYear(goalYear + 1)}
+          disabled={goalYear >= maxYear}
+          className={stepClass}
+          aria-label="Next year"
+        >
+          <ChevronRight className="h-4 w-4" />
+        </button>
+      </div>
       <div className="flex items-center gap-4">
         <input
           type="range"
@@ -106,18 +140,21 @@ function DefaultSavingsGoal() {
           max={90}
           step={5}
           value={pct}
-          onChange={(e) => store.setDefaultSavingsPercent(Number(e.target.value))}
+          onChange={(e) =>
+            store.setSavingsGoalForYear(goalYear, Number(e.target.value))
+          }
           className="flex-1 accent-emerald-500"
-          aria-label="Default savings goal"
+          aria-label={`${goalYear} savings goal`}
         />
         <span className="min-w-12 shrink-0 whitespace-nowrap text-right text-xl font-semibold tabular-nums text-emerald-600">
           {Number.isInteger(pct) ? pct : pct.toFixed(2)}%
         </span>
       </div>
       <p className="mt-2 text-xs text-gray-400">
-        Applied to months where you haven&apos;t set a custom goal, and used as
-        the yearly target for savings catch-up.
-        {overrideMonths > 0 &&
+        Applied to {goalYear} months where you haven&apos;t set a custom goal,
+        and the target for {goalYear}&apos;s savings catch-up.
+        {goalYear === store.year &&
+          overrideMonths > 0 &&
           ` ${overrideMonths} month${overrideMonths === 1 ? "" : "s"} currently override it.`}
       </p>
     </Card>

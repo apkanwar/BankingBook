@@ -2,8 +2,8 @@
   "expo": {
     "name": "Banking Book",
     "slug": "bankingbook",
-    "version": "2.2.0",
-    "orientation": "portrait",
+    "version": "3.0.0",
+    "orientation": "default",
     "icon": "./assets/images/appIcon.png",
     "scheme": "bankingbook",
     "userInterfaceStyle": "automatic",
@@ -40,6 +40,8 @@
       "@react-native-community/datetimepicker",
       "expo-apple-authentication",
       "./plugins/withSiriAddExpense",
+      "./plugins/withPodsDeploymentTarget",
+      "./plugins/withSceneDelegate",
       [
         "expo-quick-actions",
         {

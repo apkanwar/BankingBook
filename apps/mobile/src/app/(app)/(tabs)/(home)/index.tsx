@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { activePlanOrder, monthSummary, planAsOf } from '@bankingbook/core';
 import { formatCAD, formatPercent } from '@bankingbook/ui';
 
-import { Card, EmptyText, ProgressBar, Screen, StatCard } from '@/components/ui';
+import { Card, EmptyText, Grid, ProgressBar, Screen, StatCard } from '@/components/ui';
 import { DonutChart, Legend } from '@/components/charts';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { AppHeader } from '@/components/AppHeader';
@@ -86,7 +86,7 @@ export default function Dashboard() {
       <AppHeader title="Home" />
       <MonthSwitcher />
 
-      <View className="flex-row gap-4">
+      <Grid columns={{ compact: 2, wide: 4 }}>
         <StatCard
           label="Spendable Left"
           value={formatCAD(summary.spendableLeft)}
@@ -94,8 +94,6 @@ export default function Dashboard() {
           sub={`of ${formatCAD(summary.expenseBudget)}`}
         />
         <StatCard label="Income" value={formatCAD(income)} tone="info" />
-      </View>
-      <View className="flex-row gap-4">
         {/* Savings go negative when a month spends past its income — real
             dissaving, and it shouldn't be printed in green. */}
         <StatCard
@@ -109,7 +107,7 @@ export default function Dashboard() {
           value={formatPercent(summary.savingsRate)}
           tone={summary.savingsRate >= 0 ? 'good' : 'bad'}
         />
-      </View>
+      </Grid>
 
       <QuickActionsCard spendableLeft={summary.spendableLeft} />
 
@@ -246,8 +244,8 @@ function SavingsControl() {
       <View className="mt-2 flex-row items-center justify-between">
         <Text className="text-xs text-gray-400">
           {store.hasMonthOverride
-            ? 'Overriding your default this month'
-            : `Using your ${store.defaultSavingsPercent}% default`}
+            ? `Overriding your ${store.year} goal this month`
+            : `Using your ${store.year} goal of ${store.savingsGoal}%`}
         </Text>
         {store.hasMonthOverride ? (
           <Pressable onPress={() => store.setMonthSavingsOverride(null)}>

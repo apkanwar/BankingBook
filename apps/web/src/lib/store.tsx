@@ -15,11 +15,14 @@ import {
   monthSummary,
   round2,
   savingsCatchUp as computeCatchUp,
+  savingsGoalForYear as resolveYearGoal,
+  withPinnedYear,
   smartTargets as computeSmartTargets,
   spreadOverMonths,
   streakStats,
   toAvatarPreset,
   type CatchUpResult,
+  type YearlySavingsGoals,
   type CategoryGoal as EngineGoal,
   type MonthSpend,
   type PlanPayoffCommitment,
@@ -51,7 +54,6 @@ import {
   pMarkNotificationsRead,
   pMonthOverride,
   pNewSeries,
-  pProfilePercent,
   pRevision,
   pUpdateExpense,
   pUpdatePlanPayment,
@@ -317,8 +319,11 @@ export interface Store {
   quickActions: QuickAction[];
   setQuickActions: (list: QuickAction[]) => void;
 
-  defaultSavingsPercent: number;
-  setDefaultSavingsPercent: (p: number) => void;
+  /** The savings goal % for the selected year (months without an override). */
+  savingsGoal: number;
+  /** A year's savings goal: its own, else carried over from the last year set. */
+  savingsGoalForYear: (year: number) => number;
+  setSavingsGoalForYear: (year: number, p: number) => void;
   savingsPercentForMonth: number;
   setMonthSavingsOverride: (p: number | null) => void;
   hasMonthOverride: boolean;
@@ -442,7 +447,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
   const [yearToDate, setYearToDate] = useState(true);
-  const [defaultSavingsPercent, setDefaultSavingsPercent] = useState(50);
+  const [yearlyGoals, setYearlyGoals] = useState<YearlySavingsGoals>({});
+  /** profiles.default_savings_percent: only the fallback for years before the
+   *  first yearly goal now (see migration 0018). */
+  const [legacyDefault, setLegacyDefault] = useState(50);
   const [merchantRules, setMerchantRules] = useState<MerchantRule[]>([]);
   const [quickActions, setQuickActions] = useState<QuickAction[]>([]);
   const [savingsOverrides, setSavingsOverrides] = useState<
@@ -500,7 +508,22 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setCategories(cats);
 
       if (raw.profile) {
-        setDefaultSavingsPercent(Number(raw.profile.default_savings_percent));
+        const legacy = Number(raw.profile.default_savings_percent);
+        const goals: YearlySavingsGoals = {};
+        for (const [y, v] of Object.entries(
+          raw.profile.yearly_savings_goals ?? {},
+        ))
+          goals[y] = Number(v);
+        // Pin the year under way to the goal it resolves to (carried over from
+        // the last year set), so later edits to earlier years can't reach it.
+        // Only once the column exists (migration 0018).
+        const pinned = withPinnedYear(goals, new Date().getFullYear(), legacy);
+        if (pinned !== goals && raw.profile.yearly_savings_goals !== undefined)
+          pUpdateProfile(supabase, raw.userId, {
+            yearly_savings_goals: pinned,
+          });
+        setLegacyDefault(legacy);
+        setYearlyGoals(pinned);
         setMerchantRules(raw.profile.merchant_rules ?? []);
         // `?? []` also covers the pre-0016 profile, where the column is absent.
         setQuickActions((raw.profile.quick_actions ?? []) as QuickAction[]);
@@ -711,9 +734,15 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     const availableYears: number[] = [];
     for (let y = minYear; y <= maxYear; y++) availableYears.push(y);
 
+    // A month's savings %: its own override, else its year's goal.
+    const goalFor = (y: number) =>
+      resolveYearGoal(yearlyGoals, y, legacyDefault);
+    const pctForMonth = (mk: string) =>
+      savingsOverrides[mk] ?? goalFor(Number(mk.slice(0, 4)));
+    const savingsGoal = goalFor(year);
+
     const hasMonthOverride = monthKey in savingsOverrides;
-    const savingsPercentForMonth =
-      savingsOverrides[monthKey] ?? defaultSavingsPercent;
+    const savingsPercentForMonth = pctForMonth(monthKey);
 
     const monthIncomes: Income[] = incomeSeries.flatMap((s) => {
       const r = resolve(s.revisions, monthKey);
@@ -853,7 +882,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       const rows = expenseRowsForMonth(mk);
       const exp = rows.reduce((s, r) => s + r.amount, 0);
       if (inc === 0 && exp === 0) continue;
-      const pct = savingsOverrides[mk] ?? defaultSavingsPercent;
+      const pct = pctForMonth(mk);
       const s = monthSummary({
         income: inc,
         expenses: exp,
@@ -986,7 +1015,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         income: incomeForMonth(mk),
         expenses: 0,
         explicitSavings: 0,
-        savingsPercent: savingsOverrides[mk] ?? defaultSavingsPercent,
+        savingsPercent: pctForMonth(mk),
       });
       let booked = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
       for (const id of excludePlanIds) {
@@ -1106,7 +1135,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         }),
         planPayoffs: payoffCommitsForMonth(mk),
         income: incomeForMonth(mk),
-        savingsPercent: savingsOverrides[mk] ?? defaultSavingsPercent,
+        savingsPercent: pctForMonth(mk),
         goals: engineGoals,
         settings: targetSettings,
       });
@@ -1123,7 +1152,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         const inc = incomeForMonth(mk);
         const exp = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
         if (inc === 0 && exp === 0) continue;
-        const pct = savingsOverrides[mk] ?? defaultSavingsPercent;
+        const pct = pctForMonth(mk);
         const s = monthSummary({
           income: inc,
           expenses: exp,
@@ -1143,7 +1172,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         const committed = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
         remaining.push({ month: mk, projectedIncome: incomeForMonth(mk), committed });
       }
-      catchUpPlan = computeCatchUp(defaultSavingsPercent, completed, remaining);
+      catchUpPlan = computeCatchUp(goalFor(currentYear), completed, remaining);
     }
 
     const streakStatsFor = (category: string) =>
@@ -1185,14 +1214,18 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setQuickActions(list);
         if (uoid) pUpdateProfile(supabase, uoid, { quick_actions: list });
       },
-      defaultSavingsPercent,
-      setDefaultSavingsPercent: (p) => {
-        setDefaultSavingsPercent(p);
-        if (uoid) pProfilePercent(supabase, uoid, p);
+      savingsGoal,
+      savingsGoalForYear: goalFor,
+      setSavingsGoalForYear: (y, p) => {
+        const next = { ...yearlyGoals, [String(y)]: p };
+        setYearlyGoals(next);
+        if (uoid) pUpdateProfile(supabase, uoid, { yearly_savings_goals: next });
       },
       savingsPercentForMonth,
       hasMonthOverride,
-      savingsOverrideMonths: Object.keys(savingsOverrides).length,
+      savingsOverrideMonths: Object.keys(savingsOverrides).filter((mk) =>
+        mk.startsWith(`${year}-`),
+      ).length,
       setMonthSavingsOverride: (p) => {
         setSavingsOverrides((prev) => {
           const next = { ...prev };
@@ -1863,11 +1896,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           // negative, and afterwards every month matches its suggestion, which
           // is what lets the banner clear.
           //
-          // When the plan lands back on the profile default, clear the
-          // override instead of pinning an identical one — otherwise easing
-          // off just swaps one override for another and later changes to the
-          // default silently stop reaching these months.
-          if (pct === round2(defaultSavingsPercent)) {
+          // When the plan lands back on the year's goal, clear the override
+          // instead of pinning an identical one — otherwise easing off just
+          // swaps one override for another and later changes to the goal
+          // silently stop reaching these months.
+          if (pct === round2(goalFor(Number(m.month.slice(0, 4))))) {
             setSavingsOverrides((prev) => {
               const next = { ...prev };
               delete next[m.month];
@@ -1977,7 +2010,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     };
   }, [
     supabase, loading, user, merchantRules, quickActions,
-    year, month, monthKey, yearToDate, defaultSavingsPercent, savingsOverrides,
+    year, month, monthKey, yearToDate, yearlyGoals, legacyDefault, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
     targetSettings, categoryGoals, targetResults, notificationSettings,
   ]);
@@ -2001,7 +2034,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       recExpenses.map((s) => [s.id, s.endMonth, s.revisions]),
       incomeSeries.map((s) => [s.id, s.revisions]),
       savingsOverrides,
-      defaultSavingsPercent,
+      yearlyGoals,
+      legacyDefault,
       targetSettings,
       categoryGoals.map((g) => [g.category, g.kind, g.nudgePercent, g.hardFloor]),
       plans.map((p) => [
@@ -2021,7 +2055,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     value.rebalanceAutoPlans();
   }, [
     loading, oneTime, recExpenses, incomeSeries, savingsOverrides,
-    defaultSavingsPercent, targetSettings, categoryGoals, plans, value,
+    yearlyGoals, legacyDefault, targetSettings, categoryGoals, plans, value,
   ]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;

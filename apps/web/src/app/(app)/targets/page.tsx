@@ -113,16 +113,9 @@ export default function TargetsPage() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex items-center gap-2">
-          <h1 className="text-2xl font-bold tracking-tight">
-            Smart Budget Targets
-          </h1>
-          {/* leading-none so the pill hugs its text — with the default line
-              height its box sits lower than the title's optical centre. */}
-          <span className="rounded-full bg-blue-600 px-2 py-1 text-xs font-semibold uppercase leading-none tracking-wide text-white">
-            Beta
-          </span>
-        </div>
+        <h1 className="text-2xl font-bold tracking-tight">
+          Smart Budget Targets
+        </h1>
         <p className="text-sm text-gray-500">
           {MONTH_NAMES[store.month - 1]} {store.year} — targets built from{" "}
           {windowLabel}
@@ -198,7 +191,7 @@ export default function TargetsPage() {
               <>
                 you&apos;re ahead of pace. Saving{" "}
                 <strong>{suggestedNow}%</strong> for the rest of the year
-                still hits your {store.defaultSavingsPercent}% goal — down
+                still hits your {store.savingsGoal}% goal — down
                 from the {currentPct}% these months are set to, freeing{" "}
                 {formatCAD(planBudgetShift)} a month for your categories.
               </>
@@ -215,7 +208,7 @@ export default function TargetsPage() {
                       {laterRow.suggestedPercent}%
                     </strong>{" "}
                     from {monthLabel(laterRow.month)} keeps your{" "}
-                    {store.defaultSavingsPercent}% yearly goal in reach.
+                    {store.savingsGoal}% yearly goal in reach.
                   </>
                 ) : (
                   <>
@@ -227,7 +220,7 @@ export default function TargetsPage() {
             ) : behindPace > 0 ? (
               <>
                 you&apos;re <strong>{formatCAD(behindPace)}</strong> behind
-                pace on your {store.defaultSavingsPercent}% yearly goal, with{" "}
+                pace on your {store.savingsGoal}% yearly goal, with{" "}
                 {formatCAD(leftToSave)} left to save this year. Saving{" "}
                 <strong>{suggestedNow}%</strong> for the remaining months
                 gets you back on track
@@ -238,7 +231,7 @@ export default function TargetsPage() {
             ) : (
               <>
                 {formatCAD(leftToSave)} left to save to hit your{" "}
-                {store.defaultSavingsPercent}% yearly goal. Saving{" "}
+                {store.savingsGoal}% yearly goal. Saving{" "}
                 <strong>{suggestedNow}%</strong> for the remaining months
                 keeps you on track.
               </>

@@ -7,3 +7,4 @@ export * from "./quick-actions";
 export * from "./screenshot-import";
 export * from "./trends";
 export * from "./expense-lookup";
+export * from "./savings-goals";

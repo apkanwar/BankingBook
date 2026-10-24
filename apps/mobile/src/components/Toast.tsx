@@ -21,6 +21,8 @@ import {
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { useLayout } from '@/lib/layout';
+
 /** How long a toast stays up before fading out. */
 const TOAST_MS = 6000;
 
@@ -44,6 +46,7 @@ export function useToast(): ToastApi {
 
 export function ToastProvider({ children }: { children: ReactNode }) {
   const insets = useSafeAreaInsets();
+  const { inStrip, addButton, besideAdd, sidebarWidth } = useLayout();
   const [toast, setToast] = useState<ToastOptions | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [opacity] = useState(() => new Animated.Value(0));
@@ -93,10 +96,13 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           pointerEvents="box-none"
           style={{
             position: 'absolute',
-            left: 16,
-            right: 16,
-            // Clears the floating tab bar, same anchor the add menu uses.
-            bottom: insets.bottom + 72,
+            // Side insets keep it clear of landscape notches and iOS 27.1's
+            // vertical bar (iPhone Duo).
+            left: insets.left + sidebarWidth + 16,
+            right: inStrip ? besideAdd : insets.right + 16,
+            // Clears the floating tab bar, same anchor the add menu uses; on
+            // the Duo it sits level with, and beside, its + on the side.
+            bottom: inStrip ? addButton.bottom : insets.bottom + 72,
             opacity,
           }}
         >

@@ -1,5 +1,7 @@
 import {
+  Children,
   createContext,
+  isValidElement,
   useCallback,
   useContext,
   useEffect,
@@ -26,10 +28,18 @@ import {
   useWindowDimensions,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 
 import { GlassIconButton } from './glass';
+import {
+  DUO_BOTTOM_GAP,
+  pick,
+  SIDEBAR_TITLE_TOP,
+  SUPPORTED_ORIENTATIONS,
+  useLayout,
+  type Responsive,
+} from '@/lib/layout';
 
 // iOS auto-scrolls focused inputs above the keyboard via the ScrollView's
 // `automaticallyAdjustKeyboardInsets`; Android has no equivalent, so inputs near
@@ -52,6 +62,12 @@ export function Screen({
   const kbHeight = useRef(0);
   const focusedNode = useRef<TextInput | null>(null);
   const [kbPad, setKbPad] = useState(0);
+  const { chrome, inStrip, insets, nativeBack } = useLayout({ modal });
+  // Where the vertical bar exists the status bar is in it, not along the top,
+  // so there's no top inset to clear. A native header (its buttons in the bar)
+  // would still report one, to this view and through useSafeAreaInsets, so the
+  // top edge is skipped and every screen sits at the same height.
+  const noTopInset = nativeBack && !modal;
 
   const scrollNodeIntoView = useCallback((node: TextInput | null) => {
     if (Platform.OS !== 'android' || !node || kbHeight.current === 0) return;
@@ -78,6 +94,17 @@ export function Screen({
     [scrollNodeIntoView],
   );
 
+  // Under a native header iOS starts the scroll view pre-scrolled to clear
+  // the bar (before contentInsetAdjustmentBehavior="never" applies), which
+  // leaves the page 24pt low in vertical-bar mode; settle it back at the top.
+  useEffect(() => {
+    if (!noTopInset) return;
+    const frame = requestAnimationFrame(() =>
+      scrollRef.current?.scrollTo({ y: 0, animated: false }),
+    );
+    return () => cancelAnimationFrame(frame);
+  }, [noTopInset]);
+
   useEffect(() => {
     if (Platform.OS !== 'android') return;
     const show = Keyboard.addListener('keyboardDidShow', (e) => {
@@ -96,13 +123,24 @@ export function Screen({
   }, [scrollNodeIntoView]);
 
   return (
-    <SafeAreaView edges={['top']} className="flex-1 bg-gray-50">
+    // Left/right edges keep content clear of landscape insets and of iOS 27.1's
+    // vertical bar (iPhone Duo), which reserves the trailing edge. Folded, a
+    // native header (back / profile button in the vertical bar) would add its
+    // own top inset to this view, so the top comes from the window instead and
+    // every folded screen sits at the same height.
+    <SafeAreaView
+      edges={noTopInset ? ['left', 'right'] : ['top', 'left', 'right']}
+      className="flex-1 bg-gray-50"
+    >
       <FocusScrollContext.Provider value={registerFocus}>
         <ScrollView
           ref={scrollRef}
           className="flex-1"
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="interactive"
+          // Insets are handled by the SafeAreaView above; under a native
+          // header iOS would otherwise add the bar's height on top.
+          contentInsetAdjustmentBehavior="never"
           automaticallyAdjustKeyboardInsets
           onScroll={(e) => {
             offsetY.current = e.nativeEvent.contentOffset.y;
@@ -111,7 +149,23 @@ export function Screen({
           contentContainerStyle={{ paddingBottom: kbPad }}
           refreshControl={refreshControl}
         >
-          <View className={`gap-4 p-4 pb-32 ${modal ? 'pt-8' : ''}`}>{children}</View>
+          <View
+            className={`gap-4 p-4 ${modal ? 'pt-8' : ''}`}
+            style={{
+              // Clear the bottom tab bar; with the Duo's "+" in the vertical
+              // bar instead, end level with it.
+              paddingBottom: inStrip && !modal ? insets.bottom + DUO_BOTTOM_GAP : 128,
+              // Open landscape: titles line up with the sidebar logo and clock.
+              ...(chrome === 'sidebar' && !modal ? { paddingTop: SIDEBAR_TITLE_TOP } : null),
+              // A modal with a native header (its ✕ in the vertical bar) loses
+              // the bar's safe-area inset, so clear the bar from the window's.
+              // (Folded only: in open landscape the sheet is a centered card
+              // that never reaches the bar.)
+              ...(modal && chrome === 'strip' ? { paddingRight: insets.right + 16 } : null),
+            }}
+          >
+            {children}
+          </View>
         </ScrollView>
       </FocusScrollContext.Provider>
     </SafeAreaView>
@@ -153,10 +207,80 @@ export function StatCard({
       <Text className="text-xs font-medium uppercase tracking-wide text-gray-500">
         {label}
       </Text>
-      <Text className={`mt-1 text-xl font-semibold ${toneColor}`}>{value}</Text>
+      {/* Shrinks rather than wrapping when four cards share a row. */}
+      <Text
+        className={`mt-1 text-xl font-semibold ${toneColor}`}
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.75}
+      >
+        {value}
+      </Text>
       {sub ? <Text className="mt-0.5 text-xs text-gray-400">{sub}</Text> : null}
     </View>
   );
+}
+
+/** Children laid out `columns` per row for the current layout tier. Rows are
+ *  explicit (not `flex-wrap`) so a column count is exact, and the last row is
+ *  padded so its cells keep the same width as the rows above. */
+export function Grid({ columns, children }: { columns: Responsive<number>; children: ReactNode }) {
+  const { tier } = useLayout();
+  const n = pick(tier, columns);
+  const items = Children.toArray(children).filter(isValidElement);
+  if (n <= 1) return <>{items}</>;
+  const rows: ReactNode[][] = [];
+  for (let i = 0; i < items.length; i += n) rows.push(items.slice(i, i + n));
+  return (
+    <View className="gap-4">
+      {rows.map((row, r) => (
+        <View key={r} className="flex-row gap-4">
+          {row.map((item, c) => (
+            // Row direction so a child's `flex-1` (StatCard) fills the cell's
+            // width; in a column cell it would grow from a 0 height instead.
+            <View key={c} className="min-w-0 flex-1 flex-row">
+              {item}
+            </View>
+          ))}
+          {Array.from({ length: n - row.length }, (_, k) => (
+            <View key={`pad-${k}`} className="flex-1" />
+          ))}
+        </View>
+      ))}
+    </View>
+  );
+}
+
+/** Two groups of cards: stacked in order on compact screens, side by side on
+ *  wide ones. Pair only cards that are already adjacent so the compact order
+ *  never changes. A column with nothing in it gives the other the full width. */
+export function Columns({ children }: { children: [ReactNode, ReactNode] }) {
+  const { wide } = useLayout();
+  const [left, right] = children;
+  if (!wide) {
+    return (
+      <>
+        {left}
+        {right}
+      </>
+    );
+  }
+  return (
+    <View className="flex-row items-start gap-4">
+      {left}
+      {right}
+    </View>
+  );
+}
+
+/** One side of `Columns`; renders nothing when all its children are null. */
+export function Column({ children }: { children: ReactNode }) {
+  const { wide } = useLayout();
+  const items = Children.toArray(children).filter(isValidElement);
+  if (items.length === 0) return null;
+  // On compact screens the cards fall straight into Screen's `gap-4` column.
+  if (!wide) return <>{items}</>;
+  return <View className="min-w-0 flex-1 gap-4">{items}</View>;
 }
 
 export function EmptyText({ children }: { children: ReactNode }) {
@@ -193,6 +317,8 @@ export function Sheet({
   // The dim tint just appears (no slide); only the sheet slides up, so we drive
   // the slide ourselves and tell RN's Modal not to animate.
   const { height } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const { chrome } = useLayout();
   const [translateY] = useState(() => new Animated.Value(height));
   useEffect(() => {
     if (!visible) return;
@@ -223,14 +349,29 @@ export function Sheet({
   const sheetMaxHeight = keyboardHeight > 0 ? height - keyboardHeight - 24 : height * 0.88;
 
   return (
-    <RNModal visible={visible} transparent animationType="none" onRequestClose={onClose}>
+    <RNModal
+      visible={visible}
+      transparent
+      animationType="none"
+      supportedOrientations={SUPPORTED_ORIENTATIONS}
+      onRequestClose={onClose}
+    >
       <View className="flex-1 justify-end bg-black/40" style={{ paddingBottom: keyboardHeight }}>
         <Pressable className="absolute inset-0" onPress={onClose} />
         <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
           <Animated.View style={{ transform: [{ translateY }] }}>
             <Pressable
-              style={{ maxHeight: sheetMaxHeight }}
-              className="rounded-t-3xl bg-white px-8 pb-14 pt-4"
+              // Full width; the content gets even side padding wide enough to
+              // clear iOS 27.1's vertical bar, so it stays centered. Folded,
+              // that would leave the content cramped on the narrow cover
+              // screen, and the bar has nothing at the sheet's height (its tab
+              // bar is under the sheet), so the content spans the full width.
+              style={{
+                maxHeight: sheetMaxHeight,
+                paddingHorizontal:
+                  chrome === 'strip' ? 24 : 32 + Math.max(insets.left, insets.right),
+              }}
+              className="rounded-t-3xl bg-white pb-14 pt-4"
               onPress={() => {}}
             >
               <View className="mb-3 items-center">
@@ -366,18 +507,28 @@ export function DetailHeader({
   badge,
   onBack,
   right,
+  hideBackWithSidebar,
+  hideBack,
 }: {
   title: string;
   /** Small pill beside the title, e.g. "Beta". */
   badge?: string;
   onBack: () => void;
   right?: ReactNode;
+  /** For Details sections: drop the glass back button while the Duo's sidebar
+   *  shows (it reaches every section directly) and when folded (a native back
+   *  button in the vertical bar replaces it; see budget/_layout.tsx). */
+  hideBackWithSidebar?: boolean;
+  /** Drop it outright, e.g. when a native back button replaces it. */
+  hideBack?: boolean;
 }) {
+  const { sidebar, chrome } = useLayout();
+  const showBack = !hideBack && !(hideBackWithSidebar && (sidebar || chrome === 'strip'));
   // Back on the left, controls on the right, title centered as an overlay that
   // ignores touches so it never shifts as the right controls grow.
   return (
     <View className="h-10 flex-row items-center justify-between">
-      <GlassIconButton icon="chevron-back" onPress={onBack} />
+      {showBack ? <GlassIconButton icon="chevron-back" onPress={onBack} /> : <View className="w-10" />}
       {/* `absolute` is load-bearing: without it RN treats inset-0 as a zero
           offset on a normal flex child, so justify-between shoves the title
           left as soon as the right-hand controls grow (e.g. select mode). */}

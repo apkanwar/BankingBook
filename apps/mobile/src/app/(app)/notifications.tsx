@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { Alert, Pressable, Switch, Text, View } from 'react-native';
-import { router } from 'expo-router';
+import { router, Stack } from 'expo-router';
 
 import { Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { ensureNotificationPermission, useNotificationSettings } from '@/lib/reminders';
+import { useLayout } from '@/lib/layout';
+import { barButton } from '@/lib/native-header';
 import { useStore } from '@/lib/store';
 
 function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
@@ -64,15 +66,35 @@ function ToggleRow({
 
 export default function Notifications() {
   const store = useStore();
+  const { nativeBack } = useLayout();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const hasAny = store.notifications.length > 0;
 
   return (
     <Screen modal>
+      {/* In the vertical bar beside the native ✕, where it exists. */}
+      {nativeBack ? (
+        <Stack.Screen
+          options={{
+            unstable_headerRightItems: () => [
+              barButton('Notification Settings', 'gearshape', () => setSettingsOpen(true)),
+            ],
+          }}
+        />
+      ) : null}
       <View className="flex-row items-center">
-        <GlassCloseButton onPress={() => router.back()} />
+        {/* A native ✕ replaces it in the vertical bar (see (app)/_layout). */}
+        {nativeBack ? (
+          <View className="w-10" />
+        ) : (
+          <GlassCloseButton onPress={() => router.back()} />
+        )}
         <Text className="flex-1 text-center text-2xl font-bold text-gray-900">Notifications</Text>
-        <GlassIconButton icon="settings-outline" onPress={() => setSettingsOpen(true)} />
+        {nativeBack ? (
+          <View className="w-10" />
+        ) : (
+          <GlassIconButton icon="settings-outline" onPress={() => setSettingsOpen(true)} />
+        )}
       </View>
 
       <View className="mt-2 flex-row justify-between">

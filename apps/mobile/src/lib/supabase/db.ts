@@ -121,7 +121,11 @@ export interface DbQuickAction {
 
 export interface DbProfile {
   id: string;
+  /** Fallback for years before the first `yearly_savings_goals` entry; no
+   *  longer written (see migration 0018). */
   default_savings_percent: number;
+  /** Savings goal % per year ("2026" → 35); absent before migration 0018. */
+  yearly_savings_goals?: Record<string, number>;
   auto_sweep_remaining: boolean;
   avatar: string;
   merchant_rules?: DbMerchantRule[];
@@ -507,14 +511,6 @@ export function pUpdatePlanItem(
   void s.from("payment_plan_items").update(row).eq("id", id).then(log("planItem.update"));
 }
 
-export function pProfilePercent(s: Db, userId: string, percent: number) {
-  void s
-    .from("profiles")
-    .update({ default_savings_percent: percent })
-    .eq("id", userId)
-    .then(log("profile.update"));
-}
-
 export function pUpdateProfile(
   s: Db,
   userId: string,
@@ -523,6 +519,7 @@ export function pUpdateProfile(
     quick_actions?: DbQuickAction[];
     avatar?: string;
     notification_settings?: DbNotificationSettings;
+    yearly_savings_goals?: Record<string, number>;
   },
 ) {
   void s.from("profiles").update(patch).eq("id", userId).then(log("profile.update"));

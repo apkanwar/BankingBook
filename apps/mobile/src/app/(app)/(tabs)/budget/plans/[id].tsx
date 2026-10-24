@@ -11,6 +11,7 @@ import {
   DetailHeader,
   EmptyText,
   Field,
+  Grid,
   Input,
   Screen,
   StatCard,
@@ -22,6 +23,7 @@ import { ExpenseFormModal } from '@/components/ExpenseFormModal';
 import { DateField } from '@/components/DateField';
 import { DonutChart, Legend } from '@/components/charts';
 import { todayKey } from '@/lib/dates';
+import { useLayout } from '@/lib/layout';
 import {
   useStore,
   categoryColor,
@@ -34,6 +36,7 @@ export default function PlanDetail() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const store = useStore();
+  const { nativeBack } = useLayout();
 
   const plan = store.plans.find((p) => p.id === id);
 
@@ -52,7 +55,7 @@ export default function PlanDetail() {
   if (!plan) {
     return (
       <Screen>
-        <DetailHeader title="Details" onBack={() => router.back()} />
+        <DetailHeader title="Details" onBack={() => router.back()} hideBack={nativeBack} />
         <Card>
           <EmptyText>This plan no longer exists.</EmptyText>
         </Card>
@@ -128,6 +131,7 @@ export default function PlanDetail() {
         title={plan.name}
         onBack={() => router.back()}
         right={<GlassIconButton icon="trash-outline" onPress={removePlan} />}
+        hideBack={nativeBack}
       />
 
       <Text className="text-xs font-bold text-gray-900"></Text>
@@ -193,11 +197,9 @@ export default function PlanDetail() {
         </View>
       </Card>
 
-      <View className="flex-row gap-4">
+      <Grid columns={{ compact: 2, wide: 4 }}>
         <StatCard label="Costs" value={formatCAD(costsTotal)} sub={`${plan.items.length} items`} />
         <StatCard label="Trip Spend" value={formatCAD(tripSpending)} tone="info" sub={hasTrip ? `${includedTripRows.length} expenses` : 'set dates'} />
-      </View>
-      <View className="flex-row gap-4">
         <StatCard label="Real Cost" value={formatCAD(realCost)} />
         <StatCard
           label="Paid Off"
@@ -211,7 +213,7 @@ export default function PlanDetail() {
                 : `of ${formatCAD(costsTotal)}`
           }
         />
-      </View>
+      </Grid>
 
       <Card title="Real Cost by Category">
         {breakdown.length === 0 ? (

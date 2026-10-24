@@ -6,3 +6,8 @@ packages:
 ignoredBuiltDependencies:
   - sharp
   - unrs-resolver
+
+# iOS 27: split the search-role "+" tab off from the others, and keep a natively
+# set tab bar style (see the patch)
+patchedDependencies:
+  react-native-screens@4.26.2: patches/react-native-screens@4.26.2.patch
