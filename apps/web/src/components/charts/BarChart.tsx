@@ -30,7 +30,7 @@ export function BarChart({
               {formatValue(bar.value)}
             </span>
             <div
-              className="w-16 rounded-t-full transition-all"
+              className="w-16 rounded-full transition-all"
               style={{ height: barHeight, background: bar.color }}
             />
             <span className="text-xs text-gray-500">{bar.label}</span>
