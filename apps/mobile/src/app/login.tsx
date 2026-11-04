@@ -13,6 +13,7 @@ import { Ionicons } from '@expo/vector-icons';
 import Svg, { Defs, LinearGradient as SvgLinearGradient, Rect, Stop } from 'react-native-svg';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as WebBrowser from 'expo-web-browser';
+import { colors } from '@bankingbook/ui';
 
 import { useAuth } from '@/lib/auth';
 
@@ -77,7 +78,7 @@ export default function Login() {
               className="w-full flex-row items-center justify-center gap-2 rounded-[10px] bg-white px-5 py-3.5 active:bg-gray-50"
             >
               {busy !== null ? (
-                <ActivityIndicator color="#374151" />
+                <ActivityIndicator color={colors.gray[700]} />
               ) : (
                 <>
                   <Image
@@ -106,7 +107,7 @@ export default function Login() {
               disabled={busy !== null}
               className="w-full flex-row items-center justify-center gap-2 rounded-xl bg-black px-5 py-4 active:opacity-80"
             >
-              <Ionicons name="logo-apple" size={18} color="#ffffff" />
+              <Ionicons name="logo-apple" size={18} color={colors.white} />
               <Text className="text-base font-semibold text-white">Continue with Apple</Text>
             </Pressable>
           )}

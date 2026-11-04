@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, TextInput, View } from 'react-native';
 import { Stack, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { formatCAD } from '@bankingbook/ui';
+import { colors, formatCAD } from '@bankingbook/ui';
 
 import { Card, DetailHeader, EmptyText, Screen, confirmDelete } from '@/components/ui';
 import { GlassIconButton, GlassSurface, DARK_TINT } from '@/components/glass';
@@ -106,7 +106,7 @@ export default function Expenses() {
             hitSlop={4}
             className="h-10 w-9 items-center justify-center active:opacity-60"
           >
-            <Ionicons name="close" size={20} color="#ffffff" />
+            <Ionicons name="close" size={20} color={colors.white} />
           </Pressable>
           <Pressable
             onPress={toggleAll}
@@ -116,7 +116,7 @@ export default function Expenses() {
             <Ionicons
               name={allSelected ? 'checkmark-done' : 'checkmark-done-outline'}
               size={20}
-              color="#ffffff"
+              color={colors.white}
             />
           </Pressable>
           <Pressable
@@ -128,7 +128,7 @@ export default function Expenses() {
             <Ionicons
               name="trash-outline"
               size={19}
-              color={selected.size ? '#ffffff' : 'rgba(255,255,255,0.45)'}
+              color={selected.size ? colors.white : 'rgba(255,255,255,0.45)'}
             />
           </Pressable>
         </View>
@@ -158,18 +158,18 @@ export default function Expenses() {
       {rows.length > 0 ? (
         <View className="flex-row items-center gap-2">
           <View className="flex-1 flex-row items-center gap-2 rounded-full border border-gray-200 bg-white px-4">
-            <Ionicons name="search" size={16} color="#9ca3af" />
+            <Ionicons name="search" size={16} color={colors.gray[400]} />
             <TextInput
               value={search}
               onChangeText={setSearch}
               placeholder="Search expenses"
-              placeholderTextColor="#9ca3af"
+              placeholderTextColor={colors.gray[400]}
               className="flex-1 py-2.5 text-base text-gray-900"
               style={{ lineHeight: 16 }}
             />
             {search ? (
               <Pressable onPress={() => setSearch('')} hitSlop={8}>
-                <Ionicons name="close-circle" size={18} color="#d1d5db" />
+                <Ionicons name="close-circle" size={18} color={colors.gray[300]} />
               </Pressable>
             ) : null}
           </View>
@@ -179,7 +179,7 @@ export default function Expenses() {
             hitSlop={6}
             className="h-10 flex-row items-center gap-1 rounded-full border border-gray-200 bg-white px-3 active:opacity-70"
           >
-            <Ionicons name="swap-vertical" size={16} color="#6b7280" />
+            <Ionicons name="swap-vertical" size={16} color={colors.gray[500]} />
             <Text className="text-xs text-gray-600">
               {SORT_LABEL[sort]}
             </Text>
@@ -210,7 +210,7 @@ export default function Expenses() {
                     <Ionicons
                       name={isSel ? 'checkbox' : 'square-outline'}
                       size={20}
-                      color={isSel ? '#0064DE' : '#d1d5db'}
+                      color={isSel ? colors.brand.DEFAULT : colors.gray[300]}
                     />
                   ) : (
                     <View

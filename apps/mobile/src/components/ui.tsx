@@ -29,7 +29,7 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 import { GlassIconButton } from './glass';
 import {
@@ -422,7 +422,7 @@ export function Input({
   return (
     <TextInput
       ref={ref}
-      placeholderTextColor="#9ca3af"
+      placeholderTextColor={colors.gray[400]}
       textAlignVertical="center"
       className={`rounded-full border border-gray-200 px-4 py-2.5 text-base text-gray-900 ${className}`}
       style={{ includeFontPadding: false, lineHeight: 16 }}
@@ -469,19 +469,6 @@ export function Button({
       className={`items-center rounded-full px-5 py-3 active:opacity-80 ${bg} ${disabled ? 'opacity-40' : ''} ${className}`}
     >
       <Text className={`text-base font-semibold ${fg}`}>{title}</Text>
-    </Pressable>
-  );
-}
-
-/** Round "+" header button used to open add sheets. */
-export function AddButton({ onPress }: { onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      hitSlop={8}
-      className="h-9 w-9 items-center justify-center rounded-full bg-brand active:opacity-80"
-    >
-      <Ionicons name="add" size={22} color="#1f2933" />
     </Pressable>
   );
 }
@@ -549,16 +536,6 @@ export function DetailHeader({
         <View className="w-10" />
       )}
     </View>
-  );
-}
-
-/** Back chevron + label row for pushed detail screens. */
-export function BackRow({ label = 'Back', onPress }: { label?: string; onPress: () => void }) {
-  return (
-    <Pressable onPress={onPress} hitSlop={8} className="flex-row items-center gap-1 active:opacity-60">
-      <Ionicons name="chevron-back" size={20} color="#6b7280" />
-      <Text className="text-sm font-medium text-gray-500">{label}</Text>
-    </Pressable>
   );
 }
 

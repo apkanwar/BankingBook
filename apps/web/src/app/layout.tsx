@@ -21,7 +21,7 @@ export default function RootLayout({
   return (
     <html
       lang="en"
-      className={`${montserrat.variable} h-full antialiased`}
+      className={`${montserrat.variable} h-full bg-background text-ink antialiased`}
     >
       <body className="flex min-h-full flex-col">{children}</body>
     </html>

@@ -11,7 +11,6 @@ import {
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import {
-  DEFAULT_TARGET_SETTINGS,
   monthSummary,
   round2,
   savingsCatchUp as computeCatchUp,
@@ -21,8 +20,8 @@ import {
   parsePresets,
   savingsGoalForYear as resolveYearGoal,
   withPinnedYears,
-  smartTargets as computeSmartTargets,
   spreadOverMonths,
+  expectedDiscretionarySpend,
   toAvatarPreset,
   type CatchUpResult,
   type SavingsPlanAdvice,
@@ -30,11 +29,8 @@ import {
   type LookupPresetItem,
   type SavePresetResult,
   type YearlySavingsGoals,
-  type CategoryGoal as EngineGoal,
   type MonthSpend,
   type PlanPayoffCommitment,
-  type SmartTargetsResult,
-  type TargetSettings,
   cleanDescription,
   descriptionKey,
 } from "@bankingbook/core";
@@ -167,19 +163,6 @@ export type QuickAction = {
 export interface Category {
   name: string;
   color: string;
-}
-
-/** A per-category reduction/hold goal. Legacy (no UI any more); still read so
- *  the targets engine behind Auto-Plan keeps the same spending baselines. */
-export interface CategoryGoalView {
-  id: string;
-  category: string;
-  kind: "reduce" | "hold";
-  nudgePercent: number | null; // null = profile default
-  hardFloor: number | null;
-  minRetainPercent: number;
-  baselineAmount: number; // snapshot at goal creation — the ratchet anchor
-  baselineMonth: string; // YYYY-MM
 }
 
 export interface AppNotification {
@@ -364,7 +347,6 @@ export interface Store {
     amount: number;
     type: ExpenseType;
     planId?: string;
-    origin?: "manual" | "import";
     endMonth?: string | null;
     /** Returns the new row's id, so a caller that fires-and-forgets (a quick
      *  action) can still undo exactly what it just wrote. */
@@ -461,10 +443,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [categories, setCategories] = useState<Category[]>([]);
   const [descriptions, setDescriptions] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
-  const [targetSettings, setTargetSettingsState] = useState<TargetSettings>(
-    DEFAULT_TARGET_SETTINGS,
-  );
-  const [categoryGoals, setCategoryGoals] = useState<CategoryGoalView[]>([]);
   // undefined = not read from storage yet; the toast holds off until it is,
   // so an already-dismissed plan doesn't flash up on launch.
   const [dismissedAdviceKey, setDismissedAdviceKey] = useState<string | null | undefined>(
@@ -512,7 +490,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         if (seenNames.has(lower)) continue; // collapse duplicate-name categories
         seenNames.add(lower);
         idByName.set(c.name, c.id);
-        if (!c.is_archived) cats.push({ name: c.name, color: c.color });
+        cats.push({ name: c.name, color: c.color });
       }
       catIdByName.current = idByName;
       usedColors.current = new Set(cats.map((c) => c.color));
@@ -526,27 +504,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setMerchantRules(raw.profile.merchant_rules);
         setQuickActions(raw.profile.quick_actions as QuickAction[]);
         setLookupPresets(parsePresets(raw.profile.lookup_presets));
-        // Number(): numeric columns arrive as strings. 0 is meaningful for
-        // both (windowMonths 0 = year to date, a 0% nudge is valid).
-        setTargetSettingsState({
-          windowMonths: Number(raw.profile.target_window_months),
-          nudgePercent: Number(raw.profile.target_nudge_percent),
-          averageMethod: raw.profile.target_average_method,
-        });
       }
 
-      setCategoryGoals(
-        raw.categoryGoals.map((g) => ({
-          id: g.id,
-          category: g.category_id ? nameById.get(g.category_id) ?? "" : "",
-          kind: g.kind,
-          nudgePercent: g.nudge_percent != null ? Number(g.nudge_percent) : null,
-          hardFloor: g.hard_floor != null ? Number(g.hard_floor) : null,
-          minRetainPercent: Number(g.min_retain_percent),
-          baselineAmount: Number(g.baseline_amount),
-          baselineMonth: g.baseline_month.slice(0, 7),
-        })),
-      );
 
       const overrides: Record<string, number> = {};
       for (const m of raw.monthSettings) {
@@ -564,36 +523,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       const incomeS: IncomeSeries[] = [];
       const recS: RecExpSeries[] = [];
       for (const t of raw.templates) {
-        let revs = revByTemplate.get(t.id) ?? [];
-        const startMonth = t.start_date.slice(0, 7);
-        const hasStart = revs.some((r) => r.effective_month.slice(0, 7) <= startMonth);
-        if (!hasStart) {
-          // No revision at/before the start month → the series would vanish in
-          // its earlier months. Synthesize the start revision from the template
-          // anchor AND backfill it so later edits don't drop earlier months.
-          revs = [
-            {
-              id: `${t.id}-start`,
-              template_id: t.id,
-              effective_month: t.start_date,
-              is_active: t.is_active,
-              label: t.label,
-              category_id: t.category_id,
-              amount: t.amount,
-              day_of_month: t.day_of_month ?? 1,
-            },
-            ...revs,
-          ];
-          pRevision(supabase, {
-            templateId: t.id,
-            monthKey: startMonth,
-            active: t.is_active,
-            label: t.label,
-            amount: Number(t.amount),
-            day: t.day_of_month ?? 1,
-            categoryId: t.category_id,
-          });
-        }
+        const revs = revByTemplate.get(t.id) ?? [];
         if (t.type === "income") {
           incomeS.push({
             id: t.id,
@@ -935,7 +865,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     const categoryFor = (description: string) =>
       learnedCategory.get(descriptionKey(description));
 
-    /* ---- Targets engine: feeds Auto-Plan spending estimates + savings catch-up ---- */
+    /* ---- Planning: Auto-Plan spending estimates + savings catch-up ---- */
     const prevMonthKey = (mk: string) => {
       const [y, m] = mk.split("-").map(Number);
       return m === 1 ? `${y! - 1}-12` : `${y}-${pad(m! - 1)}`;
@@ -992,18 +922,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           })),
       );
 
-    const engineGoals: EngineGoal[] = categoryGoals.map((g) => ({
-      category: g.category,
-      kind: g.kind,
-      nudgePercent: g.nudgePercent,
-      hardFloor: g.hardFloor,
-      minRetainPercent: g.minRetainPercent,
-      baselineAmount: g.baselineAmount,
-      baselineMonth: g.baselineMonth,
-    }));
-
-    const computeTargetsFor = (mk: string): SmartTargetsResult =>
-      computeSmartTargets({
+    const expectedSpendFor = (mk: string): number =>
+      expectedDiscretionarySpend({
         targetMonth: mk,
         history: buildHistory(mk),
         // recurring commitments only — one-time spend isn't a commitment
@@ -1013,10 +933,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           return r ? [{ category: r.category, amount: r.amount }] : [];
         }),
         planPayoffs: payoffCommitsForMonth(mk),
-        income: incomeForMonth(mk),
-        savingsPercent: pctForMonth(mk),
-        goals: engineGoals,
-        settings: targetSettings,
       });
 
     /**
@@ -1045,11 +961,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       }
       const headroom = round2(Math.max(0, expenseBudget - booked));
 
-      const res = computeTargetsFor(mk);
-      const plannedDisc = res.targets.reduce(
-        (s, t) => s + Math.max(0, (t.suggested ?? t.committed) - t.committed),
-        0,
-      );
+      // Usual discretionary spend, less the one-time spending already booked
+      // this month.
+      const plannedDisc = expectedSpendFor(mk);
       const oneTimeSpent = oneTime
         .filter((e) => e.date.startsWith(mk))
         .reduce((s, e) => s + e.amount, 0);
@@ -1415,7 +1329,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
               categoryId,
               description: e.description,
               amount: e.amount,
-              origin: e.origin ?? "manual",
             });
         }
         return id;
@@ -1585,7 +1498,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
             userId: uoid,
             name: trimmed,
             color,
-            sortOrder: categories.length,
           });
         return cat;
       },
@@ -1887,7 +1799,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     supabase, hydrate, authId, loading, user, merchantRules, quickActions, lookupPresets,
     year, month, monthKey, yearToDate, yearlyGoals, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
-    targetSettings, categoryGoals, dismissedAdviceKey,
+    dismissedAdviceKey,
   ]);
 
   /**
@@ -1915,8 +1827,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       incomeSeries.map((s) => [s.id, s.revisions]),
       savingsOverrides,
       yearlyGoals,
-      targetSettings,
-      categoryGoals.map((g) => [g.category, g.kind, g.nudgePercent, g.hardFloor]),
       plans.map((p) => [
         p.id,
         p.autoPlan,
@@ -1934,7 +1844,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     value.rebalanceAutoPlans();
   }, [
     loading, oneTime, recExpenses, incomeSeries, savingsOverrides,
-    yearlyGoals, targetSettings, categoryGoals, plans, value,
+    yearlyGoals, plans, value,
   ]);
 
   /**

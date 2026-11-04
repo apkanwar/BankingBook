@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 import { Button, Card, Input, confirmDelete } from './ui';
 import { CategoryPicker } from './CategoryPicker';
@@ -37,7 +38,7 @@ export function MerchantRulesCard() {
             <Text className="text-sm font-medium text-gray-600">
               Your rules ({store.merchantRules.length})
             </Text>
-            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color="#9ca3af" />
+            <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={16} color={colors.gray[400]} />
           </Pressable>
           {open
             ? store.merchantRules.map((r) => (
@@ -57,7 +58,7 @@ export function MerchantRulesCard() {
                     }}
                     hitSlop={8}
                   >
-                    <Ionicons name="trash-outline" size={18} color="#ef4444" />
+                    <Ionicons name="trash-outline" size={18} color={colors.negative} />
                   </Pressable>
                 </View>
               ))

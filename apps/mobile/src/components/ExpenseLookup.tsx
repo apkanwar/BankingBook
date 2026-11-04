@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { formatCAD } from '@bankingbook/ui';
+import { colors, formatCAD } from '@bankingbook/ui';
 import {
   MAX_LOOKUP_PRESETS,
   summarizeDescriptions,
@@ -56,7 +56,19 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
     setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
+  /** Clear the ticks, the loaded preset, and the search box. */
+  function clearAll() {
+    setSelected([]);
+    setLoadedId(null);
+    setQuery('');
+  }
+
+  /** Tap a preset to load it; tap the highlighted one again to unselect it. */
   function load(p: LookupPreset) {
+    if (matched?.id === p.id) {
+      clearAll();
+      return;
+    }
     setSelected(p.items.map((i) => i.key));
     setLoadedId(p.id);
     setQuery('');
@@ -105,7 +117,7 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
                   accessibilityLabel={`Delete ${p.name} preset`}
                   className="mr-1.5 rounded-full p-0.5 active:opacity-60"
                 >
-                  <Ionicons name="close" size={14} color="#9ca3af" />
+                  <Ionicons name="close" size={14} color={colors.gray[400]} />
                 </Pressable>
               </View>
             );
@@ -114,11 +126,11 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
       ) : null}
 
       <View className="flex-row items-center gap-2 rounded-full border border-gray-200 bg-white px-4">
-        <Ionicons name="search" size={16} color="#9ca3af" />
+        <Ionicons name="search" size={16} color={colors.gray[400]} />
         <TextInput
           className="flex-1 py-2.5 text-base text-gray-900"
           placeholder="Search expenses, e.g. McDonald's"
-          placeholderTextColor="#9ca3af"
+          placeholderTextColor={colors.gray[400]}
           value={query}
           onChangeText={setQuery}
           autoCorrect={false}
@@ -144,7 +156,7 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
                     <Ionicons
                       name={on ? 'checkbox' : 'square-outline'}
                       size={20}
-                      color={on ? '#0064DE' : '#d1d5db'}
+                      color={on ? colors.brand.DEFAULT : colors.gray[300]}
                     />
                     <Text className="flex-1 text-sm text-gray-700" numberOfLines={1}>
                       {d.label}
@@ -173,14 +185,11 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
                 className="flex-row items-center gap-1 rounded-full bg-brand-50 py-1 pl-2.5 pr-1.5"
               >
                 <Text className="text-xs font-medium text-brand-800">{d.label}</Text>
-                <Ionicons name="close" size={12} color="#004293" />
+                <Ionicons name="close" size={12} color={colors.brand[800]} />
               </Pressable>
             ))}
             <Pressable
-              onPress={() => {
-                setSelected([]);
-                setLoadedId(null);
-              }}
+              onPress={clearAll}
               hitSlop={8}
               className="ml-1"
             >
@@ -192,7 +201,7 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
                 hitSlop={8}
                 className="ml-auto flex-row items-center gap-1 active:opacity-60"
               >
-                <Ionicons name="bookmark-outline" size={14} color="#0064DE" />
+                <Ionicons name="bookmark-outline" size={14} color={colors.brand.DEFAULT} />
                 <Text className="text-xs font-medium text-brand">Save preset</Text>
               </Pressable>
             ) : null}

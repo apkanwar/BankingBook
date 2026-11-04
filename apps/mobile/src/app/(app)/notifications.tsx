@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 import { Button, Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
 import { useToast } from '@/components/Toast';
@@ -34,7 +35,7 @@ function SavingsAdviceCard() {
       }`}
     >
       <View className="flex-row items-center gap-2">
-        <Ionicons name="wallet-outline" size={16} color={ahead ? '#059669' : '#0064DE'} />
+        <Ionicons name="wallet-outline" size={16} color={ahead ? colors.positiveStrong : colors.brand.DEFAULT} />
         <Text
           className={`flex-1 text-sm font-semibold ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}
         >

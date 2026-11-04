@@ -83,29 +83,3 @@ export function planTotals(
   const totalPaid = round2(sum(paymentAmounts));
   return { totalCost, totalPaid, totalRemaining: round2(totalCost - totalPaid) };
 }
-
-export interface CategorySlice {
-  categoryId: string;
-  total: number;
-  /** share of total expenses, 0–100 */
-  percent: number;
-}
-
-/** Aggregate expenses by category for the pie/donut charts. */
-export function categoryBreakdown(
-  rows: { categoryId: string; amount: number }[],
-): CategorySlice[] {
-  const totals = new Map<string, number>();
-  for (const r of rows) {
-    totals.set(r.categoryId, round2((totals.get(r.categoryId) ?? 0) + r.amount));
-  }
-  const grand = round2(sum([...totals.values()]));
-  return [...totals.entries()]
-    .map(([categoryId, total]) => ({
-      categoryId,
-      total,
-      percent: grand ? round2((total / grand) * 100) : 0,
-    }))
-    .sort((a, b) => b.total - a.total);
-}
-

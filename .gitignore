@@ -21,6 +21,8 @@ ios/Pods/
 android/.gradle/
 
 # misc
+*.tsbuildinfo
+supabase/.temp/
 .DS_Store
 *.log
 coverage/

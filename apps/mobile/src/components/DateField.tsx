@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
+import { colors } from '@bankingbook/ui';
 
 import { SUPPORTED_ORIENTATIONS } from '@/lib/layout';
 
@@ -45,7 +46,7 @@ function IOSDateField({ value, onChange, mode = 'date', clearable }: Props) {
         mode="date"
         display="compact"
         themeVariant="light"
-        accentColor="#1f2933"
+        accentColor={colors.ink}
         onChange={(_event, d) => {
           if (d) onChange(fromDate(d, mode));
         }}

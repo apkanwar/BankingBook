@@ -14,12 +14,3 @@ export function formatPercent(value: number, locale = "en-CA"): string {
     maximumFractionDigits: 1,
   }).format(value / 100);
 }
-
-/** "2026-05-01" -> "May 2026". */
-export function formatMonth(isoDate: string, locale = "en-CA"): string {
-  const [y, m] = isoDate.split("-").map(Number);
-  return new Date(y!, m! - 1, 1).toLocaleDateString(locale, {
-    month: "long",
-    year: "numeric",
-  });
-}

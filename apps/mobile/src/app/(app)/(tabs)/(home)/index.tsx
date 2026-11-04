@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { activePlanOrder, monthSummary, planAsOf } from '@bankingbook/core';
-import { formatCAD, formatPercent } from '@bankingbook/ui';
+import { colors, formatCAD, formatPercent } from '@bankingbook/ui';
 
 import { Card, EmptyText, Grid, ProgressBar, Screen, StatCard } from '@/components/ui';
 import { DonutChart, Legend } from '@/components/charts';
@@ -59,8 +59,8 @@ export default function Dashboard() {
       refreshControl={
         <RefreshControl
           refreshing={refreshing}
-          tintColor="#374151"
-          colors={['#374151']}
+          tintColor={colors.gray[700]}
+          colors={[colors.gray[700]]}
           onRefresh={async () => {
             setRefreshing(true);
             await store.refresh();
@@ -127,7 +127,7 @@ export default function Dashboard() {
                       {formatCAD(paidUpTo)} / {formatCAD(totalCost)}
                     </Text>
                   </View>
-                  <ProgressBar pct={pct} color={paidOff ? '#10B981' : '#0064DE'} />
+                  <ProgressBar pct={pct} color={paidOff ? colors.positive : colors.brand.DEFAULT} />
                   <Text className="text-right text-xs text-gray-400">
                     {paidOff ? 'Paid off 🎉' : `Remaining ${formatCAD(totalCost - paidUpTo)}`}
                   </Text>
@@ -174,14 +174,14 @@ function SavingsControl() {
           onPress={() => set(pct - 5)}
           className="h-10 w-10 items-center justify-center rounded-lg bg-gray-100 active:opacity-70"
         >
-          <Ionicons name="remove" size={20} color="#374151" />
+          <Ionicons name="remove" size={20} color={colors.gray[700]} />
         </Pressable>
         <Text className="flex-1 text-center text-2xl font-semibold text-emerald-600">{pct}%</Text>
         <Pressable
           onPress={() => set(pct + 5)}
           className="h-10 w-10 items-center justify-center rounded-lg bg-gray-100 active:opacity-70"
         >
-          <Ionicons name="add" size={20} color="#374151" />
+          <Ionicons name="add" size={20} color={colors.gray[700]} />
         </Pressable>
       </View>
       <View className="mt-2 flex-row items-center justify-between">

@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { categoryTrend } from "@bankingbook/core";
-import { formatCAD } from "@bankingbook/ui";
+import { colors, formatCAD } from "@bankingbook/ui";
 
 export interface TrendSeries {
   category: string;
@@ -118,7 +118,7 @@ export function CategoryTrendChart({
                 x2={width - PAD.right}
                 y1={y(t)}
                 y2={y(t)}
-                stroke="#f3f4f6"
+                stroke={colors.gray[100]}
                 strokeWidth={1}
               />
               <text
@@ -126,7 +126,7 @@ export function CategoryTrendChart({
                 y={y(t)}
                 textAnchor="end"
                 dominantBaseline="middle"
-                className="fill-gray-400 text-[11px] tabular-nums"
+                className="fill-gray-400 text-2xs tabular-nums"
               >
                 {compact(t)}
               </text>
@@ -138,7 +138,7 @@ export function CategoryTrendChart({
               x={x(i)}
               y={HEIGHT - 8}
               textAnchor="middle"
-              className="fill-gray-400 text-[11px]"
+              className="fill-gray-400 text-2xs"
             >
               {m}
             </text>
@@ -150,7 +150,7 @@ export function CategoryTrendChart({
               x2={x(hover)}
               y1={PAD.top}
               y2={PAD.top + plotH}
-              stroke="#d1d5db"
+              stroke={colors.gray[300]}
               strokeWidth={1}
             />
           )}
@@ -212,7 +212,7 @@ export function CategoryTrendChart({
                     <span className="h-0.5 w-3 rounded" style={{ background: s.color }} />
                     <span className="flex-1 truncate text-gray-500">{s.category}</span>
                     {t.outliers[hover] && (
-                      <span className="text-[10px] text-gray-400">outlier</span>
+                      <span className="text-3xs text-gray-400">outlier</span>
                     )}
                     <span className="font-semibold tabular-nums text-gray-900">
                       {formatCAD(s.values[hover]!)}

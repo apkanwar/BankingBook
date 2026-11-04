@@ -1,7 +1,7 @@
 import { Pressable, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { formatCAD, formatPercent } from '@bankingbook/ui';
+import { colors, formatCAD, formatPercent } from '@bankingbook/ui';
 
 import { Card, DetailHeader, EmptyText, Grid, Screen, StatCard } from '@/components/ui';
 import { DonutChart, BarChart, Legend } from '@/components/charts';
@@ -43,11 +43,11 @@ export default function Yearly() {
       <DetailHeader title="Yearly" onBack={() => router.back()} hideBackWithSidebar />
       <View className="flex-row items-center justify-between rounded-xl border border-gray-200 bg-white px-2 py-1.5">
         <Pressable onPress={() => store.setYear(store.year - 1)} hitSlop={10} className="p-1">
-          <Ionicons name="chevron-back" size={20} color="#6b7280" />
+          <Ionicons name="chevron-back" size={20} color={colors.gray[500]} />
         </Pressable>
         <Text className="text-base font-semibold text-gray-900">{store.year} Overview</Text>
         <Pressable onPress={() => store.setYear(store.year + 1)} hitSlop={10} className="p-1">
-          <Ionicons name="chevron-forward" size={20} color="#6b7280" />
+          <Ionicons name="chevron-forward" size={20} color={colors.gray[500]} />
         </Pressable>
       </View>
       <View className="flex-row items-center justify-between">
@@ -61,7 +61,7 @@ export default function Yearly() {
             <Switch
               value={!store.yearToDate}
               onValueChange={(on) => store.setYearToDate(!on)}
-              trackColor={{ true: '#10B981', false: '#e5e7eb' }}
+              trackColor={{ true: colors.positive, false: colors.gray[200] }}
             />
           </View>
         ) : null}
@@ -99,9 +99,9 @@ export default function Yearly() {
           <Card title="Income · Saved · Spent">
             <BarChart
               data={[
-                { label: 'Income', value: totals.income, color: '#4F86C6' },
-                { label: 'Saved', value: totals.savings, color: '#2ECC71' },
-                { label: 'Spent', value: totals.expenses, color: '#E74C3C' },
+                { label: 'Income', value: totals.income, color: colors.chart.income },
+                { label: 'Saved', value: totals.savings, color: colors.chart.saved },
+                { label: 'Spent', value: totals.expenses, color: colors.chart.spent },
               ]}
               formatValue={formatCAD}
             />

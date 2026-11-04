@@ -1,5 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 import { useStore } from '@/lib/store';
 
@@ -28,13 +29,13 @@ export function MonthSwitcher() {
   return (
     <View className="flex-row items-center justify-between rounded-xl border border-gray-200 bg-white px-2 py-1.5">
       <Pressable onPress={() => shift(-1)} hitSlop={10} className="p-1">
-        <Ionicons name="chevron-back" size={20} color="#6b7280" />
+        <Ionicons name="chevron-back" size={20} color={colors.gray[500]} />
       </Pressable>
       <Text className="text-sm font-semibold text-gray-900">
         {MONTH_NAMES[store.month - 1]} {store.year}
       </Text>
       <Pressable onPress={() => shift(1)} hitSlop={10} className="p-1">
-        <Ionicons name="chevron-forward" size={20} color="#6b7280" />
+        <Ionicons name="chevron-forward" size={20} color={colors.gray[500]} />
       </Pressable>
     </View>
   );

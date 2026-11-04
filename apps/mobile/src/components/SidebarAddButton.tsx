@@ -9,12 +9,13 @@ import {
   labelStyle,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
+import { colors } from '@bankingbook/ui';
 
 import { ADD_BUTTON_SIZE, useLayout } from '@/lib/layout';
 
 type Kind = 'expense' | 'income' | 'plan' | 'import';
 /** Menu items: white icons on the dark menu. */
-const ITEM = [tint('#ffffff')];
+const ITEM = [tint(colors.white)];
 
 // The add route opens that form directly for a `kind`.
 const add = (kind: Kind) => () => router.push({ pathname: '/add-menu', params: { kind } });
@@ -55,7 +56,7 @@ export function SidebarAddButton() {
             buttonStyle('glassProminent'),
             buttonBorderShape('circle'),
             controlSize('extraLarge'),
-            tint('#1c1c1e'),
+            tint(colors.iosLabel),
             frame({ width: box, height: box, alignment: 'center' }),
           ]}
         >

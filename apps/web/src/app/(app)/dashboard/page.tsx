@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Trash2, ArrowUpRight } from "lucide-react";
 import { activePlanOrder, monthSummary, planAsOf } from "@bankingbook/core";
-import { formatCAD, formatPercent } from "@bankingbook/ui";
+import { colors, formatCAD, formatPercent } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -163,7 +163,7 @@ export default function Dashboard() {
                       <ProgressBar
                         value={paidUpTo}
                         max={totalCost}
-                        color={paidOff ? "#10B981" : "#0064DE"}
+                        color={paidOff ? colors.positive : colors.brand.DEFAULT}
                       />
                     </div>
                     <div className="mt-1 text-right text-xs text-gray-400">
@@ -202,9 +202,9 @@ export default function Dashboard() {
           <Card title="Income · Saved · Spent">
             <BarChart
               data={[
-                { label: "Income", value: income, color: "#4F86C6" },
-                { label: "Saved", value: summary.actualSavings, color: "#2ECC71" },
-                { label: "Spent", value: expenses, color: "#E74C3C" },
+                { label: "Income", value: income, color: colors.chart.income },
+                { label: "Saved", value: summary.actualSavings, color: colors.chart.saved },
+                { label: "Spent", value: expenses, color: colors.chart.spent },
               ]}
               formatValue={(n) => formatCAD(n)}
             />

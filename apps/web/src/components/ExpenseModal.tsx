@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { FileUp } from "lucide-react";
 import { planTotals } from "@bankingbook/core";
 import { Modal, Field, inputClass } from "./Modal";
 import { Combobox } from "./Combobox";
@@ -17,11 +16,9 @@ const TYPES: { value: ExpenseType; label: string }[] = [
 export function ExpenseModal({
   onClose,
   edit,
-  onSwitchToUpload,
 }: {
   onClose: () => void;
   edit?: ExpenseRow;
-  onSwitchToUpload?: () => void;
 }) {
   const store = useStore();
   const isEdit = !!edit;
@@ -88,17 +85,6 @@ export function ExpenseModal({
           save();
         }}
       >
-        {!isEdit && onSwitchToUpload && (
-          <button
-            type="button"
-            onClick={onSwitchToUpload}
-            className="flex w-full items-center justify-center gap-2 rounded-full border border-dashed border-gray-300 px-3 py-2.5 text-sm font-medium text-gray-600 hover:border-brand-400 hover:bg-brand-100"
-          >
-            <FileUp className="h-4 w-4" />
-            Import from a bank file (CSV / OFX)
-          </button>
-        )}
-
         <Field label="Type">
           <div className="flex gap-2">
             {TYPES.map((t) => (

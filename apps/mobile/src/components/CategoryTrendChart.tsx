@@ -3,7 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import Svg, { Circle, Line, Path, Text as SvgText } from 'react-native-svg';
 import { Ionicons } from '@expo/vector-icons';
 import { categoryTrend } from '@bankingbook/core';
-import { formatCAD } from '@bankingbook/ui';
+import { colors, formatCAD } from '@bankingbook/ui';
 
 export interface TrendSeries {
   category: string;
@@ -101,7 +101,7 @@ export function CategoryTrendChart({
                 x2={width - PAD.right}
                 y1={y(t)}
                 y2={y(t)}
-                stroke="#f3f4f6"
+                stroke={colors.gray[100]}
                 strokeWidth={1}
               />
             ))}
@@ -112,7 +112,7 @@ export function CategoryTrendChart({
                 y={y(t) + 4}
                 textAnchor="end"
                 fontSize={10}
-                fill="#9ca3af"
+                fill={colors.gray[400]}
               >
                 {compact(t)}
               </SvgText>
@@ -125,7 +125,7 @@ export function CategoryTrendChart({
                   y={HEIGHT - 6}
                   textAnchor="middle"
                   fontSize={10}
-                  fill="#9ca3af"
+                  fill={colors.gray[400]}
                 >
                   {m}
                 </SvgText>
@@ -137,7 +137,7 @@ export function CategoryTrendChart({
                 x2={x(selected)}
                 y1={PAD.top}
                 y2={PAD.top + plotH}
-                stroke="#d1d5db"
+                stroke={colors.gray[300]}
                 strokeWidth={1}
               />
             ) : null}
@@ -198,7 +198,7 @@ export function CategoryTrendChart({
                   {s.category}
                 </Text>
                 {trends.get(s.category)!.outliers[selected] ? (
-                  <Text className="text-[10px] text-gray-400">outlier</Text>
+                  <Text className="text-3xs text-gray-400">outlier</Text>
                 ) : null}
                 <Text className="text-xs font-semibold text-gray-900">
                   {formatCAD(s.values[selected]!)}
@@ -234,7 +234,7 @@ export function CategoryTrendChart({
                 <Ionicons
                   name={on ? 'checkbox' : 'square-outline'}
                   size={20}
-                  color={on ? '#0064DE' : '#d1d5db'}
+                  color={on ? colors.brand.DEFAULT : colors.gray[300]}
                 />
                 <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
                 <Text className="flex-1 text-sm text-gray-700" numberOfLines={1}>

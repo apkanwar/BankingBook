@@ -13,6 +13,7 @@ import {
   isEmojiIcon,
   quickActionForeground,
 } from '@bankingbook/core';
+import { colors } from '@bankingbook/ui';
 
 import { Button, Field, Input, Sheet, confirmDelete } from '@/components/ui';
 import { CategoryPicker } from '@/components/CategoryPicker';
@@ -97,7 +98,7 @@ function KindSelect({
         className="flex-row items-center justify-between rounded-lg border border-gray-200 px-3 py-2.5"
       >
         <Text className="text-base text-gray-900">{selected ? selected[1] : 'Select'}</Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color="#9ca3af" />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.gray[400]} />
       </Pressable>
       {open ? (
         <View className="mt-1 overflow-hidden rounded-lg border border-gray-200">
@@ -115,7 +116,7 @@ function KindSelect({
                 }`}
               >
                 <Text className="text-sm text-gray-800">{label}</Text>
-                {sel ? <Ionicons name="checkmark" size={16} color="#b45309" /> : null}
+                {sel ? <Ionicons name="checkmark" size={16} color={colors.brand.DEFAULT} /> : null}
               </Pressable>
             );
           })}
@@ -221,7 +222,7 @@ function ActionRow({
           hitSlop={6}
           accessibilityLabel={`Reorder ${quickActionLabel(action)}`}
         >
-          <Ionicons name="reorder-three" size={20} color="#111827" />
+          <Ionicons name="reorder-three" size={20} color={colors.gray[900]} />
         </View>
         <View
           style={{ backgroundColor: action.color }}
@@ -237,7 +238,7 @@ function ActionRow({
           {quickActionLabel(action)}
         </Text>
         <Pressable onPress={() => onDelete(action)} hitSlop={6} accessibilityLabel="Delete">
-          <Ionicons name="trash-outline" size={16} color="#ef4444" />
+          <Ionicons name="trash-outline" size={16} color={colors.negative} />
         </Pressable>
       </Pressable>
     </Animated.View>
@@ -433,7 +434,7 @@ export function QuickActionsSheet({
                   >
                     <QuickActionGlyph
                       icon={key}
-                      color={draft.icon === key ? '#b45309' : '#6b7280'}
+                      color={draft.icon === key ? colors.brand.DEFAULT : colors.gray[500]}
                       size={18}
                     />
                   </Pressable>
@@ -456,7 +457,7 @@ export function QuickActionsSheet({
             <Ionicons
               name={emojiOpen ? 'chevron-up' : 'chevron-down'}
               size={16}
-              color="#9ca3af"
+              color={colors.gray[400]}
             />
           </Pressable>
           {emojiOpen ? (

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Keyboard, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 import { useStore } from '@/lib/store';
 
@@ -48,7 +49,7 @@ export function CategoryPicker({
         {selectedColor ? (
           <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: selectedColor }} />
         ) : (
-          <Ionicons name="search" size={16} color="#9ca3af" />
+          <Ionicons name="search" size={16} color={colors.gray[400]} />
         )}
         <TextInput
           value={display}
@@ -58,14 +59,14 @@ export function CategoryPicker({
             setFocused(true);
           }}
           placeholder="Search or create a category…"
-          placeholderTextColor="#9ca3af"
+          placeholderTextColor={colors.gray[400]}
           textAlignVertical="center"
           className="flex-1 py-2.5 text-base text-gray-900"
           style={{ includeFontPadding: false, lineHeight: 16 }}
         />
         {query.length > 0 ? (
           <Pressable onPress={() => { setQuery(''); setFocused(true); }} hitSlop={8}>
-            <Ionicons name="close-circle" size={18} color="#d1d5db" />
+            <Ionicons name="close-circle" size={18} color={colors.gray[300]} />
           </Pressable>
         ) : null}
       </View>
@@ -84,7 +85,7 @@ export function CategoryPicker({
                 <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} />
                 <Text className="flex-1 text-sm text-gray-800">{c.name}</Text>
                 {c.name === value ? (
-                  <Ionicons name="checkmark" size={16} color="#b45309" />
+                  <Ionicons name="checkmark" size={16} color={colors.brand.DEFAULT} />
                 ) : null}
               </Pressable>
             ))}
@@ -93,7 +94,7 @@ export function CategoryPicker({
                 onPress={create}
                 className="flex-row items-center gap-2 px-3 py-2.5 active:bg-gray-50"
               >
-                <Ionicons name="add-circle-outline" size={18} color="#0064DE" />
+                <Ionicons name="add-circle-outline" size={18} color={colors.brand.DEFAULT} />
                 <Text className="flex-1 text-sm font-medium text-gray-900">
                   Create “{query.trim()}”
                 </Text>

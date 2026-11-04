@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { MAX_QUICK_ACTIONS, quickActionForeground } from '@bankingbook/core';
-import { formatCAD } from '@bankingbook/ui';
+import { colors, formatCAD } from '@bankingbook/ui';
 
 import { Card } from '@/components/ui';
 import { useToast } from '@/components/Toast';
@@ -73,7 +73,7 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
                       style={TILE_SIZE}
                       className="items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 active:opacity-70"
                     >
-                      <Ionicons name="pencil" size={20} color="#9ca3af" />
+                      <Ionicons name="pencil" size={20} color={colors.gray[400]} />
                     </Pressable>
                   );
                 }

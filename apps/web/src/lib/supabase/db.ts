@@ -12,24 +12,18 @@ export interface DbCategory {
   id: string;
   user_id: string | null;
   name: string;
-  kind: "expense" | "income" | "savings";
   color: string;
-  icon: string | null;
-  sort_order: number;
-  is_archived: boolean;
 }
 
+/** A recurring series' anchor: its kind and date range. Everything that can
+ *  change month to month (label, amount, category, day, active) lives on its
+ *  revisions. */
 export interface DbTemplate {
   id: string;
   user_id: string;
   type: "income" | "expense";
-  category_id: string | null;
-  label: string;
-  amount: number;
-  day_of_month: number | null;
   start_date: string;
   end_date: string | null;
-  is_active: boolean;
 }
 
 export interface DbRevision {
@@ -50,9 +44,6 @@ export interface DbExpense {
   category_id: string;
   description: string;
   amount: number;
-  type: "one_time" | "recurring" | "plan";
-  origin: string;
-  notes: string | null;
 }
 
 export interface DbPlan {
@@ -60,8 +51,6 @@ export interface DbPlan {
   user_id: string;
   name: string;
   category_id: string | null;
-  status: "active" | "paid" | "cancelled";
-  notes: string | null;
   start_date: string | null;
   end_date: string | null;
   auto_plan?: boolean;
@@ -85,7 +74,6 @@ export interface DbPlanPayment {
   plan_id: string;
   date: string;
   amount: number;
-  expense_id: string | null;
 }
 
 export interface DbMonthSettings {
@@ -93,7 +81,6 @@ export interface DbMonthSettings {
   user_id: string;
   month: string; // YYYY-MM-01
   savings_percent_override: number | null;
-  is_closed: boolean;
 }
 
 export interface DbMerchantRule {
@@ -124,29 +111,12 @@ export interface DbProfile {
   id: string;
   /** Savings goal % per year ("2026" → 35). */
   yearly_savings_goals: Record<string, number>;
-  auto_sweep_remaining: boolean;
   avatar: string;
   merchant_rules: DbMerchantRule[];
   quick_actions: DbQuickAction[];
-  /** Expense Lookup presets (migration 0020); missing before it's applied. */
-  lookup_presets?: unknown;
-  target_window_months: number;
-  target_nudge_percent: number;
-  target_average_method: "trimmed" | "mean" | "median";
+  /** Expense Lookup presets (validated with parsePresets on load). */
+  lookup_presets: unknown;
   notification_settings: DbNotificationSettings;
-}
-
-export interface DbCategoryGoal {
-  id: string;
-  user_id: string;
-  category_id: string;
-  kind: "reduce" | "hold";
-  nudge_percent: number | null;
-  hard_floor: number | null;
-  min_retain_percent: number;
-  baseline_amount: number;
-  baseline_month: string; // YYYY-MM-01
-  is_active: boolean;
 }
 
 export interface DbNotification {
@@ -187,7 +157,6 @@ export interface RawData {
   planOverrides: DbPlanOverride[];
   monthSettings: DbMonthSettings[];
   notifications: DbNotification[];
-  categoryGoals: DbCategoryGoal[];
 }
 
 /** Loads the full dataset for the current user. Returns null if signed out. */
@@ -219,13 +188,12 @@ export async function fetchAll(supabase: Db): Promise<RawData | null> {
     planOverrides,
     monthSettings,
     notifications,
-    categoryGoals,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     supabase.from("categories").select("*"), // RLS returns system + own
     supabase.from("recurring_templates").select("*"),
     supabase.from("recurring_revisions").select("*"),
-    supabase.from("expenses").select("*").eq("type", "one_time"),
+    supabase.from("expenses").select("*"),
     supabase.from("payment_plans").select("*"),
     supabase.from("payment_plan_items").select("*"),
     supabase.from("payment_plan_payments").select("*"),
@@ -235,7 +203,6 @@ export async function fetchAll(supabase: Db): Promise<RawData | null> {
       .from("notifications")
       .select("*")
       .order("created_at", { ascending: false }),
-    supabase.from("category_goals").select("*").eq("is_active", true),
   ]);
 
   return {
@@ -252,7 +219,6 @@ export async function fetchAll(supabase: Db): Promise<RawData | null> {
     planOverrides: (planOverrides.data as DbPlanOverride[]) ?? [],
     monthSettings: (monthSettings.data as DbMonthSettings[]) ?? [],
     notifications: (notifications.data as DbNotification[]) ?? [],
-    categoryGoals: (categoryGoals.data as DbCategoryGoal[]) ?? [],
   };
 }
 
@@ -298,13 +264,8 @@ export function pNewSeries(s: Db, n: NewSeries) {
       id: n.id,
       user_id: n.userId,
       type: n.type,
-      category_id: n.categoryId,
-      label: n.label,
-      amount: n.amount,
-      day_of_month: n.day,
       start_date: month,
       end_date: n.endMonth ? monthFirst(n.endMonth) : null,
-      is_active: true,
     })
     .then(log("template.insert"));
   pRevision(s, { templateId: n.id, ...n });
@@ -357,7 +318,6 @@ export function pInsertExpense(
     categoryId: string;
     description: string;
     amount: number;
-    origin?: "manual" | "import";
   },
 ) {
   void s
@@ -369,8 +329,6 @@ export function pInsertExpense(
       category_id: e.categoryId,
       description: e.description,
       amount: e.amount,
-      type: "one_time",
-      origin: e.origin ?? "manual",
     })
     .then(log("expense.insert"));
 }
@@ -389,7 +347,7 @@ export function pDelete(s: Db, table: string, id: string) {
 
 export function pInsertCategory(
   s: Db,
-  c: { id: string; userId: string; name: string; color: string; sortOrder: number },
+  c: { id: string; userId: string; name: string; color: string },
 ) {
   void s
     .from("categories")
@@ -397,9 +355,7 @@ export function pInsertCategory(
       id: c.id,
       user_id: c.userId,
       name: c.name,
-      kind: "expense",
       color: c.color,
-      sort_order: c.sortOrder,
     })
     .then(log("category.insert"));
 }
@@ -422,7 +378,6 @@ export function pInsertPlan(
       user_id: p.userId,
       name: p.name,
       category_id: p.categoryId,
-      status: "active",
       start_date: p.startDate ?? null,
       end_date: p.endDate ?? null,
     })

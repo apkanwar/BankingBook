@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, View, type ViewStyle, type StyleProp } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { GlassView, isLiquidGlassAvailable } from 'expo-glass-effect';
+import { colors } from '@bankingbook/ui';
 
 /** Dark wash so glass chrome reads dark over the light app (see GlassSurface). */
 export const DARK_TINT = 'rgba(28,28,30,0.84)';
@@ -56,7 +57,7 @@ export function GlassSurface({
           backgroundColor: dark ? 'rgba(28,28,30,0.92)' : 'rgba(255,255,255,0.88)',
           borderWidth: 1,
           borderColor: dark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.06)',
-          shadowColor: '#000',
+          shadowColor: colors.black,
           shadowOpacity: dark ? 0.3 : 0.12,
           shadowRadius: 12,
           shadowOffset: { width: 0, height: 6 },
@@ -88,7 +89,7 @@ export function GlassIconButton({
         style={{ width: size, height: size, borderRadius: 999 }}
       >
         <View className="flex-1 items-center justify-center">
-          <Ionicons name={icon} size={20} color="#ffffff" />
+          <Ionicons name={icon} size={20} color={colors.white} />
         </View>
       </GlassSurface>
     </Pressable>

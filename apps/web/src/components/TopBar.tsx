@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
+import { Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, FileUp, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ExpenseModal } from "./ExpenseModal";
 import { IncomeModal } from "./IncomeModal";
@@ -125,7 +125,7 @@ export function TopBar() {
         >
           <Bell className="h-4 w-4" />
           {store.unreadCount > 0 && (
-            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-[10px] font-semibold text-white">
+            <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-3xs font-semibold text-white">
               {store.unreadCount}
             </span>
           )}
@@ -143,10 +143,19 @@ export function TopBar() {
           {menuOpen && (
             <>
               <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 z-20 mt-1 w-52 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+              <div className="absolute right-0 z-20 mt-1 w-64 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
                 <MenuItem icon={Receipt} label="Expense" shortcut={`${modKey}⇧E`} onClick={() => open("expense")} />
                 <MenuItem icon={Wallet} label="Income" shortcut={`${modKey}⇧I`} onClick={() => open("income")} />
                 <MenuItem icon={Target} label="Payment Plan" shortcut={`${modKey}⇧P`} onClick={() => open("plan")} />
+                <MenuItem
+                  icon={FileUp}
+                  label="Import Transactions"
+                  shortcut={`${modKey}⇧U`}
+                  onClick={() => {
+                    setShowUpload(true);
+                    setMenuOpen(false);
+                  }}
+                />
               </div>
             </>
           )}
@@ -154,13 +163,7 @@ export function TopBar() {
       </div>
 
       {modal === "expense" && (
-        <ExpenseModal
-          onClose={() => setModal(null)}
-          onSwitchToUpload={() => {
-            setModal(null);
-            setShowUpload(true);
-          }}
-        />
+        <ExpenseModal onClose={() => setModal(null)} />
       )}
       {modal === "income" && <IncomeModal onClose={() => setModal(null)} />}
       {modal === "plan" && <PlanModal onClose={() => setModal(null)} />}
@@ -197,7 +200,7 @@ function MenuItem({
       className="flex w-full items-center gap-2 px-3 py-2 text-left text-sm text-gray-700 hover:bg-gray-50"
     >
       <Icon className="h-4 w-4 text-gray-400" />
-      <span className="flex-1">{label}</span>
+      <span className="flex-1 whitespace-nowrap">{label}</span>
       {/* Keyboard hints mean nothing on a phone. */}
       <span className="hidden text-xs text-gray-400 sm:inline">{shortcut}</span>
     </button>

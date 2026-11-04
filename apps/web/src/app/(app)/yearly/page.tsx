@@ -1,6 +1,6 @@
 "use client";
 
-import { formatCAD, formatPercent } from "@bankingbook/ui";
+import { colors, formatCAD, formatPercent } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { DonutChart } from "@/components/charts/DonutChart";
@@ -126,9 +126,9 @@ export default function Yearly() {
             <Card key="totals" title="Income · Saved · Spent (Year)">
               <BarChart
                 data={[
-                  { label: "Income", value: totals.income, color: "#4F86C6" },
-                  { label: "Saved", value: totals.savings, color: "#2ECC71" },
-                  { label: "Spent", value: totals.expenses, color: "#E74C3C" },
+                  { label: "Income", value: totals.income, color: colors.chart.income },
+                  { label: "Saved", value: totals.savings, color: colors.chart.saved },
+                  { label: "Spent", value: totals.expenses, color: colors.chart.spent },
                 ]}
                 formatValue={(n) => formatCAD(n)}
               />
