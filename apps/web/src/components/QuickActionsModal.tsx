@@ -153,7 +153,7 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
               <span className="text-xs text-gray-500">Preview</span>
               <span
                 style={{ background: draft.color }}
-                className="flex h-10 w-10 items-center justify-center rounded-2xl"
+                className="flex h-10 w-10 items-center justify-center rounded-full"
               >
                 <QuickActionGlyph
                   icon={draft.icon}
@@ -281,7 +281,7 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
                   type="button"
                   onClick={() => setDraft({ ...draft, icon: key })}
                   aria-label={key}
-                  className={`flex aspect-square items-center justify-center rounded-lg border text-gray-600 ${
+                  className={`flex aspect-square items-center justify-center rounded-full border text-gray-600 ${
                     draft.icon === key
                       ? "border-brand-400 bg-brand-50 text-brand-700"
                       : "border-gray-200 hover:bg-gray-50"
@@ -322,7 +322,7 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
                     type="button"
                     onClick={() => setDraft({ ...draft, icon: emoji })}
                     aria-label={emoji}
-                    className={`flex aspect-square items-center justify-center rounded-lg border text-lg ${
+                    className={`flex aspect-square items-center justify-center rounded-full border text-lg ${
                       draft.icon === emoji
                         ? "border-brand-400 bg-brand-50"
                         : "border-gray-200 hover:bg-gray-50"
@@ -394,7 +394,7 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
                 >
                   <span
                     style={{ background: a.color }}
-                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full"
                   >
                     <QuickActionGlyph
                       icon={a.icon}

@@ -197,7 +197,15 @@ export interface ExpenseRow {
 export interface NotificationSettings {
   billReminders: boolean;
   tripReminders: boolean;
+  /** Savings plan recommendations (pop-up, Notifications card, badge). */
+  savingsPlan: boolean;
 }
+
+const DEFAULT_NOTIFICATION_SETTINGS: NotificationSettings = {
+  billReminders: true,
+  tripReminders: true,
+  savingsPlan: true,
+};
 
 /** Yearly rollup for the currently-selected year. */
 export interface YearSummary {
@@ -401,15 +409,20 @@ export interface Store {
    *  recommends a different rate than the month is set to. */
   savingsAdvice: SavingsPlanAdvice | null;
   /** The current advice was dismissed on this device (pop-up/toast hidden;
-   *  it stays pinned in Notifications until applied). */
+   *  it stays pinned in Notifications until applied or cleared). */
   savingsAdviceDismissed: boolean;
   dismissSavingsAdvice: () => void;
+  /** Stop showing the current recommendation anywhere on this device. A
+   *  different recommendation later shows up again. */
+  clearSavingsAdvice: () => void;
 }
 
 const Ctx = createContext<Store | null>(null);
 
 /** Device-local key of the last dismissed savings-plan advice. */
 const ADVICE_DISMISSED_KEY = "bankingbook.savingsAdviceDismissed";
+/** Device-local key of the last cleared (not-following) savings-plan advice. */
+const ADVICE_CLEARED_KEY = "bankingbook.savingsAdviceCleared";
 
 export function BudgetProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => db(), []);
@@ -437,10 +450,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [descriptions, setDescriptions] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
   const [notificationSettings, setNotificationSettings] =
-    useState<NotificationSettings>({ billReminders: true, tripReminders: true });
+    useState<NotificationSettings>(DEFAULT_NOTIFICATION_SETTINGS);
   // Dismissals are per device (the pop-up is a nudge, not shared state);
   // read alongside the data load below.
   const [dismissedAdviceKey, setDismissedAdviceKey] = useState<string | null>(null);
+  const [clearedAdviceKey, setClearedAdviceKey] = useState<string | null>(null);
 
   const monthKey = `${year}-${pad(month)}`;
 
@@ -486,7 +500,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setMerchantRules(raw.profile.merchant_rules);
         setQuickActions(raw.profile.quick_actions as QuickAction[]);
         setLookupPresets(parsePresets(raw.profile.lookup_presets));
-        setNotificationSettings(raw.profile.notification_settings);
+        setNotificationSettings({
+          ...DEFAULT_NOTIFICATION_SETTINGS,
+          ...raw.profile.notification_settings,
+        });
       }
 
 
@@ -595,6 +612,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
 
       try {
         setDismissedAdviceKey(window.localStorage.getItem(ADVICE_DISMISSED_KEY));
+        setClearedAdviceKey(window.localStorage.getItem(ADVICE_CLEARED_KEY));
       } catch {
         /* storage unavailable — the advice just shows again */
       }
@@ -1045,7 +1063,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     }
     const catchUpPlan: CatchUpResult = computeCatchUp(goalFor(currentYear), completed, remaining);
 
-    const savingsAdvice = savingsPlanAdvice({
+    const computedAdvice = savingsPlanAdvice({
       catchUp: catchUpPlan,
       monthKey: realMonthKey,
       currentPercent: pctForMonth(realMonthKey),
@@ -1053,8 +1071,26 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       monthIncome: incomeForMonth(realMonthKey),
       fmt: formatCAD,
     });
+    // Hidden everywhere when turned off in settings, or when this exact
+    // recommendation was cleared.
+    const savingsAdvice =
+      computedAdvice &&
+      notificationSettings.savingsPlan &&
+      computedAdvice.key !== clearedAdviceKey
+        ? computedAdvice
+        : null;
     const savingsAdviceDismissed =
       savingsAdvice !== null && savingsAdvice.key === dismissedAdviceKey;
+
+    const clearAdvice = () => {
+      if (!savingsAdvice) return;
+      setClearedAdviceKey(savingsAdvice.key);
+      try {
+        window.localStorage.setItem(ADVICE_CLEARED_KEY, savingsAdvice.key);
+      } catch {
+        /* storage unavailable — clearing lasts this session only */
+      }
+    };
 
     return {
       loading,
@@ -1705,6 +1741,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       clearAll: () => {
         setNotifications([]);
         if (uoid) pClearNotifications(supabase, uoid);
+        clearAdvice();
       },
       unreadCount:
         notifications.filter((n) => !n.read).length +
@@ -1721,6 +1758,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       catchUpPlan,
       savingsAdvice,
       savingsAdviceDismissed,
+      clearSavingsAdvice: clearAdvice,
       dismissSavingsAdvice: () => {
         if (!savingsAdvice) return;
         setDismissedAdviceKey(savingsAdvice.key);
@@ -1763,7 +1801,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     supabase, loading, user, merchantRules, quickActions, lookupPresets,
     year, month, monthKey, yearToDate, yearlyGoals, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
-    dismissedAdviceKey, notificationSettings,
+    dismissedAdviceKey, clearedAdviceKey, notificationSettings,
   ]);
 
   /**

@@ -155,19 +155,22 @@ export default function PlanDetail() {
       {/* Auto-Plan lives here rather than on the list card: those cards are
           Pressables that navigate, so a Switch inside one fights the tap. */}
       {costsTotal > 0 && !paidOff ? (
-        <Card title="Auto-Plan Mode">
+        <Card>
+          {/* Switch on the title row, description underneath: the text changes
+              length when toggled, so the switch must not be centred on it. */}
           <View className="flex-row items-center justify-between gap-3">
-            <Text className="flex-1 text-xs text-gray-500">
-              {plan.autoPlan
-                ? `${formatCAD(scheduled)} scheduled through December — re-spread automatically as you log expenses.`
-                : 'Spread the balance over end-of-month payoffs until December, adjusting as you spend.'}
-            </Text>
+            <Text className="flex-1 text-sm font-semibold text-gray-900">Auto-Plan Mode</Text>
             <Switch
               value={plan.autoPlan}
               onValueChange={(v) => store.setPlanAutoPlan(plan.id, v)}
               trackColor={{ true: colors.positive, false: colors.gray[200] }}
             />
           </View>
+          <Text className="mt-1 text-xs text-gray-500">
+            {plan.autoPlan
+              ? `${formatCAD(scheduled)} scheduled through December — re-spread automatically as you log expenses.`
+              : 'Spread the balance over end-of-month payoffs until December, adjusting as you spend.'}
+          </Text>
         </Card>
       ) : null}
 
@@ -277,7 +280,7 @@ export default function PlanDetail() {
               !costLabel.trim() || !parseFloat(costAmount) ? 'opacity-40' : ''
             }`}
           >
-            <Ionicons name="add" size={20} color={colors.ink} />
+            <Ionicons name="add" size={20} color={colors.white} />
             <Text className="text-base font-semibold text-white">Add</Text>
           </Pressable>
         </View>
@@ -324,7 +327,7 @@ export default function PlanDetail() {
               !parseFloat(payoffAmount) ? 'opacity-40' : ''
             }`}
           >
-            <Ionicons name="add" size={20} color={colors.ink} />
+            <Ionicons name="add" size={20} color={colors.white} />
             <Text className="text-base font-semibold text-white">Add</Text>
           </Pressable>
         </View>

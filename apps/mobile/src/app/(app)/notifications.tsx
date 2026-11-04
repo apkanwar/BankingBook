@@ -41,6 +41,15 @@ function SavingsAdviceCard() {
         >
           {advice.title}
         </Text>
+        <Pressable
+          onPress={store.clearSavingsAdvice}
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel="Clear savings plan"
+          className="-mr-1 rounded-full p-1 active:opacity-60"
+        >
+          <Ionicons name="close" size={18} color={colors.gray[400]} />
+        </Pressable>
       </View>
       <Text className={`mt-1 text-sm ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}>
         {advice.body}
@@ -68,7 +77,7 @@ export default function Notifications() {
   const store = useStore();
   const { nativeBack } = useLayout();
   const [settingsOpen, setSettingsOpen] = useState(false);
-  const hasAny = store.notifications.length > 0;
+  const hasAny = store.notifications.length > 0 || store.savingsAdvice !== null;
 
   // Opening Notifications counts as seeing the savings plan: the toast and its
   // badge clear, the card below stays until the plan is applied.

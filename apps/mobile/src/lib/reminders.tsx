@@ -27,9 +27,15 @@ export interface NotificationSettings {
   billReminders: boolean;
   /** 9 AM heads-up the day before a plan's trip window starts. */
   tripReminders: boolean;
+  /** In-app savings plan recommendations (toast, Notifications card, badge). */
+  savingsPlan: boolean;
 }
 
-const DEFAULTS: NotificationSettings = { billReminders: true, tripReminders: true };
+const DEFAULTS: NotificationSettings = {
+  billReminders: true,
+  tripReminders: true,
+  savingsPlan: true,
+};
 
 interface SettingsCtx {
   settings: NotificationSettings;

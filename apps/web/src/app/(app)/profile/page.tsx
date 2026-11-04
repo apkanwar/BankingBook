@@ -204,9 +204,14 @@ function NotificationSettingsCard() {
       label: "Trip Reminders",
       desc: "A heads-up the day before a payment-plan trip starts.",
     },
+    {
+      key: "savingsPlan" as const,
+      label: "Savings Plan Alerts",
+      desc: "Suggestions to adjust your savings rate so you hit this year's goal.",
+    },
   ];
   return (
-    <Card title="Reminders">
+    <Card title="Notifications">
       <div className="divide-y divide-gray-100">
         {rows.map((r) => (
           <div key={r.key} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">
@@ -223,8 +228,8 @@ function NotificationSettingsCard() {
         ))}
       </div>
       <p className="mt-3 text-xs text-gray-400">
-        Reminders are delivered by the mobile app. These settings sync to your
-        account.
+        Bill and trip reminders are delivered by the mobile app. These settings
+        sync to your account.
       </p>
     </Card>
   );

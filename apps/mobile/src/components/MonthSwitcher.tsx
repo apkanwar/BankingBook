@@ -27,7 +27,7 @@ export function MonthSwitcher() {
   }
 
   return (
-    <View className="flex-row items-center justify-between rounded-xl border border-gray-200 bg-white px-2 py-1.5">
+    <View className="flex-row items-center justify-between rounded-full border border-gray-200 bg-white px-2 py-1.5">
       <Pressable onPress={() => shift(-1)} hitSlop={10} className="p-1">
         <Ionicons name="chevron-back" size={20} color={colors.gray[500]} />
       </Pressable>

@@ -44,7 +44,7 @@ function StepButton({
       onPress={onPress}
       disabled={disabled}
       accessibilityLabel={label}
-      className={`h-10 w-10 items-center justify-center rounded-lg bg-gray-100 active:opacity-70 ${disabled ? 'opacity-40' : ''}`}
+      className={`h-10 w-10 items-center justify-center rounded-full bg-gray-100 active:opacity-70 ${disabled ? 'opacity-40' : ''}`}
     >
       <Ionicons name={icon} size={20} color={colors.gray[700]} />
     </Pressable>
@@ -192,7 +192,7 @@ export default function Profile() {
         </View>
 
         <View className="gap-4">
-          <Card title="Reminders">
+          <Card title="Notifications">
             <NotificationSettingsList />
           </Card>
         </View>

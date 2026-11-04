@@ -71,7 +71,7 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
                       accessibilityLabel="Edit quick actions"
                       accessibilityRole="button"
                       style={TILE_SIZE}
-                      className="items-center justify-center rounded-2xl border-2 border-dashed border-gray-200 active:opacity-70"
+                      className="items-center justify-center rounded-full border-2 border-dashed border-gray-200 active:opacity-70"
                     >
                       <Ionicons name="pencil" size={20} color={colors.gray[400]} />
                     </Pressable>
@@ -94,7 +94,7 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
                       backgroundColor: item.color,
                       opacity: blocked ? 0.4 : 1,
                     }}
-                    className="items-center justify-center rounded-2xl active:opacity-70"
+                    className="items-center justify-center rounded-full active:opacity-70"
                   >
                     <QuickActionGlyph
                       icon={item.icon}

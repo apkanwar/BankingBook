@@ -93,6 +93,8 @@ export interface DbMerchantRule {
 export interface DbNotificationSettings {
   billReminders: boolean;
   tripReminders: boolean;
+  /** Missing on older rows; treated as on. */
+  savingsPlan?: boolean;
 }
 
 /** One dashboard quick action. `icon` is a QUICK_ACTION_ICONS key or an emoji;

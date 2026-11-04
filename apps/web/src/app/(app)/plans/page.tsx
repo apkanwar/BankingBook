@@ -236,22 +236,24 @@ function PlanCard({ plan }: { plan: PaymentPlan }) {
           December; turning it off removes the upcoming payoffs. Hidden once
           there's nothing left to spread (no costs, or fully paid). */}
       {hasCosts && !paidOff && (
-        <div className="mt-4 flex items-center justify-between gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
-          <div>
+        <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-3">
+          {/* Toggle on the title row, description underneath: the text changes
+              length when toggled, so the switch must not be centred on it. */}
+          <div className="flex items-center justify-between gap-3">
             <div className="text-xs font-semibold uppercase tracking-wide text-gray-900">
               Auto-Plan Mode
             </div>
-            <div className="mt-0.5 text-xs text-gray-400">
-              {plan.autoPlan
-                ? `${formatCAD(scheduled)} scheduled through December — re-spread automatically as you log expenses`
-                : "Spread the balance over end-of-month payoffs until December, adjusting as you spend"}
-            </div>
+            <Toggle
+              checked={plan.autoPlan}
+              onChange={(v) => store.setPlanAutoPlan(plan.id, v)}
+              label={`Auto-Plan ${plan.name}`}
+            />
           </div>
-          <Toggle
-            checked={plan.autoPlan}
-            onChange={(v) => store.setPlanAutoPlan(plan.id, v)}
-            label={`Auto-Plan ${plan.name}`}
-          />
+          <div className="mt-1 text-xs text-gray-400">
+            {plan.autoPlan
+              ? `${formatCAD(scheduled)} scheduled through December — re-spread automatically as you log expenses`
+              : "Spread the balance over end-of-month payoffs until December, adjusting as you spend"}
+          </div>
         </div>
       )}
 

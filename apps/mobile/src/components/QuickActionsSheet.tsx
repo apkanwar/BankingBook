@@ -226,7 +226,7 @@ function ActionRow({
         </View>
         <View
           style={{ backgroundColor: action.color }}
-          className="h-9 w-9 items-center justify-center rounded-xl"
+          className="h-9 w-9 items-center justify-center rounded-full"
         >
           <QuickActionGlyph
             icon={action.icon}
@@ -428,7 +428,7 @@ export function QuickActionsSheet({
                     onPress={() => setDraft({ ...draft, icon: key })}
                     accessibilityLabel={key}
                     style={CELL}
-                    className={`items-center justify-center rounded-lg border ${
+                    className={`items-center justify-center rounded-full border ${
                       draft.icon === key ? 'border-brand bg-brand-50' : 'border-gray-200'
                     }`}
                   >
@@ -470,7 +470,7 @@ export function QuickActionsSheet({
                       onPress={() => setDraft({ ...draft, icon: emoji })}
                       accessibilityLabel={emoji}
                       style={CELL}
-                      className={`items-center justify-center rounded-lg border ${
+                      className={`items-center justify-center rounded-full border ${
                         draft.icon === emoji ? 'border-brand bg-brand-50' : 'border-gray-200'
                       }`}
                     >
@@ -487,7 +487,7 @@ export function QuickActionsSheet({
           <Text className="text-xs text-gray-500">Preview</Text>
           <View
             style={{ backgroundColor: draft.color }}
-            className="h-12 w-12 items-center justify-center rounded-2xl"
+            className="h-12 w-12 items-center justify-center rounded-full"
           >
             <QuickActionGlyph
               icon={draft.icon}

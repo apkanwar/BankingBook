@@ -19,16 +19,18 @@ export function BarChart({
   const plotHeight = height - 40; // leave room for labels
 
   return (
-    <div className="mt-8 flex items-end gap-6" style={{ height }}>
+    // Fixed-width columns grouped in the middle, so the bars sit together
+    // instead of spreading across a wide card.
+    <div className="mt-8 flex items-end justify-center gap-2" style={{ height }}>
       {data.map((bar) => {
         const barHeight = Math.max(4, (bar.value / max) * plotHeight);
         return (
-          <div key={bar.label} className="flex flex-1 flex-col items-center gap-2">
+          <div key={bar.label} className="flex w-24 flex-col items-center gap-2">
             <span className="text-xs font-medium tabular-nums text-gray-600">
               {formatValue(bar.value)}
             </span>
             <div
-              className="w-full max-w-18 rounded-t-md transition-all"
+              className="w-16 rounded-t-full transition-all"
               style={{ height: barHeight, background: bar.color }}
             />
             <span className="text-xs text-gray-500">{bar.label}</span>

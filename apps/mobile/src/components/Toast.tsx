@@ -20,18 +20,13 @@ import {
 } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 import { useLayout } from '@/lib/layout';
 
 /** How long a toast stays up before fading out. */
-const TOAST_MS = 6000;
-
-export interface ToastAction {
-  label: string;
-  onPress: () => void;
-  /** Brand-coloured; the rest render muted. */
-  primary?: boolean;
-}
+const TOAST_MS = 5000;
 
 export interface ToastOptions {
   message: string;
@@ -39,10 +34,10 @@ export interface ToastOptions {
   title?: string;
   /** When given, the toast shows an "Undo" button that runs this and dismisses. */
   undo?: () => void;
-  /** Extra buttons; each runs its handler and then dismisses the toast. */
-  actions?: ToastAction[];
-  /** Stay up until an action is pressed instead of fading after TOAST_MS. */
-  sticky?: boolean;
+  /** Makes the whole toast tappable: runs this, then dismisses. */
+  onPress?: () => void;
+  /** Shows an ✕ that runs this, then dismisses. */
+  onClose?: () => void;
 }
 
 interface ToastApi {
@@ -92,7 +87,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }).start();
-      if (!options.sticky) timer.current = setTimeout(dismiss, TOAST_MS);
+      timer.current = setTimeout(dismiss, TOAST_MS);
     },
     [clearTimer, dismiss, opacity],
   );
@@ -119,7 +114,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             opacity,
           }}
         >
-          <View className="flex-row items-center gap-3 rounded-2xl bg-gray-900 px-4 py-4">
+          <Pressable
+            onPress={
+              toast.onPress
+                ? () => {
+                    toast.onPress?.();
+                    dismiss();
+                  }
+                : undefined
+            }
+            disabled={!toast.onPress}
+            accessibilityRole={toast.onPress ? 'button' : undefined}
+            className="flex-row items-center gap-3 rounded-2xl bg-gray-900 px-4 py-4 active:opacity-90"
+          >
             <View className="flex-1">
               {toast.title ? (
                 <Text className="text-sm font-semibold text-white" numberOfLines={1}>
@@ -142,24 +149,21 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <Text className="text-sm font-semibold text-brand-300">Undo</Text>
               </Pressable>
             ) : null}
-            {(toast.actions ?? []).map((a) => (
+            {toast.onClose ? (
               <Pressable
-                key={a.label}
                 onPress={() => {
-                  a.onPress();
+                  toast.onClose?.();
                   dismiss();
                 }}
-                hitSlop={8}
+                hitSlop={10}
                 accessibilityRole="button"
+                accessibilityLabel="Dismiss"
+                className="-mr-1 rounded-full p-1 active:bg-gray-800"
               >
-                <Text
-                  className={`text-sm font-semibold ${a.primary ? 'text-brand-300' : 'text-gray-400'}`}
-                >
-                  {a.label}
-                </Text>
+                <Ionicons name="close" size={18} color={colors.gray[400]} />
               </Pressable>
-            ))}
-          </View>
+            ) : null}
+          </Pressable>
         </Animated.View>
       ) : null}
     </Ctx.Provider>

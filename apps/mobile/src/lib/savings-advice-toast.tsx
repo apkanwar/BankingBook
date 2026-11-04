@@ -1,7 +1,7 @@
 /**
- * Announces a new savings plan recommendation with a toast: View opens
- * Notifications (where it can be applied), Dismiss hides it on this device
- * until the recommendation changes.
+ * Announces a new savings plan recommendation with a toast: tapping it opens
+ * Notifications (where it can be applied), its ✕ hides it on this device until
+ * the recommendation changes. It fades after a few seconds either way.
  */
 
 import { useEffect, useRef } from 'react';
@@ -29,18 +29,13 @@ export function SavingsAdviceToast() {
     showToast({
       title: savingsAdvice.title,
       message: savingsAdvice.body,
-      sticky: true,
-      actions: [
-        { label: 'Dismiss', onPress: () => dismissRef.current() },
-        {
-          label: 'View',
-          primary: true,
-          onPress: () => {
-            dismissRef.current();
-            router.push('/notifications');
-          },
-        },
-      ],
+      // Tap to review it in Notifications; ✕ to dismiss. Either counts as
+      // seen. If it just times out, it stays unseen and can show again.
+      onPress: () => {
+        dismissRef.current();
+        router.push('/notifications');
+      },
+      onClose: () => dismissRef.current(),
     });
     // Keyed on the recommendation, not the advice object's identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
