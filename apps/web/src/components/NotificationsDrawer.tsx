@@ -10,8 +10,8 @@ import { NotificationTitle } from "@/components/NotificationTitle";
 export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
   const store = useStore();
   const confirm = useConfirm();
-  const hasAny = store.notifications.length > 0;
   const advice = store.savingsAdvice;
+  const hasAny = store.notifications.length > 0 || advice !== null;
   // Confirmation after Apply — the advice itself clears once every month
   // matches its suggestion.
   const [applied, setApplied] = useState<number | null>(null);
@@ -79,6 +79,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           {advice && (
             <SavingsAdviceCard
               advice={advice}
+              onClear={store.clearSavingsAdvice}
               onApply={() => {
                 store.applySavingsCatchUp();
                 setApplied(advice.suggestedPercent);

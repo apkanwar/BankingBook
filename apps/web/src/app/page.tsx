@@ -4,6 +4,21 @@ import { Target, Upload, Smartphone } from "lucide-react";
 import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
 
+const APP_STORE_URL = "https://apps.apple.com/us/app/banking-book/id6783594825";
+// Temporary: Expo's link to the Android build 34 APK (expires 2026-12-04).
+// Swap for the Google Play listing once it's published.
+const ANDROID_APK_URL =
+  "https://expo.dev/artifacts/eas/Z3MrxLuma0SpMbcJUOKntoti5IGkysdveP28d_IAsps.apk";
+
+/** The Android robot head (Simple Icons, CC0). */
+function AndroidMark({ className }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className={className}>
+      <path d="M17.523 15.341c-.551 0-.999-.449-.999-1s.448-.999.999-.999c.551 0 .999.448.999.999 0 .551-.448 1-.999 1m-11.046 0c-.551 0-.999-.449-.999-1s.448-.999.999-.999c.551 0 .999.448.999.999 0 .551-.448 1-.999 1m11.405-6.02 1.997-3.459a.416.416 0 0 0-.152-.568.416.416 0 0 0-.568.152l-2.022 3.503C15.59 8.244 13.853 7.851 12 7.851s-3.59.393-5.137 1.099L4.841 5.447a.416.416 0 0 0-.568-.152.416.416 0 0 0-.152.568l1.997 3.459C2.689 11.187.343 14.659 0 18.761h24c-.344-4.102-2.689-7.574-6.118-9.44" />
+    </svg>
+  );
+}
+
 const FEATURES = [
   {
     Icon: Target,
@@ -47,23 +62,35 @@ export default async function Landing() {
           <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-9 w-auto sm:h-12" />
         </div>
         <nav className="flex shrink-0 items-center gap-2 sm:gap-3">
-          <a
-            href="https://apps.apple.com/us/app/banking-book/id6783594825"
-            target="_blank"
-            rel="noopener noreferrer"
-            aria-label="Download on the App Store"
-            title="Download on the App Store"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand hover:brightness-95"
-          >
-            <Image
-              src="/appStore.png"
-              alt="Download on the App Store"
-              width={120}
-              height={40}
-              // The glyph ships black; brightness-0 + invert renders it white.
-              className="h-7 w-7 brightness-0 invert"
-            />
-          </a>
+          {/* Store buttons live here on larger screens; on phones they move
+              into the hero, above "Open the Dashboard". */}
+          <div className="hidden items-center gap-2 sm:flex sm:gap-3">
+            <a
+              href={APP_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label="Download on the App Store"
+              title="Download on the App Store"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand hover:brightness-95"
+            >
+              <Image
+                src="/appStore.png"
+                alt="Download on the App Store"
+                width={120}
+                height={40}
+                // The glyph ships black; brightness-0 + invert renders it white.
+                className="h-7 w-7 brightness-0 invert"
+              />
+            </a>
+            <a
+              href={ANDROID_APK_URL}
+              aria-label="Download for Android"
+              title="Download for Android"
+              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white hover:brightness-95"
+            >
+              <AndroidMark className="h-5 w-5" />
+            </a>
+          </div>
           {user ? (
             <Link
               href="/dashboard"
@@ -90,19 +117,45 @@ export default async function Landing() {
       </header>
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center px-6">
-        <section className="flex flex-col items-center py-20 text-center">
+        {/* Sized so that on a phone the badge, headline, text and every button
+            fit in the first screen; the feature cards can sit below the fold. */}
+        <section className="flex flex-col items-center pb-10 pt-6 text-center sm:py-20">
           <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">
             Built for Canadians 🍁
           </span>
-          <h1 className="mt-6 max-w-3xl text-5xl font-bold leading-tight tracking-tight">
+          <h1 className="mt-4 max-w-3xl text-4xl font-bold leading-tight tracking-tight sm:mt-6 sm:text-5xl">
             Tell every dollar where to go.
           </h1>
-          <p className="mt-5 max-w-xl text-lg text-gray-500">
+          <p className="mt-4 max-w-xl text-base text-gray-500 sm:mt-5 sm:text-lg">
             BankingBook brings the zero-based spreadsheet method into a seamless
             app — plan your month, hit your savings goal, and see exactly where
             your money went.
           </p>
-          <div className="mt-8 flex gap-3">
+          <div className="mt-6 flex w-full justify-center gap-3 sm:hidden">
+            <a
+              href={APP_STORE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex items-center gap-2 rounded-full border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+            >
+              <Image
+                src="/appStore.png"
+                alt=""
+                width={120}
+                height={40}
+                className="h-5 w-5"
+              />
+              App Store
+            </a>
+            <a
+              href={ANDROID_APK_URL}
+              className="flex items-center gap-2 rounded-full border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+            >
+              <AndroidMark className="h-5 w-5 text-[#3DDC84]" />
+              Android
+            </a>
+          </div>
+          <div className="mt-3 flex gap-3 sm:mt-8">
             <Link
               href="/dashboard"
               className="rounded-full bg-brand px-6 py-3 text-base font-semibold text-white shadow-sm hover:brightness-95"

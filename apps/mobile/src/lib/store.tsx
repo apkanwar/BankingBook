@@ -398,6 +398,14 @@ export interface Store {
    *  it stays pinned in Notifications until applied). */
   savingsAdviceDismissed: boolean;
   dismissSavingsAdvice: () => void;
+  /** Stop showing the current recommendation anywhere on this device. A
+   *  different recommendation later shows up again. */
+  clearSavingsAdvice: () => void;
+  /** The "Savings Plan Alerts" setting (profiles.notification_settings
+   *  .savingsPlan). Off hides the toast, the Notifications card and the badge.
+   *  The settings list saves it to the profile; this keeps the store in step. */
+  savingsPlanAlerts: boolean;
+  setSavingsPlanAlerts: (on: boolean) => void;
   /**
    * Auto-Plan Mode. ON: schedule the balance as real payoff rows dated the
    * last day of each month through December. OFF: remove the plan's
@@ -413,6 +421,8 @@ const Ctx = createContext<Store | null>(null);
 
 /** Device-local key of the last dismissed savings-plan advice. */
 const ADVICE_DISMISSED_KEY = "bankingbook.savingsAdviceDismissed";
+/** Device-local key of the last cleared (not-following) savings-plan advice. */
+const ADVICE_CLEARED_KEY = "bankingbook.savingsAdviceCleared";
 
 export function BudgetProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => db(), []);
@@ -448,11 +458,16 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [dismissedAdviceKey, setDismissedAdviceKey] = useState<string | null | undefined>(
     undefined,
   );
+  const [clearedAdviceKey, setClearedAdviceKey] = useState<string | null>(null);
+  const [savingsPlanAlerts, setSavingsPlanAlerts] = useState(true);
   // Dismissals are per device: the toast is a nudge, not shared state.
   useEffect(() => {
     AsyncStorage.getItem(ADVICE_DISMISSED_KEY)
       .then((k) => setDismissedAdviceKey(k))
       .catch(() => setDismissedAdviceKey(null));
+    AsyncStorage.getItem(ADVICE_CLEARED_KEY)
+      .then((k) => setClearedAdviceKey(k))
+      .catch(() => {});
   }, []);
 
   const monthKey = `${year}-${pad(month)}`;
@@ -504,6 +519,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setMerchantRules(raw.profile.merchant_rules);
         setQuickActions(raw.profile.quick_actions as QuickAction[]);
         setLookupPresets(parsePresets(raw.profile.lookup_presets));
+        // Missing on older profiles → on.
+        setSavingsPlanAlerts(raw.profile.notification_settings?.savingsPlan !== false);
       }
 
 
@@ -1075,7 +1092,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     }
     const catchUpPlan: CatchUpResult = computeCatchUp(goalFor(currentYear), completed, remaining);
 
-    const savingsAdvice = savingsPlanAdvice({
+    const computedAdvice = savingsPlanAdvice({
       catchUp: catchUpPlan,
       monthKey: realMonthKey,
       currentPercent: pctForMonth(realMonthKey),
@@ -1083,9 +1100,21 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       monthIncome: incomeForMonth(realMonthKey),
       fmt: formatCAD,
     });
+    // Hidden everywhere when turned off in settings, or when this exact
+    // recommendation was cleared.
+    const savingsAdvice =
+      computedAdvice && savingsPlanAlerts && computedAdvice.key !== clearedAdviceKey
+        ? computedAdvice
+        : null;
     const savingsAdviceDismissed =
       savingsAdvice !== null &&
       (dismissedAdviceKey === undefined || savingsAdvice.key === dismissedAdviceKey);
+
+    const clearAdvice = () => {
+      if (!savingsAdvice) return;
+      setClearedAdviceKey(savingsAdvice.key);
+      AsyncStorage.setItem(ADVICE_CLEARED_KEY, savingsAdvice.key).catch(() => {});
+    };
 
     return {
       loading,
@@ -1682,6 +1711,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       clearAll: () => {
         setNotifications([]);
         if (uoid) pClearNotifications(supabase, uoid);
+        clearAdvice();
       },
       unreadCount:
         notifications.filter((n) => !n.read).length +
@@ -1696,6 +1726,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setDismissedAdviceKey(savingsAdvice.key);
         AsyncStorage.setItem(ADVICE_DISMISSED_KEY, savingsAdvice.key).catch(() => {});
       },
+      clearSavingsAdvice: clearAdvice,
+      savingsPlanAlerts,
+      setSavingsPlanAlerts,
       applySavingsCatchUp: () => {
         if (!catchUpPlan) return;
         for (const m of catchUpPlan.perMonth) {
@@ -1799,7 +1832,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     supabase, hydrate, authId, loading, user, merchantRules, quickActions, lookupPresets,
     year, month, monthKey, yearToDate, yearlyGoals, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
-    dismissedAdviceKey,
+    dismissedAdviceKey, clearedAdviceKey, savingsPlanAlerts,
   ]);
 
   /**

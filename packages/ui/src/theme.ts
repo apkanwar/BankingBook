@@ -58,12 +58,11 @@ export const colors = {
   positiveStrong: "#059669",
   /** Destructive actions and overspending. */
   negative: "#EF4444",
-  /** The income / saved / spent bars on the dashboard and yearly charts. */
-  chart: {
-    income: "#4F86C6",
-    saved: "#2ECC71",
-    spent: "#E74C3C",
-  },
+  /** Income / saved / spent — the same colour wherever each appears: the
+   *  stat-card numbers, the chart bars, and the monthly breakdowns. */
+  income: "#2563EB",
+  saved: "#059669",
+  spent: "#EF4444",
 } as const;
 
 /**
@@ -80,6 +79,9 @@ export const tailwindTheme = {
     background: colors.background,
     positive: colors.positive,
     negative: colors.negative,
+    income: colors.income,
+    saved: colors.saved,
+    spent: colors.spent,
   },
   fontSize: {
     "3xs": "10px",

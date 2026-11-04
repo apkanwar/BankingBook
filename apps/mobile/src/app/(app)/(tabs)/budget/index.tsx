@@ -25,7 +25,7 @@ function MenuCard({
   return (
     <Pressable
       onPress={onPress}
-      className="mb-3 flex-row items-center gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-4 active:opacity-70"
+      className="mb-3 flex-row items-center gap-3 rounded-full border border-gray-100 bg-white px-4 py-4 active:opacity-70"
       style={{
         shadowColor: colors.black,
         shadowOpacity: 0.04,

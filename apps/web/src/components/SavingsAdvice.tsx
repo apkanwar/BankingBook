@@ -14,16 +14,27 @@ const toneClasses = (a: SavingsPlanAdvice) =>
 export function SavingsAdviceCard({
   advice,
   onApply,
+  onClear,
 }: {
   advice: SavingsPlanAdvice;
   onApply: () => void;
+  /** Not following this recommendation: hide it until it changes. */
+  onClear: () => void;
 }) {
   const t = toneClasses(advice);
   return (
     <div className={`m-3 rounded-xl border p-4 ${t.box}`}>
       <div className={`flex items-center gap-2 text-sm font-semibold ${t.text}`}>
         <PiggyBank className={`h-4 w-4 shrink-0 ${t.icon}`} />
-        {advice.title}
+        <span className="flex-1">{advice.title}</span>
+        <button
+          onClick={onClear}
+          className="-mr-1 -mt-1 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
+          aria-label="Clear savings plan"
+          title="Clear"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
       <p className={`mt-1 text-sm ${t.text}`}>{advice.body}</p>
       <div className="mt-3 flex items-center justify-between gap-2">

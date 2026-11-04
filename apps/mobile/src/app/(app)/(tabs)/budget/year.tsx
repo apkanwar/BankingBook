@@ -41,7 +41,7 @@ export default function Yearly() {
   return (
     <Screen>
       <DetailHeader title="Yearly" onBack={() => router.back()} hideBackWithSidebar />
-      <View className="flex-row items-center justify-between rounded-xl border border-gray-200 bg-white px-2 py-1.5">
+      <View className="flex-row items-center justify-between rounded-full border border-gray-200 bg-white px-2 py-1.5">
         <Pressable onPress={() => store.setYear(store.year - 1)} hitSlop={10} className="p-1">
           <Ionicons name="chevron-back" size={20} color={colors.gray[500]} />
         </Pressable>
@@ -99,9 +99,9 @@ export default function Yearly() {
           <Card title="Income · Saved · Spent">
             <BarChart
               data={[
-                { label: 'Income', value: totals.income, color: colors.chart.income },
-                { label: 'Saved', value: totals.savings, color: colors.chart.saved },
-                { label: 'Spent', value: totals.expenses, color: colors.chart.spent },
+                { label: 'Income', value: totals.income, color: colors.income },
+                { label: 'Saved', value: totals.savings, color: colors.saved },
+                { label: 'Spent', value: totals.expenses, color: colors.spent },
               ]}
               formatValue={formatCAD}
             />
@@ -135,8 +135,8 @@ export default function Yearly() {
                   <Text className="text-xs text-gray-400">Income {formatCAD(m.income)}</Text>
                 </View>
                 <View className="items-end">
-                  <Text className="text-sm text-emerald-600">Saved {formatCAD(m.savings)}</Text>
-                  <Text className="text-sm text-red-500">Spent {formatCAD(m.expenses)}</Text>
+                  <Text className="text-sm text-saved">Saved {formatCAD(m.savings)}</Text>
+                  <Text className="text-sm text-spent">Spent {formatCAD(m.expenses)}</Text>
                 </View>
               </View>
             ))}

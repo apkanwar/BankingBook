@@ -137,7 +137,7 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
                 title={label}
                 aria-label={label}
                 style={{ background: a.color }}
-                className="flex h-14 w-14 items-center justify-center rounded-xl transition hover:brightness-95 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
+                className="flex h-14 w-14 items-center justify-center rounded-full transition hover:brightness-95 active:scale-95 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <QuickActionGlyph
                   icon={a.icon}
@@ -170,7 +170,7 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
             onClick={() => setEditing(true)}
             title="Edit quick actions"
             aria-label="Edit quick actions"
-            className={`flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 text-gray-400 transition hover:border-brand-400 hover:text-brand-600 ${
+            className={`flex h-14 w-14 items-center justify-center rounded-full border-2 border-dashed border-gray-200 text-gray-400 transition hover:border-brand-400 hover:text-brand-600 ${
               fired ? "" : "ml-auto"
             }`}
           >

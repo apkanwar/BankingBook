@@ -16,13 +16,13 @@ export function StatCard({
 }) {
   const toneText =
     tone === "good"
-      ? "text-emerald-600"
+      ? "text-saved"
       : tone === "bad"
-        ? "text-red-500"
+        ? "text-spent"
         : tone === "brand"
           ? "text-brand-500"
           : tone === "info"
-            ? "text-blue-600"
+            ? "text-income"
             : "text-gray-900";
   return (
     <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">

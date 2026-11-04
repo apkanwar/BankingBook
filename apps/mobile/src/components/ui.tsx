@@ -196,11 +196,11 @@ export function StatCard({
 }) {
   const toneColor =
     tone === 'good'
-      ? 'text-emerald-600'
+      ? 'text-saved'
       : tone === 'bad'
-        ? 'text-red-500'
+        ? 'text-spent'
         : tone === 'info'
-          ? 'text-blue-600'
+          ? 'text-income'
           : 'text-gray-900';
   return (
     <View className="flex-1 rounded-2xl border border-gray-200 bg-white p-4">
