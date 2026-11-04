@@ -11,9 +11,11 @@ import { useToast } from '@/components/Toast';
 import { useStore } from '@/lib/store';
 
 export function SavingsAdviceToast() {
-  const { loading, savingsAdvice, savingsAdviceDismissed, dismissSavingsAdvice } = useStore();
+  const { loading, savingsAdvice, savingsAdviceDismissed, savingsAdviceScope, dismissSavingsAdvice } =
+    useStore();
   const { showToast } = useToast();
-  // Once per recommendation per launch — a store re-render must not re-pop it.
+  // Once per scope (month, goal, month rate) per launch — neither a store
+  // re-render nor the plan flipping variants re-pops it; changing the goal does.
   const shown = useRef<string | null>(null);
   // The latest dismiss, so the toast's buttons never act on a stale advice key.
   const dismissRef = useRef(dismissSavingsAdvice);
@@ -21,11 +23,11 @@ export function SavingsAdviceToast() {
     dismissRef.current = dismissSavingsAdvice;
   }, [dismissSavingsAdvice]);
 
-  const key = savingsAdvice ? savingsAdvice.key : null;
+  const key = savingsAdvice ? savingsAdviceScope : null;
   useEffect(() => {
     if (loading || !savingsAdvice || savingsAdviceDismissed) return;
-    if (shown.current === savingsAdvice.key) return;
-    shown.current = savingsAdvice.key;
+    if (shown.current === savingsAdviceScope) return;
+    shown.current = savingsAdviceScope;
     showToast({
       title: savingsAdvice.title,
       message: savingsAdvice.body,
