@@ -43,7 +43,7 @@ export function Modal({
           <h2 className="text-lg font-semibold">{title}</h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="-m-1 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -78,25 +78,25 @@ export function Field({
 }
 
 export const inputClass =
-  "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-amber-400";
+  "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-brand-400";
 
 /* ------------------------------------------------------------------ */
 /* Shared button styles — one palette across the app:                  */
-/*   • yellow  = primary action (Add / Create / Save)                  */
-/*   • blue    = neutral action (Select / Select all), income-blue     */
+/*   • brand blue, filled   = primary action (Add / Create / Save)    */
+/*   • brand blue, outlined = neutral action (Select / Select all)    */
 /*   • red     = destructive action (Delete)                           */
 /* Borderless variants stay subtle and reveal their color on hover.    */
 /* ------------------------------------------------------------------ */
 export const btnPrimary =
-  "rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-dark hover:brightness-95 disabled:opacity-40";
+  "rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-40";
 export const btnSecondary =
-  "rounded-lg border border-blue-200 px-4 py-2 text-sm font-medium text-blue-600 hover:bg-blue-50 disabled:opacity-40";
+  "rounded-full border border-brand-200 px-4 py-2 text-sm font-medium text-brand-600 hover:bg-brand-100 disabled:opacity-40";
 export const btnDanger =
-  "rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-40";
+  "rounded-full bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600 disabled:opacity-40";
 export const btnGhost =
-  "rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-blue-50 hover:text-blue-600";
+  "rounded-full px-4 py-2 text-sm font-medium text-gray-600 hover:bg-brand-100 hover:text-brand-600";
 /** Icon buttons: edit reveals blue on hover; delete is always red. */
 export const iconEdit =
-  "rounded p-1 text-gray-400 hover:bg-blue-50 hover:text-blue-600";
+  "rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-brand-600";
 export const iconDelete =
-  "rounded p-1 text-red-500 hover:bg-red-50 hover:text-red-600";
+  "rounded-full p-1 text-red-500 hover:bg-red-50 hover:text-red-600";

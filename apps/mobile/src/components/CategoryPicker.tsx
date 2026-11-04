@@ -78,7 +78,7 @@ export function CategoryPicker({
                 key={c.name}
                 onPress={() => pick(c.name)}
                 className={`flex-row items-center gap-2 border-b border-gray-100 px-3 py-2.5 active:bg-gray-50 ${
-                  c.name === value ? 'bg-amber-50' : ''
+                  c.name === value ? 'bg-brand-50' : ''
                 }`}
               >
                 <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: c.color }} />
@@ -93,7 +93,7 @@ export function CategoryPicker({
                 onPress={create}
                 className="flex-row items-center gap-2 px-3 py-2.5 active:bg-gray-50"
               >
-                <Ionicons name="add-circle-outline" size={18} color="#f5b301" />
+                <Ionicons name="add-circle-outline" size={18} color="#0064DE" />
                 <Text className="flex-1 text-sm font-medium text-gray-900">
                   Create “{query.trim()}”
                 </Text>

@@ -234,7 +234,7 @@ export function CategoryTrendChart({
                 <Ionicons
                   name={on ? 'checkbox' : 'square-outline'}
                   size={20}
-                  color={on ? '#f5b301' : '#d1d5db'}
+                  color={on ? '#0064DE' : '#d1d5db'}
                 />
                 <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: s.color }} />
                 <Text className="flex-1 text-sm text-gray-700" numberOfLines={1}>

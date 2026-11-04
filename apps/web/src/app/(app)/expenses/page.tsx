@@ -70,14 +70,14 @@ function Section({
               <tr
                 key={e.id}
                 className={`border-t border-gray-100 ${
-                  selecting && selected.has(e.id) ? "bg-amber-50" : ""
+                  selecting && selected.has(e.id) ? "bg-brand-50" : ""
                 }`}
               >
                 {selecting && (
                   <td className="py-2">
                     <input
                       type="checkbox"
-                      className="accent-amber-500"
+                      className="accent-brand-500"
                       checked={selected.has(e.id)}
                       readOnly
                       onClick={(ev) => onToggle(e.id, ev.shiftKey)}
@@ -223,7 +223,7 @@ export default function Expenses() {
             {/* The visible label sizes the button to the current choice; the
                 native select sits invisibly on top so it still opens the list. */}
             <label
-              className={`${btnSecondary} relative inline-flex items-center justify-center gap-1.5 focus-within:ring-2 focus-within:ring-blue-200`}
+              className={`${btnSecondary} relative inline-flex items-center justify-center gap-1.5 focus-within:ring-2 focus-within:ring-brand-200`}
             >
               <ArrowDownUp className="h-4 w-4" />
               {SORTS.find(([value]) => value === sort)![1]}

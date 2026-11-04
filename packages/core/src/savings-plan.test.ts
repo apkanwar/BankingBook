@@ -1,0 +1,105 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { savingsPlanAdvice, type SavingsPlanAdviceInput } from "./savings-plan";
+import type { CatchUpResult } from "./targets";
+
+const fmt = (n: number) => `$${n.toFixed(2)}`;
+
+const plan = (over: Partial<CatchUpResult> = {}): CatchUpResult => ({
+  requiredYearSavings: 12000,
+  requiredToDate: 9000,
+  savedSoFar: 9000,
+  unrecoverable: 0,
+  perMonth: [
+    { month: "2026-11", suggestedPercent: 30, atCeiling: false },
+    { month: "2026-12", suggestedPercent: 30, atCeiling: false },
+  ],
+  ...over,
+});
+
+const input = (over: Partial<SavingsPlanAdviceInput> = {}): SavingsPlanAdviceInput => ({
+  catchUp: plan(),
+  monthKey: "2026-11",
+  currentPercent: 20,
+  goalPercent: 25,
+  monthIncome: 5000,
+  fmt,
+  ...over,
+});
+
+test("no plan, no row for the month, or a negligible change → no advice", () => {
+  assert.equal(savingsPlanAdvice(input({ catchUp: null })), null);
+  assert.equal(savingsPlanAdvice(input({ catchUp: plan({ perMonth: [] }) })), null);
+  assert.equal(savingsPlanAdvice(input({ monthKey: "2026-10" })), null);
+  assert.equal(savingsPlanAdvice(input({ currentPercent: 30 })), null);
+});
+
+test("behind pace asks for more and names the gap", () => {
+  const a = savingsPlanAdvice(
+    input({ catchUp: plan({ savedSoFar: 8000, unrecoverable: 50 }) }),
+  )!;
+  assert.equal(a.tone, "behind");
+  assert.equal(a.suggestedPercent, 30);
+  assert.match(a.body, /\$1000\.00 behind pace/);
+  assert.match(a.body, /\$4000\.00 left to save/);
+  assert.match(a.body, /\$50\.00 can't be recovered/);
+});
+
+test("not behind but under the needed rate is on-track advice", () => {
+  const a = savingsPlanAdvice(input())!;
+  assert.equal(a.tone, "onTrack");
+  assert.match(a.body, /Saving 30% for the remaining months/);
+});
+
+test("ahead of pace eases off and says what it frees up", () => {
+  const a = savingsPlanAdvice(
+    input({
+      catchUp: plan({
+        perMonth: [{ month: "2026-11", suggestedPercent: 10, atCeiling: false }],
+      }),
+      currentPercent: 25,
+    }),
+  )!;
+  assert.equal(a.tone, "ahead");
+  assert.match(a.body, /freeing \$750\.00 a month/);
+});
+
+test("a month at its ceiling is capped, not ahead, and points at later months", () => {
+  const a = savingsPlanAdvice(
+    input({
+      catchUp: plan({
+        savedSoFar: 8000,
+        perMonth: [
+          { month: "2026-11", suggestedPercent: 5, atCeiling: true },
+          { month: "2026-12", suggestedPercent: 45, atCeiling: false },
+        ],
+      }),
+      currentPercent: 25,
+    }),
+  )!;
+  assert.equal(a.tone, "capped");
+  assert.match(a.title, /November/);
+  assert.match(a.body, /45% from December/);
+});
+
+test("a capped final month says there's nowhere left to move the rest", () => {
+  const a = savingsPlanAdvice(
+    input({
+      catchUp: plan({
+        perMonth: [{ month: "2026-12", suggestedPercent: 0, atCeiling: true }],
+      }),
+      monthKey: "2026-12",
+      currentPercent: 25,
+    }),
+  )!;
+  assert.equal(a.tone, "capped");
+  assert.match(a.body, /no months left/);
+});
+
+test("the key is stable for the same recommendation and changes with it", () => {
+  const a = savingsPlanAdvice(input())!;
+  const b = savingsPlanAdvice(input())!;
+  const c = savingsPlanAdvice(input({ currentPercent: 15 }))!;
+  assert.equal(a.key, b.key);
+  assert.notEqual(a.key, c.key);
+});

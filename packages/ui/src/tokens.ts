@@ -1,7 +1,7 @@
 /** BankingBook brand + chart tokens shared across web and mobile. */
 export const colors = {
-  brand: "#F5B301", // BankingBook yellow
-  brandDark: "#1F2933",
+  brand: "#0064DE", // BankingBook blue (logo)
+  brandDark: "#002A54", // logo wordmark navy
   positive: "#2ECC71",
   negative: "#E74C3C",
   neutral: "#7F8C8D",

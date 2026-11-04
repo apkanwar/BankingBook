@@ -111,7 +111,7 @@ function KindSelect({
                   setOpen(false);
                 }}
                 className={`flex-row items-center justify-between border-b border-gray-100 px-3 py-2.5 active:bg-gray-50 ${
-                  sel ? 'bg-amber-50' : ''
+                  sel ? 'bg-brand-50' : ''
                 }`}
               >
                 <Text className="text-sm text-gray-800">{label}</Text>
@@ -428,7 +428,7 @@ export function QuickActionsSheet({
                     accessibilityLabel={key}
                     style={CELL}
                     className={`items-center justify-center rounded-lg border ${
-                      draft.icon === key ? 'border-brand bg-amber-50' : 'border-gray-200'
+                      draft.icon === key ? 'border-brand bg-brand-50' : 'border-gray-200'
                     }`}
                   >
                     <QuickActionGlyph
@@ -470,7 +470,7 @@ export function QuickActionsSheet({
                       accessibilityLabel={emoji}
                       style={CELL}
                       className={`items-center justify-center rounded-lg border ${
-                        draft.icon === emoji ? 'border-brand bg-amber-50' : 'border-gray-200'
+                        draft.icon === emoji ? 'border-brand bg-brand-50' : 'border-gray-200'
                       }`}
                     >
                       <Text className="text-lg">{emoji}</Text>

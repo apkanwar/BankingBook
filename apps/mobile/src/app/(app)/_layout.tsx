@@ -6,6 +6,7 @@ import * as SplashScreen from 'expo-splash-screen';
 import { ToastProvider } from '@/components/Toast';
 import { QuickActionShortcuts } from '@/lib/quick-action-shortcuts';
 import { NotificationSettingsProvider, ReminderScheduler } from '@/lib/reminders';
+import { SavingsAdviceToast } from '@/lib/savings-advice-toast';
 import { SiriExpenseDrain, SiriSummaryMirror } from '@/lib/siri-expenses';
 import { useLayout } from '@/lib/layout';
 import { NATIVE_CLOSE_HEADER } from '@/lib/native-header';
@@ -48,6 +49,7 @@ export default function AppLayout() {
           <SiriExpenseDrain />
           <SiriSummaryMirror />
           <ReminderScheduler />
+          <SavingsAdviceToast />
           <QuickActionShortcuts />
           <VerticalBarSync />
           <Stack screenOptions={{ headerShown: false }}>

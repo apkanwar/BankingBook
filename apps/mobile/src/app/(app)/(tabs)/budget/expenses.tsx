@@ -210,7 +210,7 @@ export default function Expenses() {
                     <Ionicons
                       name={isSel ? 'checkbox' : 'square-outline'}
                       size={20}
-                      color={isSel ? '#f5b301' : '#d1d5db'}
+                      color={isSel ? '#0064DE' : '#d1d5db'}
                     />
                   ) : (
                     <View

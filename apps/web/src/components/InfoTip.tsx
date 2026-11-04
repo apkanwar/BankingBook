@@ -35,7 +35,7 @@ export function InfoTip({ text }: { text: string }) {
         aria-label="More info"
         onClick={() => setOpen((o) => !o)}
         className={`rounded-full p-0.5 ${
-          open ? "text-amber-500" : "text-gray-300 hover:text-gray-500"
+          open ? "text-brand-500" : "text-gray-300 hover:text-gray-500"
         }`}
       >
         <Info className="h-3.5 w-3.5" />

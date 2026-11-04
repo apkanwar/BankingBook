@@ -26,10 +26,23 @@ import { useLayout } from '@/lib/layout';
 /** How long a toast stays up before fading out. */
 const TOAST_MS = 6000;
 
+export interface ToastAction {
+  label: string;
+  onPress: () => void;
+  /** Brand-coloured; the rest render muted. */
+  primary?: boolean;
+}
+
 export interface ToastOptions {
   message: string;
+  /** Optional bold first line. */
+  title?: string;
   /** When given, the toast shows an "Undo" button that runs this and dismisses. */
   undo?: () => void;
+  /** Extra buttons; each runs its handler and then dismisses the toast. */
+  actions?: ToastAction[];
+  /** Stay up until an action is pressed instead of fading after TOAST_MS. */
+  sticky?: boolean;
 }
 
 interface ToastApi {
@@ -79,7 +92,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }).start();
-      timer.current = setTimeout(dismiss, TOAST_MS);
+      if (!options.sticky) timer.current = setTimeout(dismiss, TOAST_MS);
     },
     [clearTimer, dismiss, opacity],
   );
@@ -107,9 +120,16 @@ export function ToastProvider({ children }: { children: ReactNode }) {
           }}
         >
           <View className="flex-row items-center gap-3 rounded-2xl bg-gray-900 px-4 py-4">
-            <Text className="flex-1 text-sm text-white" numberOfLines={2}>
-              {toast.message}
-            </Text>
+            <View className="flex-1">
+              {toast.title ? (
+                <Text className="text-sm font-semibold text-white" numberOfLines={1}>
+                  {toast.title}
+                </Text>
+              ) : null}
+              <Text className="text-sm text-white" numberOfLines={toast.title ? 3 : 2}>
+                {toast.message}
+              </Text>
+            </View>
             {toast.undo ? (
               <Pressable
                 onPress={() => {
@@ -119,9 +139,26 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 hitSlop={8}
                 accessibilityRole="button"
               >
-                <Text className="text-sm font-semibold text-brand">Undo</Text>
+                <Text className="text-sm font-semibold text-brand-300">Undo</Text>
               </Pressable>
             ) : null}
+            {(toast.actions ?? []).map((a) => (
+              <Pressable
+                key={a.label}
+                onPress={() => {
+                  a.onPress();
+                  dismiss();
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+              >
+                <Text
+                  className={`text-sm font-semibold ${a.primary ? 'text-brand-300' : 'text-gray-400'}`}
+                >
+                  {a.label}
+                </Text>
+              </Pressable>
+            ))}
           </View>
         </Animated.View>
       ) : null}

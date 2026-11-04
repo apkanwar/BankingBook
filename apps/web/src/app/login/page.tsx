@@ -58,14 +58,14 @@ function LoginForm() {
           {/* Google's 4-color gradient as a 2px border: gradient fill on the
               wrapper, padding shows it as a ring, white button sits inside. */}
           <div
-            className={`mt-6 rounded-xl bg-[linear-gradient(to_right,#4285F4,#34A853,#FBBC05,#EA4335)] p-0.5 transition ${
+            className={`mt-6 rounded-full bg-[linear-gradient(to_right,#4285F4,#34A853,#FBBC05,#EA4335)] p-0.5 transition ${
               loading !== null ? "opacity-60" : ""
             }`}
           >
             <button
               onClick={() => signInWith("google")}
               disabled={loading !== null}
-              className="flex w-full items-center justify-center gap-2 rounded-[10px] bg-white px-4 py-2.75 text-sm font-semibold text-gray-700 transition hover:bg-gray-100"
+              className="flex w-full items-center justify-center gap-2 rounded-full bg-white px-4 py-2.75 text-sm font-semibold text-gray-700 transition hover:bg-gray-100"
             >
               <GoogleMark />
               {loading === "google" ? "Redirecting…" : "Continue with Google"}
@@ -75,7 +75,7 @@ function LoginForm() {
           <button
             onClick={() => signInWith("apple")}
             disabled={loading !== null}
-            className="mt-3 flex w-full items-center justify-center gap-2 rounded-xl bg-black px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-900 disabled:opacity-60"
+            className="mt-3 flex w-full items-center justify-center gap-2 rounded-full bg-black px-4 py-3 text-sm font-semibold text-white transition hover:bg-gray-900 disabled:opacity-60"
           >
             <AppleMark />
             {loading === "apple" ? "Redirecting…" : "Continue with Apple"}

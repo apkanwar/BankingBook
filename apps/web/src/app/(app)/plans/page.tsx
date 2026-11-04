@@ -227,7 +227,7 @@ function PlanCard({ plan }: { plan: PaymentPlan }) {
           <ProgressBar
             value={paid}
             max={t.totalCost}
-            color={settled ? "#10B981" : "#f5b301"}
+            color={settled ? "#10B981" : "#0064DE"}
           />
         ) : null}
       </div>

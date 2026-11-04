@@ -273,12 +273,12 @@ export default function PlanDetail() {
           <Pressable
             onPress={addCost}
             disabled={!costLabel.trim() || !parseFloat(costAmount)}
-            className={`flex-row items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 active:opacity-80 ${
+            className={`flex-row items-center justify-center gap-1.5 rounded-full bg-brand px-5 py-3 active:opacity-80 ${
               !costLabel.trim() || !parseFloat(costAmount) ? 'opacity-40' : ''
             }`}
           >
             <Ionicons name="add" size={20} color="#1f2933" />
-            <Text className="text-base font-semibold text-brand-dark">Add</Text>
+            <Text className="text-base font-semibold text-white">Add</Text>
           </Pressable>
         </View>
       </Card>
@@ -320,12 +320,12 @@ export default function PlanDetail() {
           <Pressable
             onPress={addPayoff}
             disabled={!parseFloat(payoffAmount)}
-            className={`flex-row items-center justify-center gap-1.5 rounded-xl bg-brand px-5 py-3 active:opacity-80 ${
+            className={`flex-row items-center justify-center gap-1.5 rounded-full bg-brand px-5 py-3 active:opacity-80 ${
               !parseFloat(payoffAmount) ? 'opacity-40' : ''
             }`}
           >
             <Ionicons name="add" size={20} color="#1f2933" />
-            <Text className="text-base font-semibold text-brand-dark">Add</Text>
+            <Text className="text-base font-semibold text-white">Add</Text>
           </Pressable>
         </View>
       </Card>
@@ -354,7 +354,7 @@ export default function PlanDetail() {
                     <Ionicons
                       name={included ? 'checkbox' : 'square-outline'}
                       size={22}
-                      color={included ? '#f5b301' : '#d1d5db'}
+                      color={included ? '#0064DE' : '#d1d5db'}
                     />
                   </Pressable>
                   <Pressable onPress={() => setEditExpense(r)} className="flex-1 flex-row items-center gap-2 active:opacity-60">

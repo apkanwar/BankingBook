@@ -3,8 +3,9 @@
 :root {
   --background: #f7f8fa;
   --foreground: #1f2933;
-  --brand: #f5b301;
-  --brand-dark: #1f2933;
+  /* BankingBook blue — sampled from the logo (public/logo.png). */
+  --brand: #0064de;
+  --brand-dark: #002a54; /* logo wordmark navy */
 }
 
 @theme inline {
@@ -12,6 +13,16 @@
   --color-foreground: var(--foreground);
   --color-brand: var(--brand);
   --color-brand-dark: var(--brand-dark);
+  --color-brand-50: #f0f6fd;
+  --color-brand-100: #dbe9fa;
+  --color-brand-200: #b2d0f5;
+  --color-brand-300: #80b2ee;
+  --color-brand-400: #478fe7;
+  --color-brand-500: #1f77e2;
+  --color-brand-600: #0064de;
+  --color-brand-700: #0052b6;
+  --color-brand-800: #004293;
+  --color-brand-900: #00326f;
   --font-sans: var(--font-montserrat);
 }
 

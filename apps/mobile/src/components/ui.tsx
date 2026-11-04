@@ -458,15 +458,15 @@ export function Button({
         : 'bg-white';
   const fg =
     variant === 'primary'
-      ? 'text-brand-dark'
+      ? 'text-white'
       : variant === 'danger'
         ? 'text-white'
-        : 'text-blue-600';
+        : 'text-brand';
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      className={`items-center rounded-xl px-5 py-3 active:opacity-80 ${bg} ${disabled ? 'opacity-40' : ''} ${className}`}
+      className={`items-center rounded-full px-5 py-3 active:opacity-80 ${bg} ${disabled ? 'opacity-40' : ''} ${className}`}
     >
       <Text className={`text-base font-semibold ${fg}`}>{title}</Text>
     </Pressable>

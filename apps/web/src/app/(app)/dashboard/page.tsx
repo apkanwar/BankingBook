@@ -107,7 +107,7 @@ export default function Dashboard() {
         <Card
           title="Income"
           action={
-            <Link href="/income" className="text-sm font-medium text-amber-600">
+            <Link href="/income" className="text-sm font-medium text-brand-600">
               Manage →
             </Link>
           }
@@ -133,7 +133,7 @@ export default function Dashboard() {
         <Card
           title="Payment Plans"
           action={
-            <Link href="/plans" className="text-sm font-medium text-amber-600">
+            <Link href="/plans" className="text-sm font-medium text-brand-600">
               Manage →
             </Link>
           }
@@ -163,7 +163,7 @@ export default function Dashboard() {
                       <ProgressBar
                         value={paidUpTo}
                         max={totalCost}
-                        color={paidOff ? "#10B981" : "#f5b301"}
+                        color={paidOff ? "#10B981" : "#0064DE"}
                       />
                     </div>
                     <div className="mt-1 text-right text-xs text-gray-400">
@@ -176,60 +176,6 @@ export default function Dashboard() {
           )}
         </Card>
       </div>
-
-      {/* Smart Budget Targets teaser: the 3 categories closest to (or over)
-          their limit this month. The full view lives at /targets. */}
-      {store.smartTargets.targets.some((t) => t.baseline !== null) && (
-        <Card
-          title="Budget Targets"
-          action={
-            <Link href="/targets" className="text-sm font-medium text-amber-600">
-              View all →
-            </Link>
-          }
-        >
-          <ul className="space-y-4">
-            {store.smartTargets.targets
-              .filter((t) => t.baseline !== null && t.finalTarget > 0)
-              .map((t) => {
-                const actual = store.monthExpenseRows
-                  .filter((r) => r.category === t.category)
-                  .reduce((s, r) => s + r.amount, 0);
-                return { t, actual, used: actual / t.finalTarget };
-              })
-              .sort((a, b) => b.used - a.used)
-              .slice(0, 3)
-              .map(({ t, actual }) => {
-                const over = actual > t.finalTarget;
-                return (
-                  <li key={t.category}>
-                    <div className="flex items-center justify-between text-sm">
-                      <span className="flex items-center gap-2 font-medium">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full"
-                          style={{
-                            background: categoryColor(store.categories, t.category),
-                          }}
-                        />
-                        {t.category}
-                      </span>
-                      <span className="tabular-nums text-gray-500">
-                        {formatCAD(actual)} / {formatCAD(t.finalTarget)}
-                      </span>
-                    </div>
-                    <div className="mt-1.5">
-                      <ProgressBar
-                        value={actual}
-                        max={Math.max(t.finalTarget, actual)}
-                        color={over ? "#ef4444" : "#10B981"}
-                      />
-                    </div>
-                  </li>
-                );
-              })}
-          </ul>
-        </Card>
-      )}
 
       <div className="grid gap-6 lg:grid-cols-2">
         <Card title="Expenses by Category">
@@ -269,7 +215,7 @@ export default function Dashboard() {
       {/* Recent expenses */}
       <Card
         title="Recent Expenses"
-        action={<Link href="/expenses" className="text-sm font-medium text-amber-600">View All →</Link>}
+        action={<Link href="/expenses" className="text-sm font-medium text-brand-600">View All →</Link>}
       >
         {recent.length === 0 ? (
           <Empty>No expenses yet this month.</Empty>
@@ -363,7 +309,7 @@ function SavingsGoalCard() {
         {store.hasMonthOverride && (
           <button
             onClick={() => store.setMonthSavingsOverride(null)}
-            className="font-medium text-amber-600"
+            className="font-medium text-brand-600"
           >
             Reset
           </button>

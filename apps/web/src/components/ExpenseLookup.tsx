@@ -58,7 +58,7 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
                 <label className="flex cursor-pointer items-center gap-2 px-3 py-1.5 text-sm hover:bg-gray-50">
                   <input
                     type="checkbox"
-                    className="accent-amber-500"
+                    className="accent-brand-500"
                     checked={selected.includes(d.key)}
                     onChange={() => toggle(d.key)}
                   />
@@ -84,13 +84,13 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
             {picked.map((d) => (
               <span
                 key={d.key}
-                className="flex items-center gap-1 rounded-full bg-amber-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-amber-800"
+                className="flex items-center gap-1 rounded-full bg-brand-50 py-0.5 pl-2.5 pr-1 text-xs font-medium text-brand-800"
               >
                 {d.label}
                 <button
                   type="button"
                   onClick={() => toggle(d.key)}
-                  className="rounded-full p-0.5 hover:bg-amber-100"
+                  className="rounded-full p-0.5 hover:bg-brand-100"
                   aria-label={`Remove ${d.label}`}
                 >
                   <X className="h-3 w-3" />

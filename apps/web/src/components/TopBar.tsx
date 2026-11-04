@@ -8,6 +8,7 @@ import { IncomeModal } from "./IncomeModal";
 import { PlanModal } from "./PlanModal";
 import { ImportExpensesModal } from "./ImportExpensesModal";
 import { NotificationsDrawer } from "./NotificationsDrawer";
+import { SavingsAdvicePopup } from "./SavingsAdvice";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -27,6 +28,13 @@ export function TopBar() {
       ? "⌘"
       : "Ctrl",
   );
+
+  // Opening Notifications counts as seeing the savings plan: the pop-up and
+  // its badge clear, the plan itself stays pinned in the drawer.
+  const openNotifs = () => {
+    setShowNotifs(true);
+    store.dismissSavingsAdvice();
+  };
 
   const open = (m: AddModal) => {
     setModal(m);
@@ -103,14 +111,14 @@ export function TopBar() {
             pickers, and the row doesn't fit all four controls. */}
         <button
           onClick={() => stepMonth(-1)}
-          className="hidden rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100 sm:block"
+          className="hidden rounded-full border border-gray-200 p-1.5 hover:bg-brand-100 sm:block"
           aria-label="Previous month"
         >
           <ChevronLeft className="h-4 w-4" />
         </button>
         <button
           onClick={() => stepMonth(1)}
-          className="hidden rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100 sm:block"
+          className="hidden rounded-full border border-gray-200 p-1.5 hover:bg-brand-100 sm:block"
           aria-label="Next month"
         >
           <ChevronRight className="h-4 w-4" />
@@ -119,8 +127,8 @@ export function TopBar() {
 
       <div className="flex items-center gap-2">
         <button
-          onClick={() => setShowNotifs(true)}
-          className="relative rounded-lg border border-gray-200 p-2 hover:bg-gray-100"
+          onClick={openNotifs}
+          className="relative rounded-full border border-gray-200 p-2 hover:bg-brand-100"
           aria-label="Notifications"
         >
           <Bell className="h-4 w-4" />
@@ -134,7 +142,7 @@ export function TopBar() {
         <div className="relative">
           <button
             onClick={() => setMenuOpen((o) => !o)}
-            className="flex items-center gap-1.5 rounded-lg bg-brand p-2 text-sm font-semibold text-brand-dark hover:brightness-95 sm:px-3 sm:py-1.5"
+            className="flex items-center gap-1.5 rounded-full bg-brand p-2 text-sm font-semibold text-white hover:brightness-95 sm:px-3 sm:py-1.5"
             aria-label="Add"
           >
             <Plus className="h-4 w-4" />
@@ -166,6 +174,16 @@ export function TopBar() {
       {modal === "plan" && <PlanModal onClose={() => setModal(null)} />}
       {showUpload && <ImportExpensesModal onClose={() => setShowUpload(false)} />}
       {showNotifs && <NotificationsDrawer onClose={() => setShowNotifs(false)} />}
+      {!store.loading &&
+        !showNotifs &&
+        store.savingsAdvice &&
+        !store.savingsAdviceDismissed && (
+          <SavingsAdvicePopup
+            advice={store.savingsAdvice}
+            onReview={openNotifs}
+            onDismiss={store.dismissSavingsAdvice}
+          />
+        )}
     </div>
   );
 }

@@ -137,7 +137,7 @@ export default function PlanDetail() {
           {hasTrip && (
             <button
               onClick={() => store.setPlanDates(plan.id, null, null)}
-              className="rounded-lg px-3 py-2 text-sm font-medium text-gray-500 hover:bg-gray-100"
+              className="rounded-full px-3 py-2 text-sm font-medium text-gray-500 hover:bg-brand-100"
             >
               Clear
             </button>
@@ -230,7 +230,7 @@ export default function PlanDetail() {
                               e.target.checked !== defaultIncluded(r),
                             )
                           }
-                          className="h-4 w-4 accent-amber-500"
+                          className="h-4 w-4 accent-brand-500"
                           aria-label="Include in trip"
                         />
                       </td>
@@ -275,7 +275,7 @@ function BackLink() {
   return (
     <Link
       href="/plans"
-      className="inline-flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-amber-600"
+      className="inline-flex items-center gap-1 text-sm font-medium text-gray-500 hover:text-brand-600"
     >
       <ArrowLeft className="h-4 w-4" />
       Payment Plans

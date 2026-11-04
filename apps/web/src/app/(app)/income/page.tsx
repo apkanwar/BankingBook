@@ -60,7 +60,7 @@ export default function IncomePage() {
                     <span className="inline-flex gap-1">
                       <button
                         onClick={() => setEdit(i)}
-                        className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700"
+                        className="rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-700"
                         aria-label="Edit"
                       >
                         <Pencil className="h-4 w-4" />
@@ -75,7 +75,7 @@ export default function IncomePage() {
                           )
                             store.deleteIncome(i.id);
                         }}
-                        className="rounded p-1 text-red-500 hover:bg-red-50 hover:text-red-600"
+                        className="rounded-full p-1 text-red-500 hover:bg-red-50 hover:text-red-600"
                         aria-label="Delete"
                       >
                         <Trash2 className="h-4 w-4" />

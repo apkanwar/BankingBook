@@ -1,8 +1,11 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, Switch, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 
-import { Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
+import { Button, Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
+import { useToast } from '@/components/Toast';
+import { NotificationTitle } from '@/components/NotificationTitle';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { ensureNotificationPermission, useNotificationSettings } from '@/lib/reminders';
 import { useLayout } from '@/lib/layout';
@@ -64,11 +67,64 @@ function ToggleRow({
   );
 }
 
+/** The savings plan recommendation, pinned above the inbox until applied. */
+function SavingsAdviceCard() {
+  const store = useStore();
+  const { showToast } = useToast();
+  const advice = store.savingsAdvice;
+  if (!advice) return null;
+  const ahead = advice.tone === 'ahead';
+  return (
+    <View
+      className={`rounded-2xl border p-4 ${
+        ahead ? 'border-emerald-200 bg-emerald-50' : 'border-brand-200 bg-brand-50'
+      }`}
+    >
+      <View className="flex-row items-center gap-2">
+        <Ionicons name="wallet-outline" size={16} color={ahead ? '#059669' : '#0064DE'} />
+        <Text
+          className={`flex-1 text-sm font-semibold ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}
+        >
+          {advice.title}
+        </Text>
+      </View>
+      <Text className={`mt-1 text-sm ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}>
+        {advice.body}
+      </Text>
+      <Text className={`mt-2 text-xs ${ahead ? 'text-emerald-700' : 'text-brand-700'}`}>
+        {advice.currentPercent}% → {advice.suggestedPercent}% savings
+      </Text>
+      <View className="mt-3">
+        <Button
+          title={`Apply ${advice.suggestedPercent}%`}
+          variant="secondary"
+          onPress={() => {
+            store.applySavingsCatchUp();
+            showToast({
+              message: `Savings plan applied — ${advice.suggestedPercent}% for the rest of the year.`,
+            });
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
 export default function Notifications() {
   const store = useStore();
   const { nativeBack } = useLayout();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const hasAny = store.notifications.length > 0;
+
+  // Opening Notifications counts as seeing the savings plan: the toast and its
+  // badge clear, the card below stays until the plan is applied.
+  const { savingsAdvice, savingsAdviceDismissed, dismissSavingsAdvice } = store;
+  const adviceKey = savingsAdvice ? savingsAdvice.key : null;
+  useEffect(() => {
+    if (adviceKey && !savingsAdviceDismissed) dismissSavingsAdvice();
+    // Keyed on the recommendation; the store's callbacks change every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adviceKey, savingsAdviceDismissed]);
 
   return (
     <Screen modal>
@@ -115,7 +171,9 @@ export default function Notifications() {
         </Pressable>
       </View>
 
-      {!hasAny ? (
+      <SavingsAdviceCard />
+
+      {!hasAny && !store.savingsAdvice ? (
         <Card>
           <EmptyText>You&apos;re all caught up.</EmptyText>
         </Card>
@@ -125,7 +183,9 @@ export default function Notifications() {
             <Card>
               <View className="flex-row items-center gap-2">
                 {!n.read ? <View className="h-2 w-2 rounded-full bg-blue-500" /> : null}
-                <Text className="flex-1 text-sm font-medium text-gray-900">{n.title}</Text>
+                <Text className="flex-1 text-sm font-medium text-gray-900">
+                  <NotificationTitle title={n.title} />
+                </Text>
                 <Text className="text-xs text-gray-400">{n.date.slice(5)}</Text>
               </View>
               {n.body ? <Text className="mt-0.5 text-sm text-gray-500">{n.body}</Text> : null}

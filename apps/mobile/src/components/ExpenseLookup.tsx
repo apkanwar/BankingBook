@@ -67,7 +67,7 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
                     <Ionicons
                       name={on ? 'checkbox' : 'square-outline'}
                       size={20}
-                      color={on ? '#f5b301' : '#d1d5db'}
+                      color={on ? '#0064DE' : '#d1d5db'}
                     />
                     <Text className="flex-1 text-sm text-gray-700" numberOfLines={1}>
                       {d.label}
@@ -93,9 +93,9 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
               <Pressable
                 key={d.key}
                 onPress={() => toggle(d.key)}
-                className="flex-row items-center gap-1 rounded-full bg-amber-50 py-1 pl-2.5 pr-1.5"
+                className="flex-row items-center gap-1 rounded-full bg-brand-50 py-1 pl-2.5 pr-1.5"
               >
-                <Text className="text-xs font-medium text-amber-800">{d.label}</Text>
+                <Text className="text-xs font-medium text-brand-800">{d.label}</Text>
                 <Ionicons name="close" size={12} color="#92400e" />
               </Pressable>
             ))}

@@ -1,0 +1,137 @@
+/**
+ * Savings plan advice — turns the year's catch-up plan (see `savingsCatchUp`
+ * in ./targets) into the one notification both apps show: "save N% for the
+ * rest of the year to hit your goal", with an Apply action.
+ *
+ * Pure and shared so web and mobile word the advice identically and agree on
+ * when it exists at all.
+ */
+
+import { round2 } from "./calc";
+import type { CatchUpResult } from "./targets";
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+const monthName = (mk: string): string =>
+  MONTH_NAMES[Number(mk.slice(5, 7)) - 1] ?? mk;
+
+/**
+ *  ahead   — on pace already; a lower rate still hits the goal.
+ *  capped  — this month is spent down to the most it can still save; the rest
+ *            of the catch-up lands on later months. Not "ahead".
+ *  behind  — completed months saved less than the goal asked for.
+ *  onTrack — not behind, but the months are set off what the goal needs.
+ */
+export type SavingsAdviceTone = "ahead" | "capped" | "behind" | "onTrack";
+
+export interface SavingsPlanAdvice {
+  tone: SavingsAdviceTone;
+  title: string;
+  body: string;
+  /** Recommended savings % for this month. */
+  suggestedPercent: number;
+  /** The rate this month is set to now. */
+  currentPercent: number;
+  /** Identifies this exact recommendation — a dismissal is remembered against
+   *  it, so a NEW recommendation can surface again. */
+  key: string;
+}
+
+export interface SavingsPlanAdviceInput {
+  catchUp: CatchUpResult | null;
+  /** The real current month, YYYY-MM. */
+  monthKey: string;
+  /** The savings % this month is set to (override ?? yearly goal). */
+  currentPercent: number;
+  /** The yearly savings goal %. */
+  goalPercent: number;
+  /** This month's income — sizes the budget the rate change frees or takes. */
+  monthIncome: number;
+  /** Currency formatter (the apps pass formatCAD). */
+  fmt: (n: number) => string;
+}
+
+/** Below this many points of difference the advice isn't worth surfacing. */
+const MIN_DELTA = 0.5;
+
+export function savingsPlanAdvice(
+  input: SavingsPlanAdviceInput,
+): SavingsPlanAdvice | null {
+  const { catchUp, monthKey, currentPercent, goalPercent, monthIncome, fmt } =
+    input;
+  if (!catchUp || catchUp.perMonth.length === 0) return null;
+  const nowRow = catchUp.perMonth.find((m) => m.month === monthKey);
+  if (!nowRow) return null;
+
+  const suggested = nowRow.suggestedPercent;
+  // Two-directional: the plan reconciles what past months actually saved,
+  // what payment plans commit ahead, and the yearly goal — and says so
+  // whether that means saving more OR easing off. Only nagging when behind
+  // would leave someone over-saving indefinitely with nothing to say so.
+  const delta = round2(suggested - currentPercent);
+  if (Math.abs(delta) <= MIN_DELTA) return null;
+
+  // "Behind pace" is the honest gap: what completed months should have saved
+  // vs. what they did. The full-year shortfall mostly counts months that
+  // simply haven't happened yet.
+  const behindPace = Math.max(0, catchUp.requiredToDate - catchUp.savedSoFar);
+  const leftToSave = Math.max(0, catchUp.requiredYearSavings - catchUp.savedSoFar);
+  // A month pinned at its own ceiling is spent out, not ahead — reading its
+  // lower rate as "ahead of pace" would be exactly backwards.
+  const capped = delta < 0 && nowRow.atCeiling;
+  const easing = delta < 0 && !capped && behindPace <= 0;
+  const laterRow = catchUp.perMonth.find((m) => m.month > monthKey);
+  const budgetShift = round2((monthIncome * Math.abs(delta)) / 100);
+
+  let tone: SavingsAdviceTone;
+  let title: string;
+  let body: string;
+  if (easing) {
+    tone = "ahead";
+    title = "You're ahead on savings";
+    body =
+      `Saving ${suggested}% for the rest of the year still hits your ` +
+      `${goalPercent}% goal — down from the ${currentPercent}% these months ` +
+      `are set to, freeing ${fmt(budgetShift)} a month to spend.`;
+  } else if (capped) {
+    tone = "capped";
+    title = `${monthName(monthKey)} is spent down`;
+    body =
+      `${monthName(monthKey)} can save at most ${suggested}% now, down from ` +
+      `the ${currentPercent}% it's set to.` +
+      (laterRow
+        ? ` The rest of the catch-up moves to the months that can absorb it: ` +
+          `${laterRow.suggestedPercent}% from ${monthName(laterRow.month)} ` +
+          `keeps your ${goalPercent}% yearly goal in reach.`
+        : " There are no months left this year to move the rest to.");
+  } else if (behindPace > 0) {
+    tone = "behind";
+    title = "You're behind on savings";
+    body =
+      `You're ${fmt(behindPace)} behind pace on your ${goalPercent}% yearly ` +
+      `goal, with ${fmt(leftToSave)} left to save this year. Saving ` +
+      `${suggested}% for the remaining months gets you back on track` +
+      (catchUp.unrecoverable > 0
+        ? ` (${fmt(catchUp.unrecoverable)} can't be recovered this year)`
+        : "") +
+      ".";
+  } else {
+    tone = "onTrack";
+    title = "Savings plan update";
+    body =
+      `${fmt(leftToSave)} left to save to hit your ${goalPercent}% yearly ` +
+      `goal. Saving ${suggested}% for the remaining months keeps you on track.`;
+  }
+
+  return {
+    tone,
+    title,
+    body,
+    suggestedPercent: suggested,
+    currentPercent,
+    key: `${monthKey}|${suggested}|${currentPercent}`,
+  };
+}

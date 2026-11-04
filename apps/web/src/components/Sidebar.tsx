@@ -8,7 +8,6 @@ import {
   Wallet,
   Receipt,
   Target,
-  Gauge,
   BarChart3,
   User,
 } from "lucide-react";
@@ -20,7 +19,6 @@ export const NAV = [
   { href: "/income", label: "Income", short: "Income", Icon: Wallet },
   { href: "/expenses", label: "Expenses", short: "Expenses", Icon: Receipt },
   { href: "/plans", label: "Payment Plans", short: "Plans", Icon: Target },
-  { href: "/targets", label: "Budget Targets", short: "Targets", Icon: Gauge },
   { href: "/yearly", label: "Yearly", short: "Yearly", Icon: BarChart3 },
   { href: "/profile", label: "Profile", short: "Profile", Icon: User },
 ];
@@ -41,7 +39,7 @@ export function Sidebar() {
               key={item.href}
               href={item.href}
               className={`flex items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition-colors ${active
-                  ? "bg-amber-50 text-amber-700"
+                  ? "bg-brand-50 text-brand-700"
                   : "text-gray-600 hover:bg-gray-50"
                 }`}
             >

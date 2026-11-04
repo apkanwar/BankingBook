@@ -146,16 +146,6 @@ export interface DbCategoryGoal {
   is_active: boolean;
 }
 
-export interface DbTargetResult {
-  id: string;
-  user_id: string;
-  month: string; // YYYY-MM-01
-  category_id: string;
-  target_amount: number;
-  actual_amount: number;
-  met: boolean;
-}
-
 export interface DbNotification {
   id: string;
   user_id: string;
@@ -195,7 +185,6 @@ export interface RawData {
   monthSettings: DbMonthSettings[];
   notifications: DbNotification[];
   categoryGoals: DbCategoryGoal[];
-  targetResults: DbTargetResult[];
 }
 
 /** Loads the full dataset for the current user. Returns null if signed out. */
@@ -228,7 +217,6 @@ export async function fetchAll(supabase: Db): Promise<RawData | null> {
     monthSettings,
     notifications,
     categoryGoals,
-    targetResults,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     supabase.from("categories").select("*"), // RLS returns system + own
@@ -245,7 +233,6 @@ export async function fetchAll(supabase: Db): Promise<RawData | null> {
       .select("*")
       .order("created_at", { ascending: false }),
     supabase.from("category_goals").select("*").eq("is_active", true),
-    supabase.from("budget_target_results").select("*"),
   ]);
 
   return {
@@ -263,7 +250,6 @@ export async function fetchAll(supabase: Db): Promise<RawData | null> {
     monthSettings: (monthSettings.data as DbMonthSettings[]) ?? [],
     notifications: (notifications.data as DbNotification[]) ?? [],
     categoryGoals: (categoryGoals.data as DbCategoryGoal[]) ?? [],
-    targetResults: (targetResults.data as DbTargetResult[]) ?? [],
   };
 }
 
@@ -567,109 +553,4 @@ export function pMonthOverride(s: Db, userId: string, monthKey: string, percent:
       { onConflict: "user_id,month" },
     )
     .then(log("monthSetting.upsert"));
-}
-
-/* ------------------------------------------------------------------ */
-/* Smart Budget Targets                                               */
-/* ------------------------------------------------------------------ */
-
-export function pUpsertCategoryGoal(
-  s: Db,
-  g: {
-    id: string;
-    userId: string;
-    categoryId: string;
-    kind: "reduce" | "hold";
-    nudgePercent: number | null;
-    hardFloor: number | null;
-    minRetainPercent: number;
-    baselineAmount: number;
-    baselineMonth: string; // YYYY-MM
-  },
-) {
-  void s
-    .from("category_goals")
-    .upsert(
-      {
-        id: g.id,
-        user_id: g.userId,
-        category_id: g.categoryId,
-        kind: g.kind,
-        nudge_percent: g.nudgePercent,
-        hard_floor: g.hardFloor,
-        min_retain_percent: g.minRetainPercent,
-        baseline_amount: g.baselineAmount,
-        baseline_month: monthFirst(g.baselineMonth),
-        is_active: true,
-      },
-      { onConflict: "user_id,category_id" },
-    )
-    .then(log("categoryGoal.upsert"));
-}
-
-/** Freeze a completed month's per-category result (idempotent). */
-export function pUpsertTargetResult(
-  s: Db,
-  r: {
-    id: string;
-    userId: string;
-    monthKey: string; // YYYY-MM
-    categoryId: string;
-    targetAmount: number;
-    actualAmount: number;
-    met: boolean;
-  },
-) {
-  void s
-    .from("budget_target_results")
-    .upsert(
-      {
-        id: r.id,
-        user_id: r.userId,
-        month: monthFirst(r.monthKey),
-        category_id: r.categoryId,
-        target_amount: r.targetAmount,
-        actual_amount: r.actualAmount,
-        met: r.met,
-      },
-      { onConflict: "user_id,month,category_id", ignoreDuplicates: true },
-    )
-    .then(log("targetResult.upsert"));
-}
-
-export function pUpdateTargetSettings(
-  s: Db,
-  userId: string,
-  patch: {
-    target_window_months?: number;
-    target_nudge_percent?: number;
-    target_average_method?: "trimmed" | "mean" | "median";
-  },
-) {
-  void s.from("profiles").update(patch).eq("id", userId).then(log("profile.targets"));
-}
-
-/** Mark a month's targets frozen (results recorded). */
-export function pCloseMonth(s: Db, userId: string, monthKey: string) {
-  void s
-    .from("month_settings")
-    .upsert(
-      { user_id: userId, month: monthFirst(monthKey), is_closed: true },
-      { onConflict: "user_id,month" },
-    )
-    .then(log("monthSetting.close"));
-}
-
-/** Streak-win notifications (same signature as the mobile db layer's helper). */
-export function pInsertNotification(
-  s: Db,
-  n: { id: string; userId: string; title: string; body: string; createdAt: string },
-) {
-  void s
-    .from("notifications")
-    .upsert(
-      { id: n.id, user_id: n.userId, title: n.title, body: n.body, created_at: n.createdAt },
-      { onConflict: "id", ignoreDuplicates: true },
-    )
-    .then(log("notifications.insert"));
 }

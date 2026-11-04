@@ -1,14 +1,20 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { CheckCheck, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useConfirm } from "@/components/Confirm";
+import { SavingsAdviceCard } from "@/components/SavingsAdvice";
+import { NotificationTitle } from "@/components/NotificationTitle";
 
 export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
   const store = useStore();
   const confirm = useConfirm();
   const hasAny = store.notifications.length > 0;
+  const advice = store.savingsAdvice;
+  // Confirmation after Apply — the advice itself clears once every month
+  // matches its suggestion.
+  const [applied, setApplied] = useState<number | null>(null);
 
   // Close on Escape.
   useEffect(() => {
@@ -30,7 +36,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           <h2 className="text-base font-semibold">Notifications</h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="-m-1 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -41,7 +47,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           <button
             onClick={store.markAllRead}
             disabled={!hasAny}
-            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-gray-600 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-600"
+            className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-gray-600 hover:bg-brand-100 hover:text-brand-600 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-600"
             aria-label="Mark all as read"
             title="Mark All as Read"
           >
@@ -60,7 +66,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
                 store.clearAll();
             }}
             disabled={!hasAny}
-            className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent"
+            className="ml-auto flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent"
             aria-label="Clear all"
             title="Clear All"
           >
@@ -70,22 +76,38 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="flex-1 overflow-auto">
-          {store.notifications.length === 0 && (
+          {advice && (
+            <SavingsAdviceCard
+              advice={advice}
+              onApply={() => {
+                store.applySavingsCatchUp();
+                setApplied(advice.suggestedPercent);
+              }}
+            />
+          )}
+          {!advice && applied !== null && (
+            <p className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+              Savings plan applied — {applied}% for the rest of the year.
+            </p>
+          )}
+          {store.notifications.length === 0 && !advice && applied === null && (
             <p className="p-5 text-sm text-gray-400">You&apos;re all caught up.</p>
           )}
           {store.notifications.map((n) => (
             <div
               key={n.id}
               className={`border-b border-gray-100 px-5 py-4 ${
-                n.read ? "" : "bg-amber-50/50"
+                n.read ? "" : "bg-brand-50/50"
               }`}
             >
               <div className="flex items-start gap-2">
                 {!n.read && (
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
                 )}
                 <div className="min-w-0">
-                  <div className="text-sm font-medium">{n.title}</div>
+                  <div className="text-sm font-medium">
+                    <NotificationTitle title={n.title} />
+                  </div>
                   <p className="mt-0.5 text-sm text-gray-500">{n.body}</p>
                   <div className="mt-1 text-xs text-gray-400">{n.date}</div>
                 </div>
