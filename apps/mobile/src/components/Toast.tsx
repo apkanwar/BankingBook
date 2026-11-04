@@ -127,6 +127,20 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                   {toast.message}
                 </Text>
               ) : null}
+              {/* An action sits under the title, unlike Undo beside it. */}
+              {toast.action ? (
+                <Pressable
+                  onPress={() => {
+                    toast.action?.onPress();
+                    dismiss();
+                  }}
+                  hitSlop={8}
+                  accessibilityRole="button"
+                  className="mt-1 self-start"
+                >
+                  <Text className="text-sm font-semibold text-brand-300">{toast.action.label}</Text>
+                </Pressable>
+              ) : null}
             </View>
             {toast.undo ? (
               <Pressable
@@ -138,18 +152,6 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 accessibilityRole="button"
               >
                 <Text className="text-sm font-semibold text-brand-300">Undo</Text>
-              </Pressable>
-            ) : null}
-            {toast.action ? (
-              <Pressable
-                onPress={() => {
-                  toast.action?.onPress();
-                  dismiss();
-                }}
-                hitSlop={8}
-                accessibilityRole="button"
-              >
-                <Text className="text-sm font-semibold text-brand-300">{toast.action.label}</Text>
               </Pressable>
             ) : null}
             {toast.onClose ? (

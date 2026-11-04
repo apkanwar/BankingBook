@@ -44,9 +44,14 @@ export function SavingsAdviceCard({
           <X className="h-4 w-4" />
         </button>
       </div>
-      <p className={`mt-1 text-sm ${t.text}`}>
-        {advice.monthLabel}: {advice.currentPercent}% → {advice.suggestedPercent}%
-      </p>
+      {/* Every month left in the year, as Apply would set it. */}
+      <ul className={`mt-1 text-sm ${t.text}`}>
+        {advice.months.map((m) => (
+          <li key={m.month}>
+            {m.label}: {m.currentPercent}% → {m.suggestedPercent}%
+          </li>
+        ))}
+      </ul>
       <button
         onClick={onApply}
         className={`${notificationBtn} mt-3 bg-brand text-white hover:brightness-95`}
@@ -80,18 +85,22 @@ export function SavingsAdvicePopup({
   return (
     <div
       role="status"
-      className="fixed right-4 top-16 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-brand bg-brand-50 py-3 pl-4 pr-3 shadow-lg"
+      className="fixed right-4 top-16 z-40 flex max-w-[calc(100vw-2rem)] items-start gap-3 rounded-2xl border border-brand bg-brand-50 py-3 pl-4 pr-3 shadow-lg"
     >
-      <span className="text-sm font-semibold text-brand-700">{advice.title}</span>
-      <button
-        onClick={onReview}
-        className="whitespace-nowrap text-sm font-semibold text-gray-900 hover:underline"
-      >
-        View Adjustment
-      </button>
+      <PiggyBank className={`mt-0.5 h-4 w-4 shrink-0 ${toneClasses(advice).icon}`} />
+      {/* The action sits under the title. */}
+      <div className="flex flex-col items-start gap-1">
+        <span className="text-sm font-semibold text-brand-700">{advice.title}</span>
+        <button
+          onClick={onReview}
+          className="whitespace-nowrap text-sm font-semibold text-gray-900 hover:underline"
+        >
+          View Adjustment
+        </button>
+      </div>
       <button
         onClick={onDismiss}
-        className="rounded-full p-1 text-brand-700 hover:bg-brand-100"
+        className="-mt-0.5 rounded-full p-1 text-brand-700 hover:bg-brand-100"
         aria-label="Dismiss"
       >
         <X className="h-4 w-4" />

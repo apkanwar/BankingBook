@@ -41,9 +41,14 @@ function SavingsAdviceCard() {
           <Ionicons name="close" size={18} color={colors.gray[400]} />
         </Pressable>
       </View>
-      <Text className={`mt-1 text-sm ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}>
-        {advice.monthLabel}: {advice.currentPercent}% → {advice.suggestedPercent}%
-      </Text>
+      {/* Every month left in the year, as Apply would set it. */}
+      <View className="mt-1">
+        {advice.months.map((m) => (
+          <Text key={m.month} className={`text-sm ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}>
+            {m.label}: {m.currentPercent}% → {m.suggestedPercent}%
+          </Text>
+        ))}
+      </View>
       {/* Small, left-aligned: the same size as Mark All as Read / Clear all. */}
       <Pressable
         onPress={() => {
