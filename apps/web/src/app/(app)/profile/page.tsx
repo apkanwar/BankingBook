@@ -78,7 +78,7 @@ export default function Profile() {
         <form action="/auth/signout" method="post">
           <button
             type="submit"
-            className="rounded-xl border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
+            className="rounded-full border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
           >
             Sign Out
           </button>
@@ -109,7 +109,7 @@ function YearlySavingsGoal() {
   const pct = store.savingsGoalForYear(goalYear);
   const overrideMonths = store.savingsOverrideMonths;
   const stepClass =
-    "rounded-lg border border-gray-200 p-1.5 hover:bg-gray-100 disabled:opacity-40 disabled:hover:bg-transparent";
+    "rounded-full border border-gray-200 p-1.5 hover:bg-brand-100 disabled:opacity-40 disabled:hover:bg-transparent";
   return (
     <Card title="Yearly Savings Goal">
       <div className="mb-3 flex items-center justify-center gap-4">
@@ -306,7 +306,7 @@ function MerchantRules() {
         <button
           type="submit"
           disabled={!match.trim()}
-          className="h-9.5 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-40"
+          className="h-9.5 rounded-full bg-brand px-4 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-40"
         >
           Add
         </button>

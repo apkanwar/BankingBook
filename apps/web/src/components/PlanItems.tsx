@@ -27,7 +27,7 @@ type Variant = "card" | "subcard";
 
 /** Small brand-blue Add button for the inline quick-add forms. */
 const inlineAddBtn =
-  "shrink-0 rounded-lg bg-brand px-3 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-40";
+  "shrink-0 rounded-full bg-brand px-3 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-40";
 
 /** Wraps the list in a white Card (details page) or a gray sub-card (plan card). */
 function Section({

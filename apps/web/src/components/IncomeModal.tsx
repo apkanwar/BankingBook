@@ -74,13 +74,13 @@ export function IncomeModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+            className="rounded-full px-4 py-2 text-sm font-medium text-gray-600 hover:bg-brand-100"
           >
             Cancel
           </button>
           <button
             type="submit"
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:brightness-95"
+            className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:brightness-95"
           >
             {isEdit ? "Save Changes" : "Add Income"}
           </button>

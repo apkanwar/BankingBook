@@ -230,7 +230,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
           <h2 className="text-lg font-semibold">Import Expenses</h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="-m-1 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -475,7 +475,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                         <td className="py-2">
                           <button
                             onClick={() => remove(r.id)}
-                            className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"
+                            className="rounded-full p-1 text-gray-400 hover:bg-red-50 hover:text-red-600"
                             aria-label="Remove row"
                           >
                             <Trash2 className="h-4 w-4" />
@@ -496,14 +496,14 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
               <div className="flex gap-2">
                 <button
                   onClick={() => fileInput.current?.click()}
-                  className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+                  className="rounded-full px-4 py-2 text-sm font-medium text-gray-600 hover:bg-brand-100"
                 >
                   Choose another file
                 </button>
                 <button
                   onClick={addAll}
                   disabled={included.length === 0}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-40"
+                  className="rounded-full bg-brand px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-40"
                 >
                   Add {included.length} {included.length === 1 ? "expense" : "expenses"}
                 </button>

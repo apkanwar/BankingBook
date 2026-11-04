@@ -53,14 +53,14 @@ export default async function Landing() {
             rel="noopener noreferrer"
             aria-label="Download on the App Store"
             title="Download on the App Store"
-            className="flex shrink-0 items-center hover:opacity-80"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-brand hover:bg-brand-100"
           >
             <Image
               src="/appStore.png"
               alt="Download on the App Store"
               width={120}
               height={40}
-              className="h-8 w-auto bg-brand rounded-md sm:h-9"
+              className="h-7 w-7"
             />
           </a>
           {user ? (
@@ -80,7 +80,7 @@ export default async function Landing() {
           ) : (
             <Link
               href="/login"
-              className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:brightness-95 sm:px-4"
+              className="shrink-0 whitespace-nowrap rounded-full bg-brand px-3 py-2 text-sm font-semibold text-white hover:brightness-95 sm:px-4"
             >
               Sign In
             </Link>
@@ -104,7 +104,7 @@ export default async function Landing() {
           <div className="mt-8 flex gap-3">
             <Link
               href="/dashboard"
-              className="rounded-xl bg-brand px-6 py-3 text-base font-semibold text-white shadow-sm hover:brightness-95"
+              className="rounded-full bg-brand px-6 py-3 text-base font-semibold text-white shadow-sm hover:brightness-95"
             >
               Open the Dashboard
             </Link>

@@ -72,13 +72,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
             <div className="mt-6 flex justify-end gap-2">
               <button
                 onClick={() => close(false)}
-                className="rounded-lg px-4 py-2 text-sm font-medium text-gray-600 hover:bg-gray-100"
+                className="rounded-full px-4 py-2 text-sm font-medium text-gray-600 hover:bg-brand-100"
               >
                 Cancel
               </button>
               <button
                 onClick={() => close(true)}
-                className="rounded-lg bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600"
+                className="rounded-full bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600"
               >
                 {state.opts.confirmLabel ?? "Delete"}
               </button>

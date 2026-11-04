@@ -35,7 +35,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           <h2 className="text-base font-semibold">Notifications</h2>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600"
+            className="-m-1 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
             aria-label="Close"
           >
             <X className="h-5 w-5" />
@@ -46,7 +46,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           <button
             onClick={store.markAllRead}
             disabled={!hasAny}
-            className="flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-gray-600 hover:bg-blue-50 hover:text-blue-600 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-600"
+            className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-gray-600 hover:bg-brand-100 hover:text-brand-600 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-600"
             aria-label="Mark all as read"
             title="Mark All as Read"
           >
@@ -65,7 +65,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
                 store.clearAll();
             }}
             disabled={!hasAny}
-            className="ml-auto flex items-center gap-1.5 rounded-md px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent"
+            className="ml-auto flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent"
             aria-label="Clear all"
             title="Clear All"
           >

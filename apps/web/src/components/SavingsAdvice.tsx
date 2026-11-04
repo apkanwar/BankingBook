@@ -68,7 +68,7 @@ export function SavingsAdvicePopup({
         </div>
         <button
           onClick={onDismiss}
-          className="-mr-1 -mt-1 rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600"
+          className="-mr-1 -mt-1 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
           aria-label="Dismiss"
         >
           <X className="h-4 w-4" />
