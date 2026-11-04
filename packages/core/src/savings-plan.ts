@@ -27,6 +27,16 @@ const monthName = (mk: string): string =>
  */
 export type SavingsAdviceTone = "ahead" | "capped" | "behind" | "onTrack";
 
+/** One remaining month of the plan: what it's set to and what it should be. */
+export interface SavingsPlanAdviceMonth {
+  /** YYYY-MM. */
+  month: string;
+  /** e.g. "December". */
+  label: string;
+  currentPercent: number;
+  suggestedPercent: number;
+}
+
 export interface SavingsPlanAdvice {
   tone: SavingsAdviceTone;
   title: string;
@@ -37,6 +47,9 @@ export interface SavingsPlanAdvice {
   currentPercent: number;
   /** The month the advice is for, e.g. "November". */
   monthLabel: string;
+  /** Every month left in the year, from this one on, each with its own
+   *  current and suggested rate — what Apply would change. */
+  months: SavingsPlanAdviceMonth[];
   /** Identifies this exact recommendation — a dismissal is remembered against
    *  it, so a NEW recommendation can surface again. */
   key: string;
@@ -48,6 +61,9 @@ export interface SavingsPlanAdviceInput {
   monthKey: string;
   /** The savings % this month is set to (override ?? yearly goal). */
   currentPercent: number;
+  /** The savings % any remaining month is set to. Defaults to
+   *  `currentPercent` for every month. */
+  currentPercentFor?: (monthKey: string) => number;
   /** The yearly savings goal %. */
   goalPercent: number;
   /** This month's income — sizes the budget the rate change frees or takes. */
@@ -138,6 +154,17 @@ export function savingsPlanAdvice(
     suggestedPercent: suggested,
     currentPercent,
     monthLabel: monthName(monthKey),
+    months: catchUp.perMonth
+      .filter((m) => m.month >= monthKey)
+      .map((m) => ({
+        month: m.month,
+        label: monthName(m.month),
+        currentPercent:
+          m.month === monthKey
+            ? currentPercent
+            : (input.currentPercentFor?.(m.month) ?? currentPercent),
+        suggestedPercent: m.suggestedPercent,
+      })),
     key: `${monthKey}|${suggested}|${currentPercent}`,
   };
 }

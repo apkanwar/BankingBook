@@ -1071,6 +1071,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       catchUp: catchUpPlan,
       monthKey: realMonthKey,
       currentPercent: pctForMonth(realMonthKey),
+      currentPercentFor: pctForMonth,
       goalPercent: goalFor(currentYear),
       monthIncome: incomeForMonth(realMonthKey),
       fmt: formatCAD,

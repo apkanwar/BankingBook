@@ -110,6 +110,24 @@ test("advice names its month", () => {
   assert.equal(savingsPlanAdvice(input())!.monthLabel, "November");
 });
 
+test("advice lists every remaining month with its own rates", () => {
+  const a = savingsPlanAdvice(
+    input({
+      catchUp: plan({
+        perMonth: [
+          { month: "2026-11", suggestedPercent: 30, atCeiling: false },
+          { month: "2026-12", suggestedPercent: 35, atCeiling: false },
+        ],
+      }),
+      currentPercentFor: (mk) => (mk === "2026-12" ? 22 : 99),
+    }),
+  )!;
+  assert.deepEqual(a.months, [
+    { month: "2026-11", label: "November", currentPercent: 20, suggestedPercent: 30 },
+    { month: "2026-12", label: "December", currentPercent: 22, suggestedPercent: 35 },
+  ]);
+});
+
 test("the key is stable for the same recommendation and changes with it", () => {
   const a = savingsPlanAdvice(input())!;
   const b = savingsPlanAdvice(input())!;
