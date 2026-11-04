@@ -5,10 +5,10 @@ import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
 
 const APP_STORE_URL = "https://apps.apple.com/us/app/banking-book/id6783594825";
-// Temporary: Expo's link to the Android build 34 APK (expires 2026-12-04).
-// Swap for the Google Play listing once it's published.
+// Temporary: Expo's link to the Android APK — v4.0.0, build 35 (expires
+// 2026-12-04). Swap for the Google Play listing once it's published.
 const ANDROID_APK_URL =
-  "https://expo.dev/artifacts/eas/Z3MrxLuma0SpMbcJUOKntoti5IGkysdveP28d_IAsps.apk";
+  "https://expo.dev/artifacts/eas/KwhpJwm5rteyOwjQY2zqnfBcttkgS6NcEfdQF5Fli50.apk";
 
 /** The Android robot head (Simple Icons, CC0). */
 function AndroidMark({ className }: { className?: string }) {
