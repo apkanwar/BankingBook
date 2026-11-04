@@ -56,7 +56,19 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
     setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
   }
 
+  /** Clear the ticks, the loaded preset, and the search box. */
+  function clearAll() {
+    setSelected([]);
+    setLoadedId(null);
+    setQuery('');
+  }
+
+  /** Tap a preset to load it; tap the highlighted one again to unselect it. */
   function load(p: LookupPreset) {
+    if (matched?.id === p.id) {
+      clearAll();
+      return;
+    }
     setSelected(p.items.map((i) => i.key));
     setLoadedId(p.id);
     setQuery('');
@@ -177,10 +189,7 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
               </Pressable>
             ))}
             <Pressable
-              onPress={() => {
-                setSelected([]);
-                setLoadedId(null);
-              }}
+              onPress={clearAll}
               hitSlop={8}
               className="ml-1"
             >
