@@ -148,18 +148,19 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
               </button>
             );
           })}
-          {/* Same dark pill as the mobile toast. It takes the row's slack so it
-              sits just left of the edit button rather than beside the title. */}
+          {/* Light blue with a blue border and text, like the selected sidebar
+              link. It takes the row's slack so it sits just left of the edit
+              button rather than beside the title. */}
           {fired && (
-            <div className="ml-auto flex items-center gap-3 rounded-2xl bg-gray-900 px-4 py-4">
-              <span className="text-sm text-white">{fired.message}</span>
+            <div className="ml-auto flex items-center gap-3 rounded-2xl border border-brand bg-brand-50 px-4 py-4">
+              <span className="text-sm text-brand-700">{fired.message}</span>
               <button
                 type="button"
                 onClick={() => {
                   fired.undo();
                   dismiss();
                 }}
-                className="text-sm font-semibold text-brand hover:brightness-110"
+                className="text-sm font-semibold text-gray-900 hover:underline"
               >
                 Undo
               </button>

@@ -29,13 +29,14 @@ import { useLayout } from '@/lib/layout';
 const TOAST_MS = 5000;
 
 export interface ToastOptions {
-  message: string;
+  /** Body text; optional when a title says it all. */
+  message?: string;
   /** Optional bold first line. */
   title?: string;
   /** When given, the toast shows an "Undo" button that runs this and dismisses. */
   undo?: () => void;
-  /** Makes the whole toast tappable: runs this, then dismisses. */
-  onPress?: () => void;
+  /** A labelled text button (like Undo) that runs this, then dismisses. */
+  action?: { label: string; onPress: () => void };
   /** Shows an ✕ that runs this, then dismisses. */
   onClose?: () => void;
 }
@@ -114,28 +115,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             opacity,
           }}
         >
-          <Pressable
-            onPress={
-              toast.onPress
-                ? () => {
-                    toast.onPress?.();
-                    dismiss();
-                  }
-                : undefined
-            }
-            disabled={!toast.onPress}
-            accessibilityRole={toast.onPress ? 'button' : undefined}
-            className="flex-row items-center gap-3 rounded-2xl bg-gray-900 px-4 py-4 active:opacity-90"
-          >
+          <View className="flex-row items-center gap-3 rounded-2xl bg-gray-900 px-4 py-4">
             <View className="flex-1">
               {toast.title ? (
                 <Text className="text-sm font-semibold text-white" numberOfLines={1}>
                   {toast.title}
                 </Text>
               ) : null}
-              <Text className="text-sm text-white" numberOfLines={toast.title ? 3 : 2}>
-                {toast.message}
-              </Text>
+              {toast.message ? (
+                <Text className="text-sm text-white" numberOfLines={toast.title ? 3 : 2}>
+                  {toast.message}
+                </Text>
+              ) : null}
             </View>
             {toast.undo ? (
               <Pressable
@@ -147,6 +138,18 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 accessibilityRole="button"
               >
                 <Text className="text-sm font-semibold text-brand-300">Undo</Text>
+              </Pressable>
+            ) : null}
+            {toast.action ? (
+              <Pressable
+                onPress={() => {
+                  toast.action?.onPress();
+                  dismiss();
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+              >
+                <Text className="text-sm font-semibold text-brand-300">{toast.action.label}</Text>
               </Pressable>
             ) : null}
             {toast.onClose ? (
@@ -163,7 +166,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 <Ionicons name="close" size={18} color={colors.gray[400]} />
               </Pressable>
             ) : null}
-          </Pressable>
+          </View>
         </Animated.View>
       ) : null}
     </Ctx.Provider>

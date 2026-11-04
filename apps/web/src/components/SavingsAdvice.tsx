@@ -3,7 +3,6 @@
 import { useEffect } from "react";
 import { PiggyBank, X } from "lucide-react";
 import type { SavingsPlanAdvice } from "@bankingbook/core";
-import { btnSecondary } from "@/components/Modal";
 
 /** How long the pop-up stays up before fading, matching the mobile toast. */
 const POPUP_MS = 5000;
@@ -13,6 +12,11 @@ const toneClasses = (a: SavingsPlanAdvice) =>
   a.tone === "ahead"
     ? { box: "border-emerald-200 bg-emerald-50", text: "text-emerald-800", icon: "text-emerald-600" }
     : { box: "border-brand-200 bg-brand-50", text: "text-brand-800", icon: "text-brand-600" };
+
+/** Size shared by every small button in the Notifications drawer (Mark All as
+ *  Read, Clear All, Apply Now); each sets its own colours. */
+export const notificationBtn =
+  "flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium";
 
 /** The savings plan, pinned at the top of the Notifications drawer. */
 export function SavingsAdviceCard({
@@ -40,20 +44,21 @@ export function SavingsAdviceCard({
           <X className="h-4 w-4" />
         </button>
       </div>
-      <p className={`mt-1 text-sm ${t.text}`}>{advice.body}</p>
-      <div className="mt-3 flex items-center justify-between gap-2">
-        <span className={`text-xs ${t.text} opacity-80`}>
-          {advice.currentPercent}% → {advice.suggestedPercent}% savings
-        </span>
-        <button className={btnSecondary} onClick={onApply}>
-          Apply {advice.suggestedPercent}%
-        </button>
-      </div>
+      <p className={`mt-1 text-sm ${t.text}`}>
+        {advice.monthLabel}: {advice.currentPercent}% → {advice.suggestedPercent}%
+      </p>
+      <button
+        onClick={onApply}
+        className={`${notificationBtn} mt-3 bg-brand text-white hover:brightness-95`}
+      >
+        Apply Now
+      </button>
     </div>
   );
 }
 
-/** Top-right pop-up announcing a new savings plan recommendation. */
+/** Top-right pop-up announcing a new savings plan recommendation. Same look as
+ *  the quick-action toast: light blue, blue border and text. */
 export function SavingsAdvicePopup({
   advice,
   onReview,
@@ -66,7 +71,6 @@ export function SavingsAdvicePopup({
   /** Called after POPUP_MS if neither button was used. */
   onTimeout: () => void;
 }) {
-  const t = toneClasses(advice);
   // Fades out on its own like the mobile toast. Timing out doesn't count as
   // seen, so the bell keeps its badge and the plan stays in Notifications.
   useEffect(() => {
@@ -76,28 +80,22 @@ export function SavingsAdvicePopup({
   return (
     <div
       role="status"
-      className="fixed right-4 top-16 z-40 w-80 max-w-[calc(100vw-2rem)] rounded-xl border border-gray-200 bg-white p-4 shadow-lg"
+      className="fixed right-4 top-16 z-40 flex max-w-[calc(100vw-2rem)] items-center gap-3 rounded-2xl border border-brand bg-brand-50 py-3 pl-4 pr-3 shadow-lg"
     >
-      <div className="flex items-start gap-3">
-        <PiggyBank className={`mt-0.5 h-5 w-5 shrink-0 ${t.icon}`} />
-        <div className="min-w-0 flex-1">
-          <div className="text-sm font-semibold text-gray-900">{advice.title}</div>
-          <p className="mt-0.5 line-clamp-3 text-sm text-gray-500">{advice.body}</p>
-          <button
-            onClick={onReview}
-            className="mt-2 text-sm font-medium text-brand-600 hover:text-brand-700"
-          >
-            Review in Notifications →
-          </button>
-        </div>
-        <button
-          onClick={onDismiss}
-          className="-mr-1 -mt-1 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
-          aria-label="Dismiss"
-        >
-          <X className="h-4 w-4" />
-        </button>
-      </div>
+      <span className="text-sm font-semibold text-brand-700">{advice.title}</span>
+      <button
+        onClick={onReview}
+        className="whitespace-nowrap text-sm font-semibold text-gray-900 hover:underline"
+      >
+        View Adjustment
+      </button>
+      <button
+        onClick={onDismiss}
+        className="rounded-full p-1 text-brand-700 hover:bg-brand-100"
+        aria-label="Dismiss"
+      >
+        <X className="h-4 w-4" />
+      </button>
     </div>
   );
 }

@@ -106,6 +106,10 @@ test("a capped final month says there's nowhere left to move the rest", () => {
   assert.match(a.body, /no months left/);
 });
 
+test("advice names its month", () => {
+  assert.equal(savingsPlanAdvice(input())!.monthLabel, "November");
+});
+
 test("the key is stable for the same recommendation and changes with it", () => {
   const a = savingsPlanAdvice(input())!;
   const b = savingsPlanAdvice(input())!;
