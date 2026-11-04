@@ -23,10 +23,13 @@ export function TopBar() {
   const [modal, setModal] = useState<AddModal | null>(null);
   const [showUpload, setShowUpload] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
-  // The savings pop-up fades after a few seconds and stays away for the rest
-  // of the visit (stable callback, so store re-renders don't restart its timer).
-  const [popupTimedOut, setPopupTimedOut] = useState(false);
-  const hidePopup = useCallback(() => setPopupTimedOut(true), []);
+  // The savings pop-up fades after a few seconds and stays away until its
+  // scope changes (month, goal or month rate), e.g. after editing the goal.
+  // The callback only changes with the scope, so ordinary store re-renders
+  // don't restart its timer.
+  const [timedOutScope, setTimedOutScope] = useState<string | null>(null);
+  const scope = store.savingsAdviceScope;
+  const hidePopup = useCallback(() => setTimedOutScope(scope), [scope]);
   const [modKey] = useState(() =>
     typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
       ? "⌘"
@@ -175,7 +178,7 @@ export function TopBar() {
       {showNotifs && <NotificationsDrawer onClose={() => setShowNotifs(false)} />}
       {!store.loading &&
         !showNotifs &&
-        !popupTimedOut &&
+        timedOutScope !== scope &&
         store.savingsAdvice &&
         !store.savingsAdviceDismissed && (
           <SavingsAdvicePopup

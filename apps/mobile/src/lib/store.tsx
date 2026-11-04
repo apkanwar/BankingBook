@@ -397,9 +397,13 @@ export interface Store {
   /** The current advice was dismissed on this device (pop-up/toast hidden;
    *  it stays pinned in Notifications until applied). */
   savingsAdviceDismissed: boolean;
+  /** Identifies the user-controlled inputs behind the current advice (month,
+   *  year goal, month rate). Pop-ups/toasts key on it so a plan that merely
+   *  flips variants doesn't re-pop, but changing the goal does. */
+  savingsAdviceScope: string;
   dismissSavingsAdvice: () => void;
-  /** Stop showing the savings plan anywhere on this device for the rest of
-   *  the month; next month's recommendation shows up again. */
+  /** Stop showing the savings plan anywhere on this device until the month,
+   *  the year's goal or the month's savings % changes. */
   clearSavingsAdvice: () => void;
   /** The "Savings Plan Alerts" setting (profiles.notification_settings
    *  .savingsPlan). Off hides the toast, the Notifications card and the badge.
@@ -1102,24 +1106,25 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     });
     // Hidden everywhere when turned off in settings, or when this exact
     // recommendation was cleared.
-    // Clearing and dismissing apply to the whole month, not one exact
-    // recommendation: as Auto-Plan reschedules or spending lands, the plan can
-    // flip between variants (behind ↔ ahead), and an exact-key match would let
-    // each flip re-surface it. Keys start with the month ("2026-11|30|25").
-    const sameMonth = (key: string | null | undefined) =>
-      !!key && key.split("|")[0] === realMonthKey;
+    // Clearing and dismissing remember the inputs the user controls — the
+    // month, the year's goal and this month's savings % — not one exact
+    // recommendation. Auto-Plan rescheduling or new spending can flip the plan
+    // between variants (behind ↔ ahead) without the user doing anything, and
+    // that mustn't bring it back; changing the goal or the month's rate should.
+    const savingsAdviceScope = `${realMonthKey}|${goalFor(currentYear)}|${pctForMonth(realMonthKey)}`;
+    const inScope = (key: string | null | undefined) => key === savingsAdviceScope;
     const savingsAdvice =
-      computedAdvice && savingsPlanAlerts && !sameMonth(clearedAdviceKey)
+      computedAdvice && savingsPlanAlerts && !inScope(clearedAdviceKey)
         ? computedAdvice
         : null;
     const savingsAdviceDismissed =
       savingsAdvice !== null &&
-      (dismissedAdviceKey === undefined || sameMonth(dismissedAdviceKey));
+      (dismissedAdviceKey === undefined || inScope(dismissedAdviceKey));
 
     const clearAdvice = () => {
       if (!savingsAdvice) return;
-      setClearedAdviceKey(savingsAdvice.key);
-      AsyncStorage.setItem(ADVICE_CLEARED_KEY, savingsAdvice.key).catch(() => {});
+      setClearedAdviceKey(savingsAdviceScope);
+      AsyncStorage.setItem(ADVICE_CLEARED_KEY, savingsAdviceScope).catch(() => {});
     };
 
     return {
@@ -1727,10 +1732,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       catchUpPlan,
       savingsAdvice,
       savingsAdviceDismissed,
+      savingsAdviceScope,
       dismissSavingsAdvice: () => {
         if (!savingsAdvice) return;
-        setDismissedAdviceKey(savingsAdvice.key);
-        AsyncStorage.setItem(ADVICE_DISMISSED_KEY, savingsAdvice.key).catch(() => {});
+        setDismissedAdviceKey(savingsAdviceScope);
+        AsyncStorage.setItem(ADVICE_DISMISSED_KEY, savingsAdviceScope).catch(() => {});
       },
       clearSavingsAdvice: clearAdvice,
       savingsPlanAlerts,
