@@ -1,14 +1,19 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { CheckCheck, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useConfirm } from "@/components/Confirm";
+import { SavingsAdviceCard } from "@/components/SavingsAdvice";
 
 export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
   const store = useStore();
   const confirm = useConfirm();
   const hasAny = store.notifications.length > 0;
+  const advice = store.savingsAdvice;
+  // Confirmation after Apply — the advice itself clears once every month
+  // matches its suggestion.
+  const [applied, setApplied] = useState<number | null>(null);
 
   // Close on Escape.
   useEffect(() => {
@@ -70,7 +75,21 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
         </div>
 
         <div className="flex-1 overflow-auto">
-          {store.notifications.length === 0 && (
+          {advice && (
+            <SavingsAdviceCard
+              advice={advice}
+              onApply={() => {
+                store.applySavingsCatchUp();
+                setApplied(advice.suggestedPercent);
+              }}
+            />
+          )}
+          {!advice && applied !== null && (
+            <p className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+              Savings plan applied — {applied}% for the rest of the year.
+            </p>
+          )}
+          {store.notifications.length === 0 && !advice && applied === null && (
             <p className="p-5 text-sm text-gray-400">You&apos;re all caught up.</p>
           )}
           {store.notifications.map((n) => (

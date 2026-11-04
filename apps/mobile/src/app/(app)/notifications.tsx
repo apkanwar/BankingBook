@@ -1,8 +1,10 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Alert, Pressable, Switch, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
+import { Ionicons } from '@expo/vector-icons';
 
-import { Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
+import { Button, Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
+import { useToast } from '@/components/Toast';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { ensureNotificationPermission, useNotificationSettings } from '@/lib/reminders';
 import { useLayout } from '@/lib/layout';
@@ -64,11 +66,64 @@ function ToggleRow({
   );
 }
 
+/** The savings plan recommendation, pinned above the inbox until applied. */
+function SavingsAdviceCard() {
+  const store = useStore();
+  const { showToast } = useToast();
+  const advice = store.savingsAdvice;
+  if (!advice) return null;
+  const ahead = advice.tone === 'ahead';
+  return (
+    <View
+      className={`rounded-2xl border p-4 ${
+        ahead ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'
+      }`}
+    >
+      <View className="flex-row items-center gap-2">
+        <Ionicons name="wallet-outline" size={16} color={ahead ? '#059669' : '#d97706'} />
+        <Text
+          className={`flex-1 text-sm font-semibold ${ahead ? 'text-emerald-800' : 'text-amber-800'}`}
+        >
+          {advice.title}
+        </Text>
+      </View>
+      <Text className={`mt-1 text-sm ${ahead ? 'text-emerald-800' : 'text-amber-800'}`}>
+        {advice.body}
+      </Text>
+      <Text className={`mt-2 text-xs ${ahead ? 'text-emerald-700' : 'text-amber-700'}`}>
+        {advice.currentPercent}% → {advice.suggestedPercent}% savings
+      </Text>
+      <View className="mt-3">
+        <Button
+          title={`Apply ${advice.suggestedPercent}%`}
+          variant="secondary"
+          onPress={() => {
+            store.applySavingsCatchUp();
+            showToast({
+              message: `Savings plan applied — ${advice.suggestedPercent}% for the rest of the year.`,
+            });
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
 export default function Notifications() {
   const store = useStore();
   const { nativeBack } = useLayout();
   const [settingsOpen, setSettingsOpen] = useState(false);
   const hasAny = store.notifications.length > 0;
+
+  // Opening Notifications counts as seeing the savings plan: the toast and its
+  // badge clear, the card below stays until the plan is applied.
+  const { savingsAdvice, savingsAdviceDismissed, dismissSavingsAdvice } = store;
+  const adviceKey = savingsAdvice ? savingsAdvice.key : null;
+  useEffect(() => {
+    if (adviceKey && !savingsAdviceDismissed) dismissSavingsAdvice();
+    // Keyed on the recommendation; the store's callbacks change every render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [adviceKey, savingsAdviceDismissed]);
 
   return (
     <Screen modal>
@@ -115,7 +170,9 @@ export default function Notifications() {
         </Pressable>
       </View>
 
-      {!hasAny ? (
+      <SavingsAdviceCard />
+
+      {!hasAny && !store.savingsAdvice ? (
         <Card>
           <EmptyText>You&apos;re all caught up.</EmptyText>
         </Card>

@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { activePlanOrder, monthSummary, planAsOf } from '@bankingbook/core';
 import { formatCAD, formatPercent } from '@bankingbook/ui';
@@ -15,7 +14,6 @@ import { useStore, categoryColor } from '@/lib/store';
 
 export default function Dashboard() {
   const store = useStore();
-  const router = useRouter();
   const [refreshing, setRefreshing] = useState(false);
 
   if (store.loading) {
@@ -46,18 +44,6 @@ export default function Dashboard() {
       color: categoryColor(store.categories, category),
     }))
     .sort((a, b) => b.value - a.value);
-
-  // Top 3 categories by share of their target used (over-budget ones first).
-  const targetTeasers = store.smartTargets.targets
-    .filter((t) => t.baseline !== null && t.finalTarget > 0)
-    .map((t) => {
-      const actual = store.monthExpenseRows
-        .filter((r) => r.category === t.category)
-        .reduce((s, r) => s + r.amount, 0);
-      return { t, actual, used: actual / t.finalTarget };
-    })
-    .sort((a, b) => b.used - a.used)
-    .slice(0, 3);
 
   // Plans still worth showing in the viewed month, most relevant first. Shared
   // with the quick actions card, which pays off whichever plan comes first.
@@ -123,49 +109,6 @@ export default function Dashboard() {
           </View>
         )}
       </Card>
-
-      {/* Smart Budget Targets teaser: the 3 categories closest to (or over)
-          their limit this month. The full view is /budget/targets. */}
-      {targetTeasers.length > 0 ? (
-        <Pressable
-          onPress={() => router.push('/budget/targets')}
-          className="active:opacity-70"
-        >
-          <Card title="Budget Targets">
-            <View className="gap-3">
-              {targetTeasers.map(({ t, actual }) => {
-                const over = actual > t.finalTarget;
-                return (
-                  <View key={t.category} className="gap-1.5">
-                    <View className="flex-row items-center gap-2">
-                      <View
-                        className="h-2.5 w-2.5 rounded-full"
-                        style={{
-                          backgroundColor: categoryColor(store.categories, t.category),
-                        }}
-                      />
-                      <Text className="flex-1 font-medium text-gray-900">
-                        {t.category}
-                      </Text>
-                      <Text className="text-sm text-gray-500">
-                        {formatCAD(actual)} / {formatCAD(t.finalTarget)}
-                      </Text>
-                    </View>
-                    <ProgressBar
-                      pct={
-                        Math.max(t.finalTarget, actual) > 0
-                          ? actual / Math.max(t.finalTarget, actual)
-                          : 0
-                      }
-                      color={over ? '#ef4444' : '#10B981'}
-                    />
-                  </View>
-                );
-              })}
-            </View>
-          </Card>
-        </Pressable>
-      ) : null}
 
       <Card title="Payment Plans">
         {visiblePlans.length === 0 ? (

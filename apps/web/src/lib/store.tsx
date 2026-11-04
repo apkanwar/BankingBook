@@ -11,27 +11,27 @@ import {
 } from "react";
 import {
   DEFAULT_TARGET_SETTINGS,
-  evaluateStreak,
   monthSummary,
   round2,
   savingsCatchUp as computeCatchUp,
+  savingsPlanAdvice,
   savingsGoalForYear as resolveYearGoal,
   withPinnedYears,
   smartTargets as computeSmartTargets,
   spreadOverMonths,
-  streakStats,
   toAvatarPreset,
   type CatchUpResult,
+  type SavingsPlanAdvice,
   type YearlySavingsGoals,
   type CategoryGoal as EngineGoal,
   type MonthSpend,
   type PlanPayoffCommitment,
   type SmartTargetsResult,
-  type StreakStats,
   type TargetSettings,
   cleanDescription,
   descriptionKey,
 } from "@bankingbook/core";
+import { formatCAD } from "@bankingbook/ui";
 import { endOfMonth, todayKey } from "./dates";
 import type { MerchantRule } from "./import-transactions";
 import {
@@ -49,8 +49,6 @@ import {
   pUpdatePlanDates,
   pUpdatePlanItem,
   pClearNotifications,
-  pCloseMonth,
-  pInsertNotification,
   pMarkNotificationsRead,
   pMonthOverride,
   pNewSeries,
@@ -58,10 +56,7 @@ import {
   pUpdateExpense,
   pUpdatePlanPayment,
   pUpdateProfile,
-  pUpdateTargetSettings,
   pUpdateTemplateEnd,
-  pUpsertCategoryGoal,
-  pUpsertTargetResult,
 } from "./supabase/db";
 
 /* ------------------------------------------------------------------ */
@@ -202,7 +197,8 @@ export interface NotificationSettings {
   tripReminders: boolean;
 }
 
-/** A per-category reduction/hold goal (Smart Budget Targets, pro). */
+/** A per-category reduction/hold goal. Legacy (no UI any more); still read so
+ *  the targets engine behind Auto-Plan keeps the same spending baselines. */
 export interface CategoryGoalView {
   id: string;
   category: string;
@@ -212,16 +208,6 @@ export interface CategoryGoalView {
   minRetainPercent: number;
   baselineAmount: number; // snapshot at goal creation — the ratchet anchor
   baselineMonth: string; // YYYY-MM
-}
-
-/** A frozen month result for a goal category (streak history). */
-export interface TargetResultView {
-  id: string;
-  month: string; // YYYY-MM
-  category: string;
-  targetAmount: number;
-  actualAmount: number;
-  met: boolean;
 }
 
 /** Yearly rollup for the currently-selected year. */
@@ -409,32 +395,23 @@ export interface Store {
   notificationSettings: NotificationSettings;
   setNotificationSetting: (key: keyof NotificationSettings, value: boolean) => void;
 
-  /* ---- Smart Budget Targets ---- */
-  targetSettings: TargetSettings;
-  setTargetSettings: (patch: Partial<TargetSettings>) => void;
-  categoryGoals: CategoryGoalView[];
-  /** Create/update a goal; the trailing baseline is snapshotted on create and
-   *  kept as the ratchet anchor on later edits. */
-  setCategoryGoal: (g: {
-    category: string;
-    kind: "reduce" | "hold";
-    nudgePercent?: number | null;
-    hardFloor?: number | null;
-  }) => void;
-  deleteCategoryGoal: (category: string) => void;
-  /** The engine's output for the currently-viewed month. */
-  smartTargets: SmartTargetsResult;
-  /** Savings catch-up plan for the current calendar year, else null. */
-  catchUpPlan: CatchUpResult | null;
+  /** Savings catch-up plan for the current calendar year. */
+  catchUpPlan: CatchUpResult;
   /** Write the catch-up plan's suggested % into the remaining months. */
   applySavingsCatchUp: () => void;
-  /** Streak rollup for one goal category: current/best runs, months met. */
-  streakStatsFor: (category: string) => StreakStats;
-  /** Freeze last complete month's per-goal results (idempotent, pro only). */
-  recordTargetResults: () => void;
+  /** The savings plan notification for the real current month, if the plan
+   *  recommends a different rate than the month is set to. */
+  savingsAdvice: SavingsPlanAdvice | null;
+  /** The current advice was dismissed on this device (pop-up/toast hidden;
+   *  it stays pinned in Notifications until applied). */
+  savingsAdviceDismissed: boolean;
+  dismissSavingsAdvice: () => void;
 }
 
 const Ctx = createContext<Store | null>(null);
+
+/** Device-local key of the last dismissed savings-plan advice. */
+const ADVICE_DISMISSED_KEY = "bankingbook.savingsAdviceDismissed";
 
 export function BudgetProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => db(), []);
@@ -466,7 +443,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     DEFAULT_TARGET_SETTINGS,
   );
   const [categoryGoals, setCategoryGoals] = useState<CategoryGoalView[]>([]);
-  const [targetResults, setTargetResults] = useState<TargetResultView[]>([]);
+  // Dismissals are per device (the pop-up is a nudge, not shared state);
+  // read alongside the data load below.
+  const [dismissedAdviceKey, setDismissedAdviceKey] = useState<string | null>(null);
 
   const monthKey = `${year}-${pad(month)}`;
 
@@ -531,16 +510,6 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           minRetainPercent: Number(g.min_retain_percent),
           baselineAmount: Number(g.baseline_amount),
           baselineMonth: g.baseline_month.slice(0, 7),
-        })),
-      );
-      setTargetResults(
-        raw.targetResults.map((r) => ({
-          id: r.id,
-          month: r.month.slice(0, 7),
-          category: r.category_id ? nameById.get(r.category_id) ?? "" : "",
-          targetAmount: Number(r.target_amount),
-          actualAmount: Number(r.actual_amount),
-          met: r.met,
         })),
       );
 
@@ -675,6 +644,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           read: n.read_at != null,
         })),
       );
+
+      try {
+        setDismissedAdviceKey(window.localStorage.getItem(ADVICE_DISMISSED_KEY));
+      } catch {
+        /* storage unavailable — the advice just shows again */
+      }
 
       setLoading(false);
     })();
@@ -913,7 +888,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     const categoryFor = (description: string) =>
       learnedCategory.get(descriptionKey(description));
 
-    /* ---- Smart Budget Targets (pro) ---- */
+    /* ---- Targets engine: feeds Auto-Plan spending estimates + savings catch-up ---- */
     const prevMonthKey = (mk: string) => {
       const [y, m] = mk.split("-").map(Number);
       return m === 1 ? `${y! - 1}-12` : `${y}-${pad(m! - 1)}`;
@@ -1116,47 +1091,47 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         settings: targetSettings,
       });
 
-    const smartTargetsResult = computeTargetsFor(monthKey);
-
-    // Savings catch-up spans the real current calendar year only.
-    let catchUpPlan: CatchUpResult | null = null;
-    if (year === currentYear) {
-      const realM = now.getMonth() + 1;
-      const completed: { month: string; income: number; actualSavings: number }[] = [];
-      for (let m = 1; m < realM; m++) {
-        const mk = `${currentYear}-${pad(m)}`;
-        const inc = incomeForMonth(mk);
-        const exp = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
-        if (inc === 0 && exp === 0) continue;
-        const pct = pctForMonth(mk);
-        const s = monthSummary({
-          income: inc,
-          expenses: exp,
-          explicitSavings: (inc * pct) / 100,
-          savingsPercent: pct,
-        });
-        completed.push({ month: mk, income: inc, actualSavings: s.actualSavings });
-      }
-      const remaining: { month: string; projectedIncome: number; committed: number }[] = [];
-      for (let m = realM; m <= 12; m++) {
-        const mk = `${currentYear}-${pad(m)}`;
-        // Everything already dated in the month: recurring, scheduled payoffs,
-        // AND spend already logged. Sunk spend has to count — a ceiling built
-        // from fixed costs alone lets the plan demand a rate whose budget is
-        // smaller than what the month has already used, which lands as a
-        // negative Spendable Left the moment the plan is applied.
-        const committed = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
-        remaining.push({ month: mk, projectedIncome: incomeForMonth(mk), committed });
-      }
-      catchUpPlan = computeCatchUp(goalFor(currentYear), completed, remaining);
+    // Savings catch-up always covers the real current calendar year, whatever
+    // year is being viewed — it drives a notification, not a page.
+    const realM = now.getMonth() + 1;
+    const completed: { month: string; income: number; actualSavings: number }[] = [];
+    for (let m = 1; m < realM; m++) {
+      const mk = `${currentYear}-${pad(m)}`;
+      const inc = incomeForMonth(mk);
+      const exp = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
+      if (inc === 0 && exp === 0) continue;
+      const pct = pctForMonth(mk);
+      const s = monthSummary({
+        income: inc,
+        expenses: exp,
+        explicitSavings: (inc * pct) / 100,
+        savingsPercent: pct,
+      });
+      completed.push({ month: mk, income: inc, actualSavings: s.actualSavings });
     }
+    const remaining: { month: string; projectedIncome: number; committed: number }[] = [];
+    for (let m = realM; m <= 12; m++) {
+      const mk = `${currentYear}-${pad(m)}`;
+      // Everything already dated in the month: recurring, scheduled payoffs,
+      // AND spend already logged. Sunk spend has to count — a ceiling built
+      // from fixed costs alone lets the plan demand a rate whose budget is
+      // smaller than what the month has already used, which lands as a
+      // negative Spendable Left the moment the plan is applied.
+      const committed = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
+      remaining.push({ month: mk, projectedIncome: incomeForMonth(mk), committed });
+    }
+    const catchUpPlan: CatchUpResult = computeCatchUp(goalFor(currentYear), completed, remaining);
 
-    const streakStatsFor = (category: string) =>
-      streakStats(
-        targetResults
-          .filter((r) => r.category === category)
-          .map((r) => ({ month: r.month, met: r.met })),
-      );
+    const savingsAdvice = savingsPlanAdvice({
+      catchUp: catchUpPlan,
+      monthKey: realMonthKey,
+      currentPercent: pctForMonth(realMonthKey),
+      goalPercent: goalFor(currentYear),
+      monthIncome: incomeForMonth(realMonthKey),
+      fmt: formatCAD,
+    });
+    const savingsAdviceDismissed =
+      savingsAdvice !== null && savingsAdvice.key === dismissedAdviceKey;
 
     return {
       loading,
@@ -1796,7 +1771,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setNotifications([]);
         if (uoid) pClearNotifications(supabase, uoid);
       },
-      unreadCount: notifications.filter((n) => !n.read).length,
+      unreadCount:
+        notifications.filter((n) => !n.read).length +
+        (savingsAdvice && !savingsAdviceDismissed ? 1 : 0),
 
       notificationSettings,
       setNotificationSetting: (key, v) => {
@@ -1805,63 +1782,19 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         if (uoid) pUpdateProfile(supabase, uoid, { notification_settings: next });
       },
 
-      /* ---- Smart Budget Targets (pro) ---- */
-      targetSettings,
-      setTargetSettings: (patch) => {
-        setTargetSettingsState((prev) => ({ ...prev, ...patch }));
-        if (uoid)
-          pUpdateTargetSettings(supabase, uoid, {
-            target_window_months: patch.windowMonths,
-            target_nudge_percent: patch.nudgePercent,
-            target_average_method: patch.averageMethod,
-          });
-      },
-      categoryGoals,
-      setCategoryGoal: (g) => {
-        const existing = categoryGoals.find((x) => x.category === g.category);
-        // The baseline anchors the ratchet floor: snapshot it once at creation
-        // and keep it across edits, or the compounding-cut guard is lost.
-        const baselineAmount =
-          existing?.baselineAmount ??
-          smartTargetsResult.targets.find((t) => t.category === g.category)
-            ?.baseline ??
-          0;
-        const goal: CategoryGoalView = {
-          id: existing?.id ?? uid(),
-          category: g.category,
-          kind: g.kind,
-          nudgePercent: g.nudgePercent ?? null,
-          hardFloor: g.hardFloor ?? null,
-          minRetainPercent: existing?.minRetainPercent ?? 60,
-          baselineAmount,
-          baselineMonth: existing?.baselineMonth ?? monthKey,
-        };
-        setCategoryGoals((prev) => [
-          ...prev.filter((x) => x.category !== g.category),
-          goal,
-        ]);
-        const categoryId = catId(g.category);
-        if (uoid && categoryId)
-          pUpsertCategoryGoal(supabase, {
-            id: goal.id,
-            userId: uoid,
-            categoryId,
-            kind: goal.kind,
-            nudgePercent: goal.nudgePercent,
-            hardFloor: goal.hardFloor,
-            minRetainPercent: goal.minRetainPercent,
-            baselineAmount: goal.baselineAmount,
-            baselineMonth: goal.baselineMonth,
-          });
-      },
-      deleteCategoryGoal: (category) => {
-        const goal = categoryGoals.find((x) => x.category === category);
-        if (!goal) return;
-        setCategoryGoals((prev) => prev.filter((x) => x.category !== category));
-        pDelete(supabase, "category_goals", goal.id);
-      },
-      smartTargets: smartTargetsResult,
+      /* ---- Savings plan ---- */
       catchUpPlan,
+      savingsAdvice,
+      savingsAdviceDismissed,
+      dismissSavingsAdvice: () => {
+        if (!savingsAdvice) return;
+        setDismissedAdviceKey(savingsAdvice.key);
+        try {
+          window.localStorage.setItem(ADVICE_DISMISSED_KEY, savingsAdvice.key);
+        } catch {
+          /* storage unavailable — dismissal lasts this session only */
+        }
+      },
       applySavingsCatchUp: () => {
         if (!catchUpPlan) return;
         for (const m of catchUpPlan.perMonth) {
@@ -1890,106 +1823,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           if (uoid) pMonthOverride(supabase, uoid, m.month, pct);
         }
       },
-      streakStatsFor,
-      recordTargetResults: () => {
-        // Freeze every complete month since each goal's own baselineMonth
-        // (per-goal — grading a June goal on April would fabricate history
-        // the user never opted into). Idempotent: months already frozen are
-        // skipped locally, and the DB upsert dedupes on (user, month,
-        // category). Nothing to grade without goals, so bail early.
-        if (!uoid || categoryGoals.length === 0) return;
-        const lastComplete = prevMonthKey(realMonthKey);
-        const have = new Set(
-          targetResults.map((r) => `${r.month}|${r.category}`),
-        );
-        const resFor = new Map<string, SmartTargetsResult>();
-        const fresh: TargetResultView[] = [];
-        const monthsTouched = new Set<string>();
-        for (const g of categoryGoals) {
-          let mk = g.baselineMonth;
-          for (let i = 0; i < 24 && mk <= lastComplete; i++, mk = nextMonth(mk)) {
-            if (have.has(`${mk}|${g.category}`)) continue;
-            let res = resFor.get(mk);
-            if (!res) resFor.set(mk, (res = computeTargetsFor(mk)));
-            const t = res.targets.find((x) => x.category === g.category);
-            if (!t || t.suggested === null) continue; // still learning
-            const actual = round2(
-              spendRowsForMonth(mk)
-                .filter((r) => r.category === g.category)
-                .reduce((s, r) => s + r.amount, 0),
-            );
-            fresh.push({
-              id: uid(),
-              month: mk,
-              category: g.category,
-              targetAmount: t.finalTarget,
-              actualAmount: actual,
-              met: actual <= t.finalTarget,
-            });
-            monthsTouched.add(mk);
-          }
-        }
-        if (fresh.length === 0) return;
-        fresh.sort((a, b) => a.month.localeCompare(b.month));
-        setTargetResults((prev) => [...prev, ...fresh]);
-        const merged = [...targetResults, ...fresh];
-        for (const r of fresh) {
-          const categoryId = catId(r.category);
-          if (!categoryId) continue;
-          pUpsertTargetResult(supabase, {
-            id: r.id,
-            userId: uoid,
-            monthKey: r.month,
-            categoryId,
-            targetAmount: r.targetAmount,
-            actualAmount: r.actualAmount,
-            met: r.met,
-          });
-          if (!r.met) continue;
-          // Streak as of this month: count back over results up to it.
-          const streak = evaluateStreak(
-            merged
-              .filter((x) => x.category === r.category && x.month <= r.month)
-              .map((x) => ({ month: x.month, met: x.met })),
-          );
-          const firstWin = !merged.some(
-            (x) => x.category === r.category && x.month < r.month && x.met,
-          );
-          const under = `$${round2(r.targetAmount - r.actualAmount).toFixed(2)}`;
-          const monthName = MONTH_SHORT[Number(r.month.slice(5)) - 1];
-          const { title, body } = firstWin
-            ? {
-                title: `🎉 First win on ${r.category}`,
-                body: `You came in ${under} under your ${r.category} target in ${monthName} — the first of many!`,
-              }
-            : streak >= 2
-              ? {
-                  title: `🔥 ${streak}-month streak on ${r.category}`,
-                  body: `You came in ${under} under your ${r.category} target again. Keep it rolling!`,
-                }
-              : {
-                  title: `✅ Under target on ${r.category}`,
-                  body: `${under} under your ${r.category} target in ${monthName}.`,
-                };
-          // The result row's UUID doubles as the notification id, so the
-          // upsert's onConflict:"id" dedupe is real — a backfill or re-run
-          // can never double-post a win.
-          pInsertNotification(supabase, {
-            id: r.id,
-            userId: uoid,
-            title,
-            body,
-            createdAt: new Date().toISOString(),
-          });
-        }
-        for (const mk of monthsTouched) pCloseMonth(supabase, uoid, mk);
-      },
     };
   }, [
     supabase, loading, user, merchantRules, quickActions,
     year, month, monthKey, yearToDate, yearlyGoals, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
-    targetSettings, categoryGoals, targetResults, notificationSettings,
+    targetSettings, categoryGoals, dismissedAdviceKey, notificationSettings,
   ]);
 
   /**

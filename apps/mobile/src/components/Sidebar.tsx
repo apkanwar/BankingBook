@@ -18,7 +18,6 @@ const NAV: { href: Href & string; label: string; icon: IconName; badge?: string 
   { href: '/budget/income', label: 'Income', icon: 'wallet-outline' },
   { href: '/budget/expenses', label: 'Expenses', icon: 'receipt-outline' },
   { href: '/budget/plans', label: 'Payment Plans', icon: 'flag-outline' },
-  { href: '/budget/targets', label: 'Budget Targets', icon: 'speedometer-outline' },
   { href: '/budget/year', label: 'Yearly', icon: 'calendar-outline' },
 ];
 

@@ -8,7 +8,6 @@ import {
   Wallet,
   Receipt,
   Target,
-  Gauge,
   BarChart3,
   User,
 } from "lucide-react";
@@ -20,7 +19,6 @@ export const NAV = [
   { href: "/income", label: "Income", short: "Income", Icon: Wallet },
   { href: "/expenses", label: "Expenses", short: "Expenses", Icon: Receipt },
   { href: "/plans", label: "Payment Plans", short: "Plans", Icon: Target },
-  { href: "/targets", label: "Budget Targets", short: "Targets", Icon: Gauge },
   { href: "/yearly", label: "Yearly", short: "Yearly", Icon: BarChart3 },
   { href: "/profile", label: "Profile", short: "Profile", Icon: User },
 ];

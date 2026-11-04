@@ -1,5 +1,10 @@
 /**
- * Smart Budget Targets — the pro-tier per-category budgeting engine.
+ * Targets engine — per-category spending estimates and the savings catch-up.
+ *
+ * There is no Budget Targets page any more. The apps use this engine for two
+ * things: Auto-Plan's estimate of each month's usual spending (smartTargets)
+ * and the yearly savings catch-up (savingsCatchUp), which drives the savings
+ * plan notification (see ./savings-plan).
  *
  * Reconciles two lenses into one honest monthly spend limit per category:
  *   backward — a trailing average per category, trimmed by a realistic nudge

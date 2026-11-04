@@ -8,6 +8,7 @@ import { IncomeModal } from "./IncomeModal";
 import { PlanModal } from "./PlanModal";
 import { ImportExpensesModal } from "./ImportExpensesModal";
 import { NotificationsDrawer } from "./NotificationsDrawer";
+import { SavingsAdvicePopup } from "./SavingsAdvice";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -27,6 +28,13 @@ export function TopBar() {
       ? "⌘"
       : "Ctrl",
   );
+
+  // Opening Notifications counts as seeing the savings plan: the pop-up and
+  // its badge clear, the plan itself stays pinned in the drawer.
+  const openNotifs = () => {
+    setShowNotifs(true);
+    store.dismissSavingsAdvice();
+  };
 
   const open = (m: AddModal) => {
     setModal(m);
@@ -119,7 +127,7 @@ export function TopBar() {
 
       <div className="flex items-center gap-2">
         <button
-          onClick={() => setShowNotifs(true)}
+          onClick={openNotifs}
           className="relative rounded-lg border border-gray-200 p-2 hover:bg-gray-100"
           aria-label="Notifications"
         >
@@ -166,6 +174,16 @@ export function TopBar() {
       {modal === "plan" && <PlanModal onClose={() => setModal(null)} />}
       {showUpload && <ImportExpensesModal onClose={() => setShowUpload(false)} />}
       {showNotifs && <NotificationsDrawer onClose={() => setShowNotifs(false)} />}
+      {!store.loading &&
+        !showNotifs &&
+        store.savingsAdvice &&
+        !store.savingsAdviceDismissed && (
+          <SavingsAdvicePopup
+            advice={store.savingsAdvice}
+            onReview={openNotifs}
+            onDismiss={store.dismissSavingsAdvice}
+          />
+        )}
     </div>
   );
 }
