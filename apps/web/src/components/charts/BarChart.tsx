@@ -21,7 +21,7 @@ export function BarChart({
   return (
     // Fixed-width columns grouped in the middle, so the bars sit together
     // instead of spreading across a wide card.
-    <div className="mt-8 flex items-end justify-center gap-2" style={{ height }}>
+    <div className="mt-8 flex items-end justify-center gap-5" style={{ height }}>
       {data.map((bar) => {
         const barHeight = Math.max(4, (bar.value / max) * plotHeight);
         return (
