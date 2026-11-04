@@ -5,6 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 
 import { Button, Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
 import { useToast } from '@/components/Toast';
+import { NotificationTitle } from '@/components/NotificationTitle';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { ensureNotificationPermission, useNotificationSettings } from '@/lib/reminders';
 import { useLayout } from '@/lib/layout';
@@ -182,7 +183,9 @@ export default function Notifications() {
             <Card>
               <View className="flex-row items-center gap-2">
                 {!n.read ? <View className="h-2 w-2 rounded-full bg-blue-500" /> : null}
-                <Text className="flex-1 text-sm font-medium text-gray-900">{n.title}</Text>
+                <Text className="flex-1 text-sm font-medium text-gray-900">
+                  <NotificationTitle title={n.title} />
+                </Text>
                 <Text className="text-xs text-gray-400">{n.date.slice(5)}</Text>
               </View>
               {n.body ? <Text className="mt-0.5 text-sm text-gray-500">{n.body}</Text> : null}

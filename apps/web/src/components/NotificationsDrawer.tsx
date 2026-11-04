@@ -5,6 +5,7 @@ import { CheckCheck, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useConfirm } from "@/components/Confirm";
 import { SavingsAdviceCard } from "@/components/SavingsAdvice";
+import { NotificationTitle } from "@/components/NotificationTitle";
 
 export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
   const store = useStore();
@@ -104,7 +105,9 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
                   <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
                 )}
                 <div className="min-w-0">
-                  <div className="text-sm font-medium">{n.title}</div>
+                  <div className="text-sm font-medium">
+                    <NotificationTitle title={n.title} />
+                  </div>
                   <p className="mt-0.5 text-sm text-gray-500">{n.body}</p>
                   <div className="mt-1 text-xs text-gray-400">{n.date}</div>
                 </div>
