@@ -1,5 +1,6 @@
 import { Children, useRef, useState, type ReactNode } from 'react';
-import { Pressable, ScrollView, Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 /** Matches Screen's p-4: the pager bleeds into it so each page keeps the same
  *  side gutter while swiping. */
@@ -8,8 +9,9 @@ const GUTTER = 16;
 /**
  * Pill tabs over horizontally swipeable pages. Tap a tab or swipe left/right
  * to switch. Meant for use inside <Screen>: the vertical scroll stays with the
- * screen, and the pager takes the height of the page that's showing so a short
- * page doesn't leave the screen scrolling into blank space.
+ * screen. The pager is as tall as the page that's showing, but never shorter
+ * than the space down to the bottom of the screen, so a short page can still
+ * be swiped anywhere below its content.
  */
 export function SwipeTabs({ tabs, children }: { tabs: string[]; children: ReactNode }) {
   const pages = Children.toArray(children);
@@ -21,6 +23,14 @@ export function SwipeTabs({ tabs, children }: { tabs: string[]; children: ReactN
   const [width, setWidth] = useState(0);
   const [heights, setHeights] = useState<number[]>([]);
   const pageWidth = width + GUTTER * 2;
+  // Where the pager starts on screen, to stretch it to the bottom.
+  const pagerBoxRef = useRef<View>(null);
+  const [pagerTop, setPagerTop] = useState<number | null>(null);
+  const { height: windowHeight } = useWindowDimensions();
+  const insets = useSafeAreaInsets();
+  const fill = pagerTop === null ? 0 : Math.max(0, windowHeight - pagerTop - insets.bottom - GUTTER);
+  const pagerHeight =
+    heights[index] === undefined ? undefined : Math.max(heights[index]!, fill);
 
   const go = (i: number) => {
     target.current = i;
@@ -52,51 +62,58 @@ export function SwipeTabs({ tabs, children }: { tabs: string[]; children: ReactN
       </View>
 
       {width > 0 ? (
-        <ScrollView
-          ref={scrollRef}
-          horizontal
-          pagingEnabled
-          showsHorizontalScrollIndicator={false}
-          scrollEventThrottle={16}
-          // Switch the active tab as soon as a swipe passes halfway.
-          onScroll={(e) => {
-            const i = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
-            if (target.current !== null) {
-              if (i === target.current) target.current = null;
-              return;
-            }
-            if (i !== index && i >= 0 && i < pages.length) setIndex(i);
-          }}
-          // Pages keep their own height (not stretched to the tallest one).
-          contentContainerStyle={{ alignItems: 'flex-start' }}
-          // A finger on the pager takes over from any tap-driven scroll.
-          onScrollBeginDrag={() => {
-            target.current = null;
-          }}
-          style={{
-            marginHorizontal: -GUTTER,
-            height: heights[index],
-          }}
+        // Measured on every layout (the tabs above can shift it) to find how
+        // far the pager can stretch toward the bottom of the screen.
+        <View
+          ref={pagerBoxRef}
+          onLayout={() => pagerBoxRef.current?.measureInWindow((_x, y) => setPagerTop(y))}
         >
-          {pages.map((page, i) => (
-            <View
-              key={i}
-              className="gap-4"
-              style={{ width: pageWidth, paddingHorizontal: GUTTER }}
-              onLayout={(e) => {
-                const h = e.nativeEvent.layout.height;
-                setHeights((prev) => {
-                  if (prev[i] === h) return prev;
-                  const next = [...prev];
-                  next[i] = h;
-                  return next;
-                });
-              }}
-            >
-              {page}
-            </View>
-          ))}
-        </ScrollView>
+          <ScrollView
+            ref={scrollRef}
+            horizontal
+            pagingEnabled
+            showsHorizontalScrollIndicator={false}
+            scrollEventThrottle={16}
+            // Switch the active tab as soon as a swipe passes halfway.
+            onScroll={(e) => {
+              const i = Math.round(e.nativeEvent.contentOffset.x / pageWidth);
+              if (target.current !== null) {
+                if (i === target.current) target.current = null;
+                return;
+              }
+              if (i !== index && i >= 0 && i < pages.length) setIndex(i);
+            }}
+            // Pages keep their own height (not stretched to the tallest one).
+            contentContainerStyle={{ alignItems: 'flex-start' }}
+            // A finger on the pager takes over from any tap-driven scroll.
+            onScrollBeginDrag={() => {
+              target.current = null;
+            }}
+            style={{
+              marginHorizontal: -GUTTER,
+              height: pagerHeight,
+            }}
+          >
+            {pages.map((page, i) => (
+              <View
+                key={i}
+                className="gap-4"
+                style={{ width: pageWidth, paddingHorizontal: GUTTER }}
+                onLayout={(e) => {
+                  const h = e.nativeEvent.layout.height;
+                  setHeights((prev) => {
+                    if (prev[i] === h) return prev;
+                    const next = [...prev];
+                    next[i] = h;
+                    return next;
+                  });
+                }}
+              >
+                {page}
+              </View>
+            ))}
+          </ScrollView>
+        </View>
       ) : null}
     </View>
   );

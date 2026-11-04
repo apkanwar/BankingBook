@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { CheckCheck, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useConfirm } from "@/components/Confirm";
-import { SavingsAdviceCard } from "@/components/SavingsAdvice";
+import { SavingsAdviceCard, notificationBtn } from "@/components/SavingsAdvice";
 import { NotificationTitle } from "@/components/NotificationTitle";
 
 export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
@@ -47,7 +47,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           <button
             onClick={store.markAllRead}
             disabled={!hasAny}
-            className="flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-gray-600 hover:bg-brand-100 hover:text-brand-600 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-600"
+            className={`${notificationBtn} text-gray-600 hover:bg-brand-100 hover:text-brand-600 disabled:opacity-40 disabled:hover:bg-transparent disabled:hover:text-gray-600`}
             aria-label="Mark all as read"
             title="Mark All as Read"
           >
@@ -66,7 +66,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
                 store.clearAll();
             }}
             disabled={!hasAny}
-            className="ml-auto flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent"
+            className={`${notificationBtn} ml-auto text-red-600 hover:bg-red-50 disabled:opacity-40 disabled:hover:bg-transparent`}
             aria-label="Clear all"
             title="Clear All"
           >

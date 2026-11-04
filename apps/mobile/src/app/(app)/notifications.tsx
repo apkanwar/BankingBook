@@ -1,25 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect } from 'react';
 import { Pressable, Text, View } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { colors } from '@bankingbook/ui';
 
-import { Button, Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
+import { Card, EmptyText, Screen, confirmDelete } from '@/components/ui';
 import { useToast } from '@/components/Toast';
 import { NotificationTitle } from '@/components/NotificationTitle';
-import { NotificationSettingsList } from '@/components/NotificationSettingsList';
-import { GlassCloseButton, GlassIconButton } from '@/components/glass';
+import { GlassCloseButton } from '@/components/glass';
 import { useLayout } from '@/lib/layout';
-import { barButton } from '@/lib/native-header';
 import { useStore } from '@/lib/store';
-
-function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  return (
-    <Sheet visible={visible} onClose={onClose} title="Notification Settings">
-      <NotificationSettingsList />
-    </Sheet>
-  );
-}
 
 /** The savings plan recommendation, pinned above the inbox until applied. */
 function SavingsAdviceCard() {
@@ -52,23 +42,21 @@ function SavingsAdviceCard() {
         </Pressable>
       </View>
       <Text className={`mt-1 text-sm ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}>
-        {advice.body}
+        {advice.monthLabel}: {advice.currentPercent}% → {advice.suggestedPercent}%
       </Text>
-      <Text className={`mt-2 text-xs ${ahead ? 'text-emerald-700' : 'text-brand-700'}`}>
-        {advice.currentPercent}% → {advice.suggestedPercent}% savings
-      </Text>
-      <View className="mt-3">
-        <Button
-          title={`Apply ${advice.suggestedPercent}%`}
-          variant="secondary"
-          onPress={() => {
-            store.applySavingsCatchUp();
-            showToast({
-              message: `Savings plan applied — ${advice.suggestedPercent}% for the rest of the year.`,
-            });
-          }}
-        />
-      </View>
+      {/* Small, left-aligned: the same size as Mark All as Read / Clear all. */}
+      <Pressable
+        onPress={() => {
+          store.applySavingsCatchUp();
+          showToast({
+            message: `Savings plan applied — ${advice.suggestedPercent}% for the rest of the year.`,
+          });
+        }}
+        accessibilityRole="button"
+        className="mt-3 self-start rounded-full bg-brand px-2.5 py-1 active:opacity-80"
+      >
+        <Text className="text-sm font-medium text-white">Apply Now</Text>
+      </Pressable>
     </View>
   );
 }
@@ -76,7 +64,6 @@ function SavingsAdviceCard() {
 export default function Notifications() {
   const store = useStore();
   const { nativeBack } = useLayout();
-  const [settingsOpen, setSettingsOpen] = useState(false);
   const hasAny = store.notifications.length > 0 || store.savingsAdvice !== null;
 
   // Opening Notifications counts as seeing the savings plan: the toast and its
@@ -91,16 +78,6 @@ export default function Notifications() {
 
   return (
     <Screen modal>
-      {/* In the vertical bar beside the native ✕, where it exists. */}
-      {nativeBack ? (
-        <Stack.Screen
-          options={{
-            unstable_headerRightItems: () => [
-              barButton('Notification Settings', 'gearshape', () => setSettingsOpen(true)),
-            ],
-          }}
-        />
-      ) : null}
       <View className="flex-row items-center">
         {/* A native ✕ replaces it in the vertical bar (see (app)/_layout). */}
         {nativeBack ? (
@@ -109,11 +86,8 @@ export default function Notifications() {
           <GlassCloseButton onPress={() => router.back()} />
         )}
         <Text className="flex-1 text-center text-2xl font-bold text-gray-900">Notifications</Text>
-        {nativeBack ? (
-          <View className="w-10" />
-        ) : (
-          <GlassIconButton icon="settings-outline" onPress={() => setSettingsOpen(true)} />
-        )}
+        {/* Keeps the title centred; settings live on Profile → Notifications. */}
+        <View className="w-10" />
       </View>
 
       <View className="mt-2 flex-row justify-between">
@@ -156,8 +130,6 @@ export default function Notifications() {
           </View>
         ))
       )}
-
-      <SettingsSheet visible={settingsOpen} onClose={() => setSettingsOpen(false)} />
     </Screen>
   );
 }

@@ -35,6 +35,8 @@ export interface SavingsPlanAdvice {
   suggestedPercent: number;
   /** The rate this month is set to now. */
   currentPercent: number;
+  /** The month the advice is for, e.g. "November". */
+  monthLabel: string;
   /** Identifies this exact recommendation — a dismissal is remembered against
    *  it, so a NEW recommendation can surface again. */
   key: string;
@@ -135,6 +137,7 @@ export function savingsPlanAdvice(
     body,
     suggestedPercent: suggested,
     currentPercent,
+    monthLabel: monthName(monthKey),
     key: `${monthKey}|${suggested}|${currentPercent}`,
   };
 }

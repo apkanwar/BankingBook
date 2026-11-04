@@ -4,8 +4,7 @@ import { colors } from '@bankingbook/ui';
 import { ensureNotificationPermission, useNotificationSettings } from '@/lib/reminders';
 import { useStore } from '@/lib/store';
 
-/** The reminder toggles — shown in the Notifications screen's settings sheet
- *  and on the Profile screen's Notifications tab. */
+/** The notification toggles on the Profile screen's Notifications tab. */
 export function NotificationSettingsList() {
   const { settings, setSetting } = useNotificationSettings();
   const store = useStore();

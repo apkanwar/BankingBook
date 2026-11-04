@@ -1,7 +1,7 @@
 /**
- * Announces a new savings plan recommendation with a toast: tapping it opens
- * Notifications (where it can be applied), its ✕ hides it on this device until
- * the recommendation changes. It fades after a few seconds either way.
+ * Announces a new savings plan recommendation with a toast: "View Adjustment"
+ * opens Notifications (where it can be applied), its ✕ dismisses it. It fades
+ * after a few seconds either way.
  */
 
 import { useEffect, useRef } from 'react';
@@ -29,13 +29,15 @@ export function SavingsAdviceToast() {
     if (shown.current === savingsAdviceScope) return;
     shown.current = savingsAdviceScope;
     showToast({
+      // Title only; the details are in Notifications. Viewing or ✕ both count
+      // as seen. If it just times out, it stays unseen and can show again.
       title: savingsAdvice.title,
-      message: savingsAdvice.body,
-      // Tap to review it in Notifications; ✕ to dismiss. Either counts as
-      // seen. If it just times out, it stays unseen and can show again.
-      onPress: () => {
-        dismissRef.current();
-        router.push('/notifications');
+      action: {
+        label: 'View Adjustment',
+        onPress: () => {
+          dismissRef.current();
+          router.push('/notifications');
+        },
       },
       onClose: () => dismissRef.current(),
     });
