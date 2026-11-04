@@ -53,14 +53,15 @@ export default async function Landing() {
             rel="noopener noreferrer"
             aria-label="Download on the App Store"
             title="Download on the App Store"
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-brand hover:bg-brand-100"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand hover:brightness-95"
           >
             <Image
               src="/appStore.png"
               alt="Download on the App Store"
               width={120}
               height={40}
-              className="h-7 w-7"
+              // The glyph ships black; brightness-0 + invert renders it white.
+              className="h-7 w-7 brightness-0 invert"
             />
           </a>
           {user ? (
