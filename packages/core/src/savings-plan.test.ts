@@ -34,6 +34,16 @@ test("no plan, no row for the month, or a negligible change → no advice", () =
   assert.equal(savingsPlanAdvice(input({ currentPercent: 30 })), null);
 });
 
+test("no income this year → no advice, even though every month reads 0%", () => {
+  const empty = plan({
+    requiredYearSavings: 0,
+    requiredToDate: 0,
+    savedSoFar: 0,
+    perMonth: [{ month: "2026-11", suggestedPercent: 0, atCeiling: false }],
+  });
+  assert.equal(savingsPlanAdvice(input({ catchUp: empty, currentPercent: 50 })), null);
+});
+
 test("behind pace asks for more and names the gap", () => {
   const a = savingsPlanAdvice(
     input({ catchUp: plan({ savedSoFar: 8000, unrecoverable: 50 }) }),

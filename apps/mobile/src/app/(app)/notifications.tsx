@@ -1,69 +1,22 @@
 import { useEffect, useState } from 'react';
-import { Alert, Pressable, Switch, Text, View } from 'react-native';
+import { Pressable, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 
 import { Button, Card, EmptyText, Screen, Sheet, confirmDelete } from '@/components/ui';
 import { useToast } from '@/components/Toast';
 import { NotificationTitle } from '@/components/NotificationTitle';
+import { NotificationSettingsList } from '@/components/NotificationSettingsList';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
-import { ensureNotificationPermission, useNotificationSettings } from '@/lib/reminders';
 import { useLayout } from '@/lib/layout';
 import { barButton } from '@/lib/native-header';
 import { useStore } from '@/lib/store';
 
 function SettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  const { settings, setSetting } = useNotificationSettings();
-
-  // Turning any reminder on needs OS notification permission first.
-  const toggle = (key: keyof typeof settings) => async (on: boolean) => {
-    if (on && !(await ensureNotificationPermission())) {
-      Alert.alert(
-        'Notifications are off',
-        'Allow notifications for this app in Settings to get reminders.',
-      );
-      return;
-    }
-    setSetting(key, on);
-  };
-
   return (
     <Sheet visible={visible} onClose={onClose} title="Notification Settings">
-      <ToggleRow
-        title="Bill Reminders"
-        description="A heads-up at 9 AM the day before a recurring bill is due."
-        value={settings.billReminders}
-        onChange={toggle('billReminders')}
-      />
-      <ToggleRow
-        title="Trip Reminders"
-        description="A heads-up at 9 AM the day before a payment plan's trip window begins."
-        value={settings.tripReminders}
-        onChange={toggle('tripReminders')}
-      />
+      <NotificationSettingsList />
     </Sheet>
-  );
-}
-
-function ToggleRow({
-  title,
-  description,
-  value,
-  onChange,
-}: {
-  title: string;
-  description: string;
-  value: boolean;
-  onChange: (on: boolean) => void;
-}) {
-  return (
-    <View className="flex-row items-center justify-between py-2">
-      <View className="flex-1 pr-4">
-        <Text className="text-base font-medium text-gray-900">{title}</Text>
-        <Text className="mt-0.5 text-sm text-gray-500">{description}</Text>
-      </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: '#10B981', false: '#e5e7eb' }} />
-    </View>
   );
 }
 

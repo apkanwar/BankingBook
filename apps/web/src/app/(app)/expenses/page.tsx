@@ -69,9 +69,7 @@ function Section({
           {items.map((e) => (
               <tr
                 key={e.id}
-                className={`border-t border-gray-100 ${
-                  selecting && selected.has(e.id) ? "bg-brand-50" : ""
-                }`}
+                className="border-t border-gray-100"
               >
                 {selecting && (
                   <td className="py-2">
