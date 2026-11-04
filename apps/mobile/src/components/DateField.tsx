@@ -66,7 +66,7 @@ function LegacyDateField({ value, onChange, mode = 'date', placeholder = 'Select
   };
   return (
     <View className="flex-row items-center gap-2">
-      <Pressable onPress={open} className="flex-1 rounded-lg border border-gray-200 px-3 py-2.5">
+      <Pressable onPress={open} className="flex-1 rounded-full border border-gray-200 px-4 py-2.5">
         <Text
           className={value ? 'text-base text-gray-900' : 'text-base text-gray-400'}
           style={{ lineHeight: 16 }}

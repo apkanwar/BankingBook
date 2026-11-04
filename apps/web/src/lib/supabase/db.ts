@@ -1,4 +1,5 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
+import type { LookupPreset } from "@bankingbook/core";
 import { createClient } from "./client";
 
 /* ------------------------------------------------------------------ */
@@ -127,6 +128,8 @@ export interface DbProfile {
   avatar: string;
   merchant_rules: DbMerchantRule[];
   quick_actions: DbQuickAction[];
+  /** Expense Lookup presets (migration 0020); missing before it's applied. */
+  lookup_presets?: unknown;
   target_window_months: number;
   target_nudge_percent: number;
   target_average_method: "trimmed" | "mean" | "median";
@@ -510,6 +513,7 @@ export function pUpdateProfile(
   patch: {
     merchant_rules?: DbMerchantRule[];
     quick_actions?: DbQuickAction[];
+    lookup_presets?: LookupPreset[];
     avatar?: string;
     notification_settings?: DbNotificationSettings;
     yearly_savings_goals?: Record<string, number>;

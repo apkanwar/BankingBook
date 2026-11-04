@@ -23,6 +23,10 @@ class SceneDelegate: UIResponder, UIWindowSceneDelegate {
     willConnectTo session: UISceneSession,
     options connectionOptions: UIScene.ConnectionOptions
   ) {
+    // Keep Siri's "How much have I spent on «preset»" phrases in step with the
+    // user's Expense Lookup preset names (see AddExpenseIntent.swift).
+    SiriLookupPresetSync.start()
+
     guard let windowScene = scene as? UIWindowScene, let appDelegate else { return }
 
     // Cold-launch URL / activity / shortcut arrive here rather than in

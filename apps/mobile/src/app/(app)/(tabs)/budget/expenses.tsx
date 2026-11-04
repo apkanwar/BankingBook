@@ -157,7 +157,7 @@ export default function Expenses() {
 
       {rows.length > 0 ? (
         <View className="flex-row items-center gap-2">
-          <View className="flex-1 flex-row items-center gap-2 rounded-lg border border-gray-200 bg-white px-3">
+          <View className="flex-1 flex-row items-center gap-2 rounded-full border border-gray-200 bg-white px-4">
             <Ionicons name="search" size={16} color="#9ca3af" />
             <TextInput
               value={search}
@@ -177,7 +177,7 @@ export default function Expenses() {
             onPress={() => setSort((s) => SORTS[(SORTS.indexOf(s) + 1) % SORTS.length]!)}
             accessibilityLabel={`Sort: ${SORT_LABEL[sort]}. Tap to change.`}
             hitSlop={6}
-            className="h-10 flex-row items-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 active:opacity-70"
+            className="h-10 flex-row items-center gap-1 rounded-full border border-gray-200 bg-white px-3 active:opacity-70"
           >
             <Ionicons name="swap-vertical" size={16} color="#6b7280" />
             <Text className="text-xs text-gray-600">

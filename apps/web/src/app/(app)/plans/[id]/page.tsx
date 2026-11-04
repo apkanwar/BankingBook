@@ -119,7 +119,7 @@ export default function PlanDetail() {
               onChange={(e) =>
                 store.setPlanDates(plan.id, e.target.value || null, plan.endDate)
               }
-              className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              className="rounded-full border border-gray-200 px-4 py-2 text-sm"
             />
           </label>
           <label className="block">
@@ -131,7 +131,7 @@ export default function PlanDetail() {
               onChange={(e) =>
                 store.setPlanDates(plan.id, plan.startDate, e.target.value || null)
               }
-              className="rounded-lg border border-gray-200 px-3 py-2 text-sm"
+              className="rounded-full border border-gray-200 px-4 py-2 text-sm"
             />
           </label>
           {hasTrip && (
