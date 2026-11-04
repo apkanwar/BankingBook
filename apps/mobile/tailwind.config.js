@@ -6,8 +6,22 @@ module.exports = {
     extend: {
       colors: {
         // Mirror the web app's brand tokens.
-        brand: "#f5b301",
-        "brand-dark": "#1f2933",
+        // BankingBook blue, sampled from the logo; the scale replaces the
+        // amber accents the app used to have.
+        brand: {
+          DEFAULT: "#0064DE",
+          50: "#F0F6FD",
+          100: "#DBE9FA",
+          200: "#B2D0F5",
+          300: "#80B2EE",
+          400: "#478FE7",
+          500: "#1F77E2",
+          600: "#0064DE",
+          700: "#0052B6",
+          800: "#004293",
+          900: "#00326F",
+        },
+        "brand-dark": "#002A54",
       },
     },
   },

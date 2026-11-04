@@ -142,7 +142,7 @@ export function TopBar() {
         <div className="relative">
           <button
             onClick={() => setMenuOpen((o) => !o)}
-            className="flex items-center gap-1.5 rounded-lg bg-brand p-2 text-sm font-semibold text-brand-dark hover:brightness-95 sm:px-3 sm:py-1.5"
+            className="flex items-center gap-1.5 rounded-lg bg-brand p-2 text-sm font-semibold text-white hover:brightness-95 sm:px-3 sm:py-1.5"
             aria-label="Add"
           >
             <Plus className="h-4 w-4" />

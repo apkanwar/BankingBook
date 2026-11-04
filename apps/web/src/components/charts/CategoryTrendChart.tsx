@@ -252,7 +252,7 @@ export function CategoryTrendChart({
               <label className="flex cursor-pointer items-center gap-2 text-sm text-gray-600">
                 <input
                   type="checkbox"
-                  className="accent-amber-500"
+                  className="accent-brand-500"
                   checked={shown.has(s.category)}
                   onChange={() => toggle(s.category)}
                 />

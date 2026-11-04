@@ -265,8 +265,8 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                 const files = Array.from(e.dataTransfer.files);
                 if (files.length) handleFiles(files);
               }}
-              className={`flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-10 py-10 text-gray-500 hover:border-amber-400 hover:bg-amber-50/40 ${
-                dragging ? "border-amber-400 bg-amber-50/60" : "border-gray-300"
+              className={`flex flex-col items-center gap-2 rounded-2xl border-2 border-dashed px-10 py-10 text-gray-500 hover:border-brand-400 hover:bg-brand-50/40 ${
+                dragging ? "border-brand-400 bg-brand-50/60" : "border-gray-300"
               }`}
             >
               <Upload className="h-8 w-8" />
@@ -305,7 +305,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
 
         {status === "loading" && (
           <div className="flex flex-col items-center gap-3 py-16 text-sm text-gray-500">
-            <span className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-amber-500" />
+            <span className="h-6 w-6 animate-spin rounded-full border-2 border-gray-200 border-t-brand-500" />
             Reading screenshot…
           </div>
         )}
@@ -429,7 +429,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                         <td className="py-2">
                           <input
                             type="checkbox"
-                            className="accent-amber-500"
+                            className="accent-brand-500"
                             checked={r.include}
                             onChange={(e) => patch(r.id, { include: e.target.checked })}
                           />
@@ -503,7 +503,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                 <button
                   onClick={addAll}
                   disabled={included.length === 0}
-                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-dark hover:brightness-95 disabled:opacity-40"
+                  className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-40"
                 >
                   Add {included.length} {included.length === 1 ? "expense" : "expenses"}
                 </button>

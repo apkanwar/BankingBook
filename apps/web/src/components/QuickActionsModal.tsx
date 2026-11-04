@@ -283,7 +283,7 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
                   aria-label={key}
                   className={`flex aspect-square items-center justify-center rounded-lg border text-gray-600 ${
                     draft.icon === key
-                      ? "border-amber-400 bg-amber-50 text-amber-700"
+                      ? "border-brand-400 bg-brand-50 text-brand-700"
                       : "border-gray-200 hover:bg-gray-50"
                   }`}
                 >
@@ -324,7 +324,7 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
                     aria-label={emoji}
                     className={`flex aspect-square items-center justify-center rounded-lg border text-lg ${
                       draft.icon === emoji
-                        ? "border-amber-400 bg-amber-50"
+                        ? "border-brand-400 bg-brand-50"
                         : "border-gray-200 hover:bg-gray-50"
                     }`}
                   >
@@ -378,7 +378,7 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
                   dragId === a.id
                     ? "border-gray-200 opacity-40"
                     : overId === a.id && dragId
-                      ? "border-amber-400 bg-amber-50"
+                      ? "border-brand-400 bg-brand-50"
                       : "border-gray-200"
                 }`}
               >

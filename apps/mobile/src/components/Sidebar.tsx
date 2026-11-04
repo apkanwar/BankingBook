@@ -72,7 +72,7 @@ function NavRow({
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: 12,
-          backgroundColor: active ? '#fffbeb' : 'transparent', // amber-50
+          backgroundColor: active ? '#F0F6FD' : 'transparent', // brand-50
         }}
       >
         {icon}
@@ -83,11 +83,11 @@ function NavRow({
   return (
     <Pressable
       onPress={onPress}
-      className={`flex-row items-center gap-3 rounded-lg px-3 py-2 active:opacity-70 ${active ? 'bg-amber-50' : ''}`}
+      className={`flex-row items-center gap-3 rounded-lg px-3 py-2 active:opacity-70 ${active ? 'bg-brand-50' : ''}`}
     >
       {icon}
       <Text
-        className={`flex-1 text-sm font-medium ${active ? 'text-amber-700' : 'text-gray-600'}`}
+        className={`flex-1 text-sm font-medium ${active ? 'text-brand-700' : 'text-gray-600'}`}
         numberOfLines={1}
       >
         {label}

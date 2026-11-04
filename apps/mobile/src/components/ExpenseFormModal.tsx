@@ -30,10 +30,10 @@ function TypeField({ value, onChange }: { value: ExpenseType; onChange: (v: Expe
             key={t.value}
             onPress={() => onChange(t.value)}
             className={`flex-1 items-center rounded-lg border py-2 ${
-              sel ? 'border-brand bg-amber-50' : 'border-gray-200'
+              sel ? 'border-brand bg-brand-50' : 'border-gray-200'
             }`}
           >
-            <Text className={`text-sm ${sel ? 'font-medium text-amber-700' : 'text-gray-600'}`}>
+            <Text className={`text-sm ${sel ? 'font-medium text-brand-700' : 'text-gray-600'}`}>
               {t.label}
             </Text>
           </Pressable>
@@ -81,7 +81,7 @@ function PlanSelect({
                   setOpen(false);
                 }}
                 className={`flex-row items-center justify-between border-b border-gray-100 px-3 py-2.5 active:bg-gray-50 ${
-                  sel ? 'bg-amber-50' : ''
+                  sel ? 'bg-brand-50' : ''
                 }`}
               >
                 <Text className="text-sm text-gray-800">{p.name}</Text>

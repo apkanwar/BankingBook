@@ -80,7 +80,7 @@ export default async function Landing() {
           ) : (
             <Link
               href="/login"
-              className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-brand-dark hover:brightness-95 sm:px-4"
+              className="shrink-0 whitespace-nowrap rounded-lg bg-brand px-3 py-2 text-sm font-semibold text-white hover:brightness-95 sm:px-4"
             >
               Sign In
             </Link>
@@ -90,7 +90,7 @@ export default async function Landing() {
 
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center px-6">
         <section className="flex flex-col items-center py-20 text-center">
-          <span className="rounded-full bg-amber-100 px-3 py-1 text-xs font-semibold text-amber-700">
+          <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">
             Built for Canadians 🍁
           </span>
           <h1 className="mt-6 max-w-3xl text-5xl font-bold leading-tight tracking-tight">
@@ -104,7 +104,7 @@ export default async function Landing() {
           <div className="mt-8 flex gap-3">
             <Link
               href="/dashboard"
-              className="rounded-xl bg-brand px-6 py-3 text-base font-semibold text-brand-dark shadow-sm hover:brightness-95"
+              className="rounded-xl bg-brand px-6 py-3 text-base font-semibold text-white shadow-sm hover:brightness-95"
             >
               Open the Dashboard
             </Link>
@@ -117,7 +117,7 @@ export default async function Landing() {
               key={f.title}
               className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
             >
-              <f.Icon className="h-8 w-8 text-amber-500" />
+              <f.Icon className="h-8 w-8 text-brand-500" />
               <h3 className="mt-4 text-lg font-semibold">{f.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-gray-500">
                 {f.body}

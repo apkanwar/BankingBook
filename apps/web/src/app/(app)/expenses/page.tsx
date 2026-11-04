@@ -70,14 +70,14 @@ function Section({
               <tr
                 key={e.id}
                 className={`border-t border-gray-100 ${
-                  selecting && selected.has(e.id) ? "bg-amber-50" : ""
+                  selecting && selected.has(e.id) ? "bg-brand-50" : ""
                 }`}
               >
                 {selecting && (
                   <td className="py-2">
                     <input
                       type="checkbox"
-                      className="accent-amber-500"
+                      className="accent-brand-500"
                       checked={selected.has(e.id)}
                       readOnly
                       onClick={(ev) => onToggle(e.id, ev.shiftKey)}

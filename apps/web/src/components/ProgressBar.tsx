@@ -1,7 +1,7 @@
 export function ProgressBar({
   value,
   max,
-  color = "#f5b301",
+  color = "#0064DE",
   height = 10,
 }: {
   value: number;

@@ -95,7 +95,7 @@ export default function Plans() {
                   />
                   <Text className="flex-1 text-base font-semibold text-gray-900">{plan.name}</Text>
                   {plan.autoPlan ? (
-                    <Text className="rounded-full bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700">
+                    <Text className="rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700">
                       Auto
                     </Text>
                   ) : null}
@@ -103,7 +103,7 @@ export default function Plans() {
                   <Ionicons name="chevron-forward" size={18} color="#d1d5db" />
                 </View>
                 {hasCosts ? (
-                  <ProgressBar pct={pct} color={settled ? '#10B981' : '#f5b301'} />
+                  <ProgressBar pct={pct} color={settled ? '#10B981' : '#0064DE'} />
                 ) : null}
                 <Text className="mt-1 text-xs text-gray-500">
                   {!hasCosts

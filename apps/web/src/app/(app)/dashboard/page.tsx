@@ -107,7 +107,7 @@ export default function Dashboard() {
         <Card
           title="Income"
           action={
-            <Link href="/income" className="text-sm font-medium text-amber-600">
+            <Link href="/income" className="text-sm font-medium text-brand-600">
               Manage →
             </Link>
           }
@@ -133,7 +133,7 @@ export default function Dashboard() {
         <Card
           title="Payment Plans"
           action={
-            <Link href="/plans" className="text-sm font-medium text-amber-600">
+            <Link href="/plans" className="text-sm font-medium text-brand-600">
               Manage →
             </Link>
           }
@@ -163,7 +163,7 @@ export default function Dashboard() {
                       <ProgressBar
                         value={paidUpTo}
                         max={totalCost}
-                        color={paidOff ? "#10B981" : "#f5b301"}
+                        color={paidOff ? "#10B981" : "#0064DE"}
                       />
                     </div>
                     <div className="mt-1 text-right text-xs text-gray-400">
@@ -215,7 +215,7 @@ export default function Dashboard() {
       {/* Recent expenses */}
       <Card
         title="Recent Expenses"
-        action={<Link href="/expenses" className="text-sm font-medium text-amber-600">View All →</Link>}
+        action={<Link href="/expenses" className="text-sm font-medium text-brand-600">View All →</Link>}
       >
         {recent.length === 0 ? (
           <Empty>No expenses yet this month.</Empty>
@@ -309,7 +309,7 @@ function SavingsGoalCard() {
         {store.hasMonthOverride && (
           <button
             onClick={() => store.setMonthSavingsOverride(null)}
-            className="font-medium text-amber-600"
+            className="font-medium text-brand-600"
           >
             Reset
           </button>

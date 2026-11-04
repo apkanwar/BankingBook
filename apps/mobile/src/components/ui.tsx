@@ -458,10 +458,10 @@ export function Button({
         : 'bg-white';
   const fg =
     variant === 'primary'
-      ? 'text-brand-dark'
+      ? 'text-white'
       : variant === 'danger'
         ? 'text-white'
-        : 'text-blue-600';
+        : 'text-brand';
   return (
     <Pressable
       onPress={onPress}

@@ -170,7 +170,7 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
             onClick={() => setEditing(true)}
             title="Edit quick actions"
             aria-label="Edit quick actions"
-            className={`flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 text-gray-400 transition hover:border-amber-400 hover:text-amber-600 ${
+            className={`flex h-14 w-14 items-center justify-center rounded-xl border-2 border-dashed border-gray-200 text-gray-400 transition hover:border-brand-400 hover:text-brand-600 ${
               fired ? "" : "ml-auto"
             }`}
           >

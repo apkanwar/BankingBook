@@ -96,12 +96,12 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
             <div
               key={n.id}
               className={`border-b border-gray-100 px-5 py-4 ${
-                n.read ? "" : "bg-amber-50/50"
+                n.read ? "" : "bg-brand-50/50"
               }`}
             >
               <div className="flex items-start gap-2">
                 {!n.read && (
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-amber-500" />
+                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
                 )}
                 <div className="min-w-0">
                   <div className="text-sm font-medium">{n.title}</div>

@@ -92,7 +92,7 @@ export function ExpenseModal({
           <button
             type="button"
             onClick={onSwitchToUpload}
-            className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm font-medium text-gray-600 hover:border-amber-400 hover:bg-amber-50/40"
+            className="flex w-full items-center justify-center gap-2 rounded-lg border border-dashed border-gray-300 px-3 py-2.5 text-sm font-medium text-gray-600 hover:border-brand-400 hover:bg-brand-50/40"
           >
             <FileUp className="h-4 w-4" />
             Import from a bank file (CSV / OFX)
@@ -107,7 +107,7 @@ export function ExpenseModal({
                 type="button"
                 onClick={() => setType(t.value)}
                 className={`flex-1 rounded-lg border px-3 py-2 text-sm ${type === t.value
-                    ? "border-amber-400 bg-amber-50 text-amber-700"
+                    ? "border-brand-400 bg-brand-50 text-brand-700"
                     : "border-gray-200 text-gray-600"
                   }`}
               >
@@ -208,7 +208,7 @@ export function ExpenseModal({
           </button>
           <button
             type="submit"
-            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-brand-dark hover:brightness-95"
+            className="rounded-lg bg-brand px-4 py-2 text-sm font-semibold text-white hover:brightness-95"
           >
             {isEdit ? "Save Changes" : "Add Expense"}
           </button>

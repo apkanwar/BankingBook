@@ -127,7 +127,7 @@ export default function Dashboard() {
                       {formatCAD(paidUpTo)} / {formatCAD(totalCost)}
                     </Text>
                   </View>
-                  <ProgressBar pct={pct} color={paidOff ? '#10B981' : '#f5b301'} />
+                  <ProgressBar pct={pct} color={paidOff ? '#10B981' : '#0064DE'} />
                   <Text className="text-right text-xs text-gray-400">
                     {paidOff ? 'Paid off 🎉' : `Remaining ${formatCAD(totalCost - paidUpTo)}`}
                   </Text>

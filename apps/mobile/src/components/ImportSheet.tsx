@@ -271,7 +271,7 @@ export function ImportSheet({
                     <Ionicons
                       name={r.included ? 'checkbox' : 'square-outline'}
                       size={22}
-                      color={r.included ? '#f5b301' : '#d1d5db'}
+                      color={r.included ? '#0064DE' : '#d1d5db'}
                     />
                   </Pressable>
                   <Pressable
@@ -367,7 +367,7 @@ function MappingColRow({
             <Pressable
               key={c}
               onPress={() => onSet(c)}
-              className={`rounded-lg border px-2 py-1 ${value === c ? 'border-brand bg-amber-50' : 'border-gray-200'}`}
+              className={`rounded-lg border px-2 py-1 ${value === c ? 'border-brand bg-brand-50' : 'border-gray-200'}`}
             >
               <Text className="text-xs text-gray-700">{header(c)}</Text>
               <Text className="text-[10px] text-gray-400">{sample(c)}</Text>
@@ -394,9 +394,9 @@ function MappingToggle({
         <Pressable
           key={o.val}
           onPress={() => onPick(o.val)}
-          className={`flex-1 items-center rounded-lg border py-1.5 ${value === o.val ? 'border-brand bg-amber-50' : 'border-gray-200'}`}
+          className={`flex-1 items-center rounded-lg border py-1.5 ${value === o.val ? 'border-brand bg-brand-50' : 'border-gray-200'}`}
         >
-          <Text className={`text-xs ${value === o.val ? 'font-medium text-amber-700' : 'text-gray-600'}`}>
+          <Text className={`text-xs ${value === o.val ? 'font-medium text-brand-700' : 'text-gray-600'}`}>
             {o.label}
           </Text>
         </Pressable>

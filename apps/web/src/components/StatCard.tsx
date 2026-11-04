@@ -20,7 +20,7 @@ export function StatCard({
       : tone === "bad"
         ? "text-red-500"
         : tone === "brand"
-          ? "text-amber-500"
+          ? "text-brand-500"
           : tone === "info"
             ? "text-blue-600"
             : "text-gray-900";

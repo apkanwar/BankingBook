@@ -93,7 +93,7 @@ export function Combobox({
               <button
                 type="button"
                 onClick={() => pick(query.trim())}
-                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm font-medium text-amber-600 hover:bg-amber-50"
+                className="flex w-full items-center gap-2 px-3 py-1.5 text-left text-sm font-medium text-brand-600 hover:bg-brand-50"
               >
                 + Add “{query.trim()}”
               </button>

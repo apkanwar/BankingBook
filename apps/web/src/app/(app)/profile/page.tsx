@@ -306,7 +306,7 @@ function MerchantRules() {
         <button
           type="submit"
           disabled={!match.trim()}
-          className="h-9.5 rounded-lg bg-brand px-4 text-sm font-semibold text-brand-dark hover:brightness-95 disabled:opacity-40"
+          className="h-9.5 rounded-lg bg-brand px-4 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-40"
         >
           Add
         </button>

@@ -139,7 +139,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 hitSlop={8}
                 accessibilityRole="button"
               >
-                <Text className="text-sm font-semibold text-brand">Undo</Text>
+                <Text className="text-sm font-semibold text-brand-300">Undo</Text>
               </Pressable>
             ) : null}
             {(toast.actions ?? []).map((a) => (
@@ -153,7 +153,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 accessibilityRole="button"
               >
                 <Text
-                  className={`text-sm font-semibold ${a.primary ? 'text-brand' : 'text-gray-400'}`}
+                  className={`text-sm font-semibold ${a.primary ? 'text-brand-300' : 'text-gray-400'}`}
                 >
                   {a.label}
                 </Text>

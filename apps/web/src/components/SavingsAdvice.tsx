@@ -8,7 +8,7 @@ import { btnSecondary } from "@/components/Modal";
 const toneClasses = (a: SavingsPlanAdvice) =>
   a.tone === "ahead"
     ? { box: "border-emerald-200 bg-emerald-50", text: "text-emerald-800", icon: "text-emerald-600" }
-    : { box: "border-amber-200 bg-amber-50", text: "text-amber-800", icon: "text-amber-600" };
+    : { box: "border-brand-200 bg-brand-50", text: "text-brand-800", icon: "text-brand-600" };
 
 /** The savings plan, pinned at the top of the Notifications drawer. */
 export function SavingsAdviceCard({
@@ -61,7 +61,7 @@ export function SavingsAdvicePopup({
           <p className="mt-0.5 line-clamp-3 text-sm text-gray-500">{advice.body}</p>
           <button
             onClick={onReview}
-            className="mt-2 text-sm font-medium text-amber-600 hover:text-amber-700"
+            className="mt-2 text-sm font-medium text-brand-600 hover:text-brand-700"
           >
             Review in Notifications →
           </button>

@@ -76,21 +76,21 @@ function SavingsAdviceCard() {
   return (
     <View
       className={`rounded-2xl border p-4 ${
-        ahead ? 'border-emerald-200 bg-emerald-50' : 'border-amber-200 bg-amber-50'
+        ahead ? 'border-emerald-200 bg-emerald-50' : 'border-brand-200 bg-brand-50'
       }`}
     >
       <View className="flex-row items-center gap-2">
-        <Ionicons name="wallet-outline" size={16} color={ahead ? '#059669' : '#d97706'} />
+        <Ionicons name="wallet-outline" size={16} color={ahead ? '#059669' : '#0064DE'} />
         <Text
-          className={`flex-1 text-sm font-semibold ${ahead ? 'text-emerald-800' : 'text-amber-800'}`}
+          className={`flex-1 text-sm font-semibold ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}
         >
           {advice.title}
         </Text>
       </View>
-      <Text className={`mt-1 text-sm ${ahead ? 'text-emerald-800' : 'text-amber-800'}`}>
+      <Text className={`mt-1 text-sm ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}>
         {advice.body}
       </Text>
-      <Text className={`mt-2 text-xs ${ahead ? 'text-emerald-700' : 'text-amber-700'}`}>
+      <Text className={`mt-2 text-xs ${ahead ? 'text-emerald-700' : 'text-brand-700'}`}>
         {advice.currentPercent}% → {advice.suggestedPercent}% savings
       </Text>
       <View className="mt-3">
