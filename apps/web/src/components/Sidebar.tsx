@@ -38,9 +38,11 @@ export function Sidebar() {
             <Link
               key={item.href}
               href={item.href}
-              className={`flex items-center gap-3 rounded-full px-3 py-2 text-sm font-medium transition-colors ${active
-                  ? "bg-brand-50 text-brand-700"
-                  : "text-gray-600 hover:bg-gray-50"
+              // Every link carries a 1px border (transparent when idle) so
+              // the selected one's blue outline doesn't shift the text.
+              className={`flex items-center gap-3 rounded-full border px-3 py-2 text-sm font-medium transition-colors ${active
+                  ? "border-brand bg-brand-50 text-brand-700"
+                  : "border-transparent text-gray-600 hover:bg-brand-100"
                 }`}
             >
               <item.Icon className="h-4 w-4" />

@@ -8,6 +8,7 @@ import { BarChart } from "@/components/charts/BarChart";
 import { CategoryTrendChart } from "@/components/charts/CategoryTrendChart";
 import { Toggle } from "@/components/Toggle";
 import { ExpenseLookup } from "@/components/ExpenseLookup";
+import { Masonry } from "@/components/Masonry";
 import { useStore, categoryColor } from "@/lib/store";
 
 export default function Yearly() {
@@ -85,8 +86,10 @@ export default function Yearly() {
             />
           </div>
 
-          <div className="grid gap-6 lg:grid-cols-2">
-            <Card title="Expenses by Category (Year)">
+          {/* A collage, not rows: each card drops into the shorter column and
+              re-packs as cards grow or shrink (lookup ticks, Full Year View). */}
+          <Masonry>
+            <Card key="category" title="Expenses by Category (Year)">
               {donut.length === 0 ? (
                 <p className="py-6 text-center text-sm text-gray-400">
                   No expenses this year.
@@ -120,7 +123,7 @@ export default function Yearly() {
               )}
             </Card>
 
-            <Card title="Income · Saved · Spent (Year)">
+            <Card key="totals" title="Income · Saved · Spent (Year)">
               <BarChart
                 data={[
                   { label: "Income", value: totals.income, color: "#4F86C6" },
@@ -130,10 +133,8 @@ export default function Yearly() {
                 formatValue={(n) => formatCAD(n)}
               />
             </Card>
-          </div>
 
-          <div className="grid items-start gap-6 lg:grid-cols-2">
-            <Card title="Spending Trends">
+            <Card key="trends" title="Spending Trends">
               {trendSeries.length === 0 ? (
                 <p className="py-6 text-center text-sm text-gray-400">
                   No expenses this year.
@@ -148,44 +149,44 @@ export default function Yearly() {
               )}
             </Card>
 
-            <Card title="Expense Lookup">
+            <Card key="lookup" title="Expense Lookup">
               <ExpenseLookup key={store.year} rows={lookupRows} />
             </Card>
-          </div>
 
-          <Card title="Monthly Breakdown">
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
-                  <th className="pb-2 font-medium">Month</th>
-                  <th className="pb-2 text-right font-medium">Income</th>
-                  <th className="pb-2 text-right font-medium">Saved</th>
-                  <th className="pb-2 text-right font-medium">Spent</th>
-                  {/* Derivative of Saved/Income — not worth a column on phones. */}
-                  <th className="hidden pb-2 text-right font-medium sm:table-cell">Rate</th>
-                </tr>
-              </thead>
-              <tbody>
-                {monthly.map((m) => (
-                  <tr key={m.month} className="border-t border-gray-100">
-                    <td className="py-2 font-medium">{m.month}</td>
-                    <td className="py-2 text-right tabular-nums">
-                      {formatCAD(m.income)}
-                    </td>
-                    <td className="py-2 text-right tabular-nums text-emerald-600">
-                      {formatCAD(m.savings)}
-                    </td>
-                    <td className="py-2 text-right tabular-nums text-red-500">
-                      {formatCAD(m.expenses)}
-                    </td>
-                    <td className="hidden py-2 text-right tabular-nums text-gray-500 sm:table-cell">
-                      {formatPercent(m.income ? (m.savings / m.income) * 100 : 0)}
-                    </td>
+            <Card key="monthly" title="Monthly Breakdown">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
+                    <th className="pb-2 font-medium">Month</th>
+                    <th className="pb-2 text-right font-medium">Income</th>
+                    <th className="pb-2 text-right font-medium">Saved</th>
+                    <th className="pb-2 text-right font-medium">Spent</th>
+                    {/* Derivative of Saved/Income — not worth a column on phones. */}
+                    <th className="hidden pb-2 text-right font-medium sm:table-cell">Rate</th>
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          </Card>
+                </thead>
+                <tbody>
+                  {monthly.map((m) => (
+                    <tr key={m.month} className="border-t border-gray-100">
+                      <td className="py-2 font-medium">{m.month}</td>
+                      <td className="py-2 text-right tabular-nums">
+                        {formatCAD(m.income)}
+                      </td>
+                      <td className="py-2 text-right tabular-nums text-emerald-600">
+                        {formatCAD(m.savings)}
+                      </td>
+                      <td className="py-2 text-right tabular-nums text-red-500">
+                        {formatCAD(m.expenses)}
+                      </td>
+                      <td className="hidden py-2 text-right tabular-nums text-gray-500 sm:table-cell">
+                        {formatPercent(m.income ? (m.savings / m.income) * 100 : 0)}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </Card>
+          </Masonry>
         </>
       )}
     </div>
