@@ -1,10 +1,20 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { Search, X } from "lucide-react";
+import { Bookmark, Search, X } from "lucide-react";
 import { formatCAD } from "@bankingbook/ui";
-import { summarizeDescriptions, lookupByMonth, type LookupRow } from "@bankingbook/core";
-import { inputClass } from "./Modal";
+import {
+  MAX_LOOKUP_PRESETS,
+  summarizeDescriptions,
+  lookupByMonth,
+  presetMatching,
+  type DescriptionSummary,
+  type LookupPreset,
+  type LookupRow,
+} from "@bankingbook/core";
+import { Modal, Field, inputClass, btnPrimary, btnSecondary } from "./Modal";
+import { useConfirm } from "./Confirm";
+import { useStore } from "@/lib/store";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const times = (n: number) => `${n} ${n === 1 ? "time" : "times"}`;
@@ -12,11 +22,19 @@ const times = (n: number) => `${n} ${n === 1 ? "time" : "times"}`;
 /**
  * Search the year's expense descriptions, tick one or more, and see how many
  * times and how much was spent on them, for the full year or per month.
+ * Up to MAX_LOOKUP_PRESETS ticked sets can be saved as named presets (pills
+ * above the search) and reloaded in one tap.
  */
 export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
+  const store = useStore();
+  const confirm = useConfirm();
+  const presets = store.lookupPresets;
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<string[]>([]);
   const [view, setView] = useState<"year" | "month">("year");
+  // The preset last loaded — prefills the save dialog's name.
+  const [loadedId, setLoadedId] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
 
   const all = useMemo(() => summarizeDescriptions(rows), [rows]);
   const byKey = useMemo(() => new Map(all.map((d) => [d.key, d])), [all]);
@@ -24,12 +42,38 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
   // Results only appear while searching; picks stay as chips below.
   const matches = q ? all.filter((d) => d.key.includes(q)) : [];
   const months = useMemo(() => lookupByMonth(rows, selected), [rows, selected]);
-  const picked = selected.map((k) => byKey.get(k)).filter((d) => d !== undefined);
+  // A preset can name expenses with no rows this year; keep them listed (at
+  // zero) rather than silently dropping them, so re-saving doesn't lose them.
+  const presetLabel = (key: string) =>
+    presets.flatMap((p) => p.items).find((i) => i.key === key)?.label ?? key;
+  const picked: DescriptionSummary[] = selected.map(
+    (k) => byKey.get(k) ?? { key: k, label: presetLabel(k), count: 0, total: 0 },
+  );
+  const matched = presetMatching(presets, selected);
+  const loaded = presets.find((p) => p.id === loadedId);
   const totalCount = picked.reduce((s, d) => s + d.count, 0);
   const totalSpent = picked.reduce((s, d) => s + d.total, 0);
 
   function toggle(key: string) {
     setSelected((prev) => (prev.includes(key) ? prev.filter((k) => k !== key) : [...prev, key]));
+  }
+
+  function load(p: LookupPreset) {
+    setSelected(p.items.map((i) => i.key));
+    setLoadedId(p.id);
+    setQuery("");
+  }
+
+  async function remove(p: LookupPreset) {
+    if (
+      await confirm({
+        title: `Delete “${p.name}”?`,
+        message: "This removes the preset. Your expenses aren't affected.",
+      })
+    ) {
+      store.deleteLookupPreset(p.id);
+      if (loadedId === p.id) setLoadedId(null);
+    }
   }
 
   if (all.length === 0) {
@@ -38,10 +82,45 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
 
   return (
     <div className="space-y-3">
+      {presets.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Saved presets">
+          {presets.map((p) => {
+            const active = matched?.id === p.id;
+            return (
+              <span
+                key={p.id}
+                className={`inline-flex items-center rounded-full border text-sm font-medium transition-colors ${
+                  active
+                    ? "border-brand bg-brand-50 text-brand-700"
+                    : "border-gray-200 text-gray-700 hover:bg-brand-100"
+                }`}
+              >
+                <button
+                  type="button"
+                  onClick={() => load(p)}
+                  className="py-1 pl-3 pr-1"
+                  aria-pressed={active}
+                >
+                  {p.name}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => remove(p)}
+                  className="mr-1 rounded-full p-0.5 text-gray-400 hover:bg-brand-200 hover:text-gray-600"
+                  aria-label={`Delete ${p.name} preset`}
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </span>
+            );
+          })}
+        </div>
+      )}
+
       <div className="relative">
-        <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
+        <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
         <input
-          className={`${inputClass} pl-9`}
+          className={`${inputClass} pl-10`}
           placeholder="Search expenses, e.g. McDonald's"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -99,20 +178,33 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
             ))}
             <button
               type="button"
-              onClick={() => setSelected([])}
+              onClick={() => {
+                setSelected([]);
+                setLoadedId(null);
+              }}
               className="ml-1 text-xs font-medium text-gray-400 hover:text-gray-600"
             >
               Clear
             </button>
+            {!matched && (
+              <button
+                type="button"
+                onClick={() => setSaving(true)}
+                className="ml-auto inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium text-brand-600 hover:bg-brand-100"
+              >
+                <Bookmark className="h-3.5 w-3.5" />
+                Save preset
+              </button>
+            )}
           </div>
 
-          <div className="flex rounded-lg bg-gray-100 p-0.5 text-xs font-medium">
+          <div className="flex rounded-full bg-gray-100 p-0.5 text-xs font-medium">
             {(["year", "month"] as const).map((v) => (
               <button
                 key={v}
                 type="button"
                 onClick={() => setView(v)}
-                className={`flex-1 rounded-md py-1.5 ${
+                className={`flex-1 rounded-full py-1.5 ${
                   view === v ? "bg-white text-gray-900 shadow-sm" : "text-gray-500"
                 }`}
               >
@@ -163,6 +255,100 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
           )}
         </>
       )}
+
+      {saving && (
+        <SavePresetModal
+          presets={presets}
+          defaultName={loaded?.name ?? ""}
+          onClose={() => setSaving(false)}
+          onSave={(name, replaceId) => {
+            const result = store.saveLookupPreset({
+              replaceId,
+              name,
+              items: picked.map((d) => ({ key: d.key, label: d.label })),
+            });
+            if (!result.ok) return result.error;
+            setLoadedId(result.preset.id);
+            setSaving(false);
+            return null;
+          }}
+        />
+      )}
     </div>
+  );
+}
+
+/** Name the current ticks and save them as a new preset or over an old one. */
+function SavePresetModal({
+  presets,
+  defaultName,
+  onClose,
+  onSave,
+}: {
+  presets: LookupPreset[];
+  defaultName: string;
+  onClose: () => void;
+  /** Returns an error message, or null when saved. */
+  onSave: (name: string, replaceId?: string) => string | null;
+}) {
+  const [name, setName] = useState(defaultName);
+  const [error, setError] = useState<string | null>(null);
+  const full = presets.length >= MAX_LOOKUP_PRESETS;
+  const save = (replaceId?: string) => setError(onSave(name, replaceId));
+
+  return (
+    <Modal title="Save Preset" onClose={onClose}>
+      <form
+        className="space-y-4"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (!full) save();
+        }}
+      >
+        <Field label="Name">
+          <input
+            className={inputClass}
+            value={name}
+            onChange={(e) => {
+              setName(e.target.value);
+              setError(null);
+            }}
+            placeholder="e.g. Fast Food"
+            autoFocus
+            maxLength={40}
+          />
+        </Field>
+        {error && <p className="text-sm text-red-600">{error}</p>}
+
+        <div>
+          <button type="submit" className={`${btnPrimary} w-full`} disabled={full}>
+            Save as New
+          </button>
+          {full && (
+            <p className="mt-1.5 text-xs text-gray-500">
+              You have {MAX_LOOKUP_PRESETS} presets — replace one below.
+            </p>
+          )}
+        </div>
+
+        {presets.length > 0 && (
+          <div>
+            <div className="mb-2 text-xs font-medium text-gray-500">Or replace</div>
+            <div className="flex flex-wrap gap-2">
+              {presets.map((p) => (
+                <button
+                  key={p.id}
+                  type="button"
+                  onClick={() => save(p.id)}
+                  className={btnSecondary}
+                >
+                  {p.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </form>
+    </Modal>
   );
 }

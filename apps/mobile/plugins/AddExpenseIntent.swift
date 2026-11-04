@@ -13,6 +13,11 @@ private let pendingKey = "siriPendingExpenses"
 // changes: { monthKey: "yyyy-MM", spent, spendableLeft, updatedAt }.
 private let summaryKey = "siriSpendingSummary"
 
+// Written by src/lib/siri-expenses.tsx (SiriLookupMirror) whenever presets or
+// spending change: { year, updatedAt, presets: [{ id, name, total, count }] },
+// where total/count cover Jan 1 through today of `year`.
+private let lookupPresetsKey = "siriLookupPresets"
+
 struct AddExpenseIntent: AppIntent {
   static var title: LocalizedStringResource = "Add Expense"
   static var description = IntentDescription("Log a one-time expense in your budget.")
@@ -253,6 +258,134 @@ struct SpendingSummaryIntent: AppIntent {
   }
 }
 
+// MARK: - Expense Lookup presets
+
+private struct MirroredPreset {
+  let id: String
+  let name: String
+  let total: Double
+  let count: Int
+}
+
+/// The presets the app last mirrored, and the year their totals cover.
+private func mirroredPresets() -> (year: Int, presets: [MirroredPreset])? {
+  guard let dict = UserDefaults.standard.dictionary(forKey: lookupPresetsKey),
+    let year = (dict["year"] as? NSNumber)?.intValue,
+    let list = dict["presets"] as? [[String: Any]]
+  else { return nil }
+  let presets = list.compactMap { p -> MirroredPreset? in
+    guard let id = p["id"] as? String, let name = p["name"] as? String else { return nil }
+    return MirroredPreset(
+      id: id,
+      name: name,
+      total: (p["total"] as? NSNumber)?.doubleValue ?? 0,
+      count: (p["count"] as? NSNumber)?.intValue ?? 0
+    )
+  }
+  return (year, presets)
+}
+
+/// Lowercased letters/digits/single spaces, so "Fast-Food!" matches "fast food".
+private func normalizedPresetName(_ raw: String) -> String {
+  raw.lowercased()
+    .map { $0.isLetter || $0.isNumber ? $0 : " " }
+    .reduce(into: "") { $0.append($1) }
+    .split(separator: " ")
+    .joined(separator: " ")
+}
+
+/// One of the user's Expense Lookup presets, as Siri sees it.
+struct LookupPresetEntity: AppEntity {
+  static var typeDisplayRepresentation: TypeDisplayRepresentation = "Expense Lookup Preset"
+  static var defaultQuery = LookupPresetQuery()
+
+  var id: String
+  var name: String
+
+  var displayRepresentation: DisplayRepresentation {
+    DisplayRepresentation(title: "\(name)")
+  }
+}
+
+struct LookupPresetQuery: EntityStringQuery {
+  private func all() -> [LookupPresetEntity] {
+    (mirroredPresets()?.presets ?? []).map { LookupPresetEntity(id: $0.id, name: $0.name) }
+  }
+
+  func entities(for identifiers: [LookupPresetEntity.ID]) async throws -> [LookupPresetEntity] {
+    all().filter { identifiers.contains($0.id) }
+  }
+
+  func entities(matching string: String) async throws -> [LookupPresetEntity] {
+    let needle = normalizedPresetName(string)
+    guard !needle.isEmpty else { return all() }
+    return all().filter {
+      let name = normalizedPresetName($0.name)
+      return name.contains(needle) || needle.contains(name)
+    }
+  }
+
+  func suggestedEntities() async throws -> [LookupPresetEntity] { all() }
+}
+
+/// "How much have I spent on Fast Food this year" — answers from the totals the
+/// app mirrors into UserDefaults, without launching React Native.
+struct LookupPresetIntent: AppIntent {
+  static var title: LocalizedStringResource = "Check Expense Lookup"
+  static var description = IntentDescription(
+    "Hear how much you've spent this year on one of your Expense Lookup presets.")
+
+  @Parameter(title: "Preset", requestValueDialog: "Which preset?")
+  var preset: LookupPresetEntity
+
+  static var parameterSummary: some ParameterSummary {
+    Summary("How much have I spent on \(\.$preset) this year")
+  }
+
+  func perform() async throws -> some IntentResult & ProvidesDialog {
+    let thisYear = Calendar.current.component(.year, from: Date())
+    guard let mirror = mirroredPresets(), mirror.year == thisYear else {
+      return .result(dialog: "I don't have this year's numbers yet — open the app once to sync.")
+    }
+    guard let match = mirror.presets.first(where: { $0.id == preset.id }) else {
+      return .result(dialog: "I couldn't find that preset — it may have been deleted.")
+    }
+    if match.count == 0 {
+      return .result(dialog: "You haven't spent anything on \(match.name) this year.")
+    }
+    let code = Locale.current.currency?.identifier ?? "USD"
+    let money = match.total.formatted(.currency(code: code))
+    let purchases = match.count == 1 ? "1 purchase" : "\(match.count) purchases"
+    return .result(dialog: "You've spent \(money) on \(match.name) this year, across \(purchases).")
+  }
+}
+
+/// Siri only recognizes a phrase like "…spent on Fast Food…" after the app
+/// tells it the current preset names. Watches UserDefaults (the JS mirror
+/// writes there) and refreshes the App Shortcut parameters when the names
+/// change. Started from SceneDelegate.
+enum SiriLookupPresetSync {
+  @MainActor private static var lastNames: [String]?
+  @MainActor private static var observer: NSObjectProtocol?
+
+  @MainActor static func start() {
+    guard observer == nil else { return }
+    refreshIfNeeded()
+    observer = NotificationCenter.default.addObserver(
+      forName: UserDefaults.didChangeNotification, object: nil, queue: .main
+    ) { _ in
+      Task { @MainActor in refreshIfNeeded() }
+    }
+  }
+
+  @MainActor private static func refreshIfNeeded() {
+    let names = (mirroredPresets()?.presets ?? []).map(\.name)
+    guard names != lastNames else { return }
+    lastNames = names
+    BudgetAppShortcuts.updateAppShortcutParameters()
+  }
+}
+
 struct BudgetAppShortcuts: AppShortcutsProvider {
   static var appShortcuts: [AppShortcut] {
     AppShortcut(
@@ -280,6 +413,18 @@ struct BudgetAppShortcuts: AppShortcutsProvider {
       ],
       shortTitle: "Check Spending",
       systemImageName: "chart.pie"
+    )
+    AppShortcut(
+      intent: LookupPresetIntent(),
+      phrases: [
+        "How much have I spent on \(\.$preset) this year in \(.applicationName)",
+        "How much have I spent on \(\.$preset) in \(.applicationName)",
+        "How much did I spend on \(\.$preset) in \(.applicationName)",
+        "\(.applicationName) spending on \(\.$preset)",
+        "Check my \(\.$preset) spending in \(.applicationName)",
+      ],
+      shortTitle: "Expense Lookup",
+      systemImageName: "magnifyingglass"
     )
   }
 }

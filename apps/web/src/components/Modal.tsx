@@ -78,7 +78,7 @@ export function Field({
 }
 
 export const inputClass =
-  "w-full rounded-lg border border-gray-200 px-3 py-2 text-sm outline-none focus:border-brand-400";
+  "w-full rounded-full border border-gray-200 px-4 py-2 text-sm outline-none focus:border-brand-400";
 
 /* ------------------------------------------------------------------ */
 /* Shared button styles — one palette across the app:                  */

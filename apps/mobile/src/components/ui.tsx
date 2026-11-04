@@ -424,7 +424,7 @@ export function Input({
       ref={ref}
       placeholderTextColor="#9ca3af"
       textAlignVertical="center"
-      className={`rounded-lg border border-gray-200 px-3 py-2.5 text-base text-gray-900 ${className}`}
+      className={`rounded-full border border-gray-200 px-4 py-2.5 text-base text-gray-900 ${className}`}
       style={{ includeFontPadding: false, lineHeight: 16 }}
       onFocus={(e) => {
         registerFocus?.(ref.current);

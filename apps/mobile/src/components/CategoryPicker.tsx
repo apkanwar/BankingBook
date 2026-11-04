@@ -44,7 +44,7 @@ export function CategoryPicker({
 
   return (
     <View>
-      <View className="flex-row items-center gap-2 rounded-lg border border-gray-200 px-3">
+      <View className="flex-row items-center gap-2 rounded-full border border-gray-200 px-4">
         {selectedColor ? (
           <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: selectedColor }} />
         ) : (

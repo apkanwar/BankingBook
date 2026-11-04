@@ -7,7 +7,7 @@ import { ToastProvider } from '@/components/Toast';
 import { QuickActionShortcuts } from '@/lib/quick-action-shortcuts';
 import { NotificationSettingsProvider, ReminderScheduler } from '@/lib/reminders';
 import { SavingsAdviceToast } from '@/lib/savings-advice-toast';
-import { SiriExpenseDrain, SiriSummaryMirror } from '@/lib/siri-expenses';
+import { SiriExpenseDrain, SiriLookupMirror, SiriSummaryMirror } from '@/lib/siri-expenses';
 import { useLayout } from '@/lib/layout';
 import { NATIVE_CLOSE_HEADER } from '@/lib/native-header';
 import { BudgetProvider, useStore } from '@/lib/store';
@@ -48,6 +48,7 @@ export default function AppLayout() {
           <SplashHider />
           <SiriExpenseDrain />
           <SiriSummaryMirror />
+          <SiriLookupMirror />
           <ReminderScheduler />
           <SavingsAdviceToast />
           <QuickActionShortcuts />

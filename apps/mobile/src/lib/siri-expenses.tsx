@@ -1,5 +1,6 @@
 import { useEffect, useRef } from "react";
 import { AppState, Platform, Settings } from "react-native";
+import { presetTotals } from "@bankingbook/core";
 
 import {
   applyMerchantRules,
@@ -8,9 +9,11 @@ import {
 } from "./import-transactions";
 import { useStore } from "./store";
 
-// Must match `pendingKey` / `summaryKey` in plugins/AddExpenseIntent.swift.
+// Must match `pendingKey` / `summaryKey` / `lookupPresetsKey` in
+// plugins/AddExpenseIntent.swift.
 const PENDING_KEY = "siriPendingExpenses";
 const SUMMARY_KEY = "siriSpendingSummary";
+const LOOKUP_PRESETS_KEY = "siriLookupPresets";
 
 /** Entry shape written by the Swift intent (untrusted — validate everything). */
 interface PendingSiriExpense {
@@ -114,6 +117,39 @@ export function SiriSummaryMirror() {
     last.current = snapshot;
     Settings.set({ [SUMMARY_KEY]: { ...currentMonthPulse, updatedAt: Date.now() } });
   }, [loading, currentMonthPulse]);
+
+  return null;
+}
+
+/**
+ * Mirrors each Expense Lookup preset's year-to-date totals (Jan 1 through
+ * today, whatever year the app is showing) into NSUserDefaults so the Siri
+ * "How much have I spent on «preset» this year" intent
+ * (plugins/AddExpenseIntent.swift LookupPresetIntent) can answer without
+ * waking React Native. The preset names also feed Siri's phrase vocabulary
+ * (SiriLookupPresetSync on the Swift side).
+ */
+export function SiriLookupMirror() {
+  const { loading, lookupPresets, expenseRowsInRange } = useStore();
+  const last = useRef("");
+
+  useEffect(() => {
+    if (Platform.OS !== "ios" || loading) return;
+    const today = todayLocal();
+    const year = today.slice(0, 4);
+    const rows = expenseRowsInRange(`${year}-01-01`, today);
+    const presets = lookupPresets.map((p) => ({
+      id: p.id,
+      name: p.name,
+      ...presetTotals(rows, p),
+    }));
+    const snapshot = JSON.stringify({ year, presets });
+    if (snapshot === last.current) return; // skip no-op native writes
+    last.current = snapshot;
+    Settings.set({
+      [LOOKUP_PRESETS_KEY]: { year: Number(year), presets, updatedAt: Date.now() },
+    });
+  }, [loading, lookupPresets, expenseRowsInRange]);
 
   return null;
 }

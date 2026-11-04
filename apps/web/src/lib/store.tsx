@@ -15,6 +15,9 @@ import {
   round2,
   savingsCatchUp as computeCatchUp,
   savingsPlanAdvice,
+  savePreset,
+  deletePreset,
+  parsePresets,
   savingsGoalForYear as resolveYearGoal,
   withPinnedYears,
   smartTargets as computeSmartTargets,
@@ -22,6 +25,9 @@ import {
   toAvatarPreset,
   type CatchUpResult,
   type SavingsPlanAdvice,
+  type LookupPreset,
+  type LookupPresetItem,
+  type SavePresetResult,
   type YearlySavingsGoals,
   type CategoryGoal as EngineGoal,
   type MonthSpend,
@@ -304,6 +310,16 @@ export interface Store {
    *  profile), so add/edit/delete/reorder all go through the one setter. */
   quickActions: QuickAction[];
   setQuickActions: (list: QuickAction[]) => void;
+  /** Expense Lookup presets (max 4, shared across devices via the profile). */
+  lookupPresets: LookupPreset[];
+  /** Save ticks as a new preset, or over `replaceId`. Returns an error
+   *  message instead when the name/items/cap rules reject it. */
+  saveLookupPreset: (input: {
+    replaceId?: string;
+    name: string;
+    items: LookupPresetItem[];
+  }) => SavePresetResult;
+  deleteLookupPreset: (id: string) => void;
 
   /** The savings goal % for the selected year (months without an override). */
   savingsGoal: number;
@@ -427,6 +443,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [yearlyGoals, setYearlyGoals] = useState<YearlySavingsGoals>({});
   const [merchantRules, setMerchantRules] = useState<MerchantRule[]>([]);
   const [quickActions, setQuickActions] = useState<QuickAction[]>([]);
+  const [lookupPresets, setLookupPresets] = useState<LookupPreset[]>([]);
   const [savingsOverrides, setSavingsOverrides] = useState<
     Record<string, number>
   >({});
@@ -490,6 +507,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setYearlyGoals(goals);
         setMerchantRules(raw.profile.merchant_rules);
         setQuickActions(raw.profile.quick_actions as QuickAction[]);
+        setLookupPresets(parsePresets(raw.profile.lookup_presets));
         setNotificationSettings(raw.profile.notification_settings);
         // Number(): numeric columns arrive as strings. 0 is meaningful for
         // both (windowMonths 0 = year to date, a 0% nudge is valid).
@@ -1165,6 +1183,20 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setQuickActions(list);
         if (uoid) pUpdateProfile(supabase, uoid, { quick_actions: list });
       },
+      lookupPresets,
+      saveLookupPreset: (input) => {
+        const result = savePreset(lookupPresets, { ...input, newId: uid() });
+        if (result.ok) {
+          setLookupPresets(result.presets);
+          if (uoid) pUpdateProfile(supabase, uoid, { lookup_presets: result.presets });
+        }
+        return result;
+      },
+      deleteLookupPreset: (id) => {
+        const next = deletePreset(lookupPresets, id);
+        setLookupPresets(next);
+        if (uoid) pUpdateProfile(supabase, uoid, { lookup_presets: next });
+      },
       savingsGoal,
       savingsGoalForYear: goalFor,
       setSavingsGoalForYear: (y, p) => {
@@ -1825,7 +1857,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       },
     };
   }, [
-    supabase, loading, user, merchantRules, quickActions,
+    supabase, loading, user, merchantRules, quickActions, lookupPresets,
     year, month, monthKey, yearToDate, yearlyGoals, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
     targetSettings, categoryGoals, dismissedAdviceKey, notificationSettings,
