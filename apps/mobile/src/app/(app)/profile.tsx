@@ -8,6 +8,8 @@ import { Button, Card, Screen, Sheet } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { MerchantRulesCard } from '@/components/MerchantRulesCard';
+import { NotificationSettingsList } from '@/components/NotificationSettingsList';
+import { SwipeTabs } from '@/components/SwipeTabs';
 import { useAuth } from '@/lib/auth';
 import { useLayout } from '@/lib/layout';
 import { barButton } from '@/lib/native-header';
@@ -84,8 +86,7 @@ function YearlySavingsGoal() {
         <StepButton icon="add" label="Increase goal" onPress={() => set(pct + 5)} />
       </View>
       <Text className="mt-2 text-xs text-gray-400">
-        Applied to {goalYear} months where you haven&apos;t set a custom goal, and the target for{' '}
-        {goalYear}&apos;s savings catch-up.
+        {`Applied to ${goalYear} months where you haven't set a custom goal, and the target for ${goalYear}'s savings catch-up.`}
       </Text>
     </Card>
   );
@@ -160,30 +161,41 @@ export default function Profile() {
         )}
       </View>
 
-      <Card>
-        <View className="items-center gap-2">
-          {user ? <Avatar name={user.avatar} size={72} /> : null}
-          <Text className="text-lg font-semibold text-gray-900">{user?.name ?? '—'}</Text>
-          <Text className="text-sm text-gray-500">{user?.email ?? ''}</Text>
-          <Text className="text-xs text-gray-400">Member since {memberSince}</Text>
+      <SwipeTabs tabs={['About', 'Settings', 'Notifications']}>
+        <View className="gap-4">
+          <Card>
+            <View className="items-center gap-2">
+              {user ? <Avatar name={user.avatar} size={72} /> : null}
+              <Text className="text-lg font-semibold text-gray-900">{user?.name ?? '—'}</Text>
+              <Text className="text-sm text-gray-500">{user?.email ?? ''}</Text>
+              <Text className="text-xs text-gray-400">Member since {memberSince}</Text>
+            </View>
+          </Card>
+
+          <Button title="Sign Out" variant="danger" onPress={signOut} />
+
+          {canDeleteAccount ? (
+            <Pressable
+              onPress={() => setDeleteOpen(true)}
+              hitSlop={8}
+              className="items-center py-2 active:opacity-60"
+            >
+              <Text className="text-sm font-medium text-red-500">Delete Account</Text>
+            </Pressable>
+          ) : null}
         </View>
-      </Card>
 
-      <YearlySavingsGoal />
+        <View className="gap-4">
+          <YearlySavingsGoal />
+          <MerchantRulesCard />
+        </View>
 
-      <MerchantRulesCard />
-
-      <Button title="Sign Out" variant="danger" onPress={signOut} />
-
-      {canDeleteAccount ? (
-        <Pressable
-          onPress={() => setDeleteOpen(true)}
-          hitSlop={8}
-          className="items-center py-2 active:opacity-60"
-        >
-          <Text className="text-sm font-medium text-red-500">Delete Account</Text>
-        </Pressable>
-      ) : null}
+        <View className="gap-4">
+          <Card title="Reminders">
+            <NotificationSettingsList />
+          </Card>
+        </View>
+      </SwipeTabs>
 
       <Sheet
         visible={deleteOpen}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Bell, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
+import { Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ExpenseModal } from "./ExpenseModal";
 import { IncomeModal } from "./IncomeModal";
@@ -85,28 +85,20 @@ export function TopBar() {
   return (
     <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-3 sm:px-8">
       <div className="flex items-center gap-2">
-        <select
+        <PillSelect
+          label={MONTHS[store.month - 1]!}
+          ariaLabel="Month"
           value={store.month}
-          onChange={(e) => store.setMonth(Number(e.target.value))}
-          className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium"
-        >
-          {store.availableMonths.map((mn) => (
-            <option key={mn} value={mn}>
-              {MONTHS[mn - 1]}
-            </option>
-          ))}
-        </select>
-        <select
+          onChange={(v) => store.setMonth(Number(v))}
+          options={store.availableMonths.map((mn) => [mn, MONTHS[mn - 1]!])}
+        />
+        <PillSelect
+          label={String(store.year)}
+          ariaLabel="Year"
           value={store.year}
-          onChange={(e) => store.setYear(Number(e.target.value))}
-          className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium"
-        >
-          {store.availableYears.map((y) => (
-            <option key={y} value={y}>
-              {y}
-            </option>
-          ))}
-        </select>
+          onChange={(v) => store.setYear(Number(v))}
+          options={store.availableYears.map((y) => [y, String(y)])}
+        />
         {/* Steppers are a desktop convenience — phones use the native select
             pickers, and the row doesn't fit all four controls. */}
         <button
@@ -209,5 +201,44 @@ function MenuItem({
       {/* Keyboard hints mean nothing on a phone. */}
       <span className="hidden text-xs text-gray-400 sm:inline">{shortcut}</span>
     </button>
+  );
+}
+
+/**
+ * A native <select> dressed as a pill button. The visible label sizes it to
+ * the current choice, so the arrow sits right after the text instead of out
+ * past the widest option; the select itself sits invisibly on top so it still
+ * opens the native list (same trick as the Expenses sort button).
+ */
+function PillSelect({
+  label,
+  ariaLabel,
+  value,
+  onChange,
+  options,
+}: {
+  label: string;
+  ariaLabel: string;
+  value: number;
+  onChange: (value: string) => void;
+  options: [number, string][];
+}) {
+  return (
+    <label className="relative inline-flex items-center gap-1 rounded-full border border-gray-200 py-1.5 pl-3 pr-2 text-sm font-medium hover:bg-brand-100 focus-within:ring-2 focus-within:ring-brand-200">
+      {label}
+      <ChevronDown className="h-4 w-4 text-gray-400" />
+      <select
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        className="absolute inset-0 cursor-pointer opacity-0"
+        aria-label={ariaLabel}
+      >
+        {options.map(([v, text]) => (
+          <option key={v} value={v}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }

@@ -63,6 +63,9 @@ export function savingsPlanAdvice(
   const { catchUp, monthKey, currentPercent, goalPercent, monthIncome, fmt } =
     input;
   if (!catchUp || catchUp.perMonth.length === 0) return null;
+  // No income this year means nothing to save toward — any "rate" the plan
+  // produced (0% everywhere) is noise, not advice.
+  if (catchUp.requiredYearSavings <= 0) return null;
   const nowRow = catchUp.perMonth.find((m) => m.month === monthKey);
   if (!nowRow) return null;
 

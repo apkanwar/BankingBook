@@ -10,8 +10,12 @@ import { Toggle } from "@/components/Toggle";
 import { inputClass, iconDelete } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
 
+const TABS = ["About", "Settings", "Notifications"] as const;
+type Tab = (typeof TABS)[number];
+
 export default function Profile() {
   const { user, setAvatar } = useStore();
+  const [tab, setTab] = useState<Tab>("About");
   const memberSince = user
     ? new Intl.DateTimeFormat("en-CA", {
         month: "long",
@@ -23,67 +27,94 @@ export default function Profile() {
     <div className="mx-auto max-w-3xl space-y-6">
       <h1 className="text-2xl font-bold tracking-tight">Profile</h1>
 
-      <Card>
-        <div className="flex flex-col items-center gap-3 text-center">
-          <Image
-            src={`/profile/${toAvatarPreset(user?.avatar)}.png`}
-            alt={user?.name ?? "Profile"}
-            width={72}
-            height={72}
-            className="h-18 w-18 rounded-full"
-          />
-          <div>
-            <div className="text-lg font-semibold">{user?.name ?? "—"}</div>
-            <div className="text-sm text-gray-500">{user?.email ?? ""}</div>
-          </div>
-          <span className="text-xs text-gray-400">Member since {memberSince}</span>
-        </div>
-      </Card>
-
-      <Card title="Profile Picture">
-        <div className="flex flex-wrap gap-4">
-          {AVATAR_PRESETS.map((preset) => {
-            const selected = user?.avatar === preset;
-            return (
-              <button
-                key={preset}
-                onClick={() => setAvatar(preset)}
-                aria-label={`Use ${preset} avatar`}
-                className={`rounded-full border-2 transition ${
-                  selected
-                    ? "border-brand"
-                    : "border-transparent hover:border-gray-200"
-                }`}
-              >
-                <Image
-                  src={`/profile/${preset}.png`}
-                  alt={preset}
-                  width={56}
-                  height={56}
-                  className="h-14 w-14 rounded-full"
-                />
-              </button>
-            );
-          })}
-        </div>
-      </Card>
-
-      <YearlySavingsGoal />
-
-      <NotificationSettingsCard />
-
-      <MerchantRules />
-
-      <div className="flex gap-3">
-        <form action="/auth/signout" method="post">
+      <div
+        role="tablist"
+        aria-label="Profile sections"
+        className="flex gap-1 rounded-full bg-gray-100 p-1"
+      >
+        {TABS.map((t) => (
           <button
-            type="submit"
-            className="rounded-full border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
+            key={t}
+            role="tab"
+            aria-selected={tab === t}
+            onClick={() => setTab(t)}
+            className={`flex-1 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+              tab === t
+                ? "bg-white text-brand-700 shadow-sm"
+                : "text-gray-600 hover:bg-brand-100"
+            }`}
           >
-            Sign Out
+            {t}
           </button>
-        </form>
+        ))}
       </div>
+
+      {tab === "About" && (
+        <>
+          <Card>
+            <div className="flex flex-col items-center gap-3 text-center">
+              <Image
+                src={`/profile/${toAvatarPreset(user?.avatar)}.png`}
+                alt={user?.name ?? "Profile"}
+                width={72}
+                height={72}
+                className="h-18 w-18 rounded-full"
+              />
+              <div>
+                <div className="text-lg font-semibold">{user?.name ?? "—"}</div>
+                <div className="text-sm text-gray-500">{user?.email ?? ""}</div>
+              </div>
+              <span className="text-xs text-gray-400">Member since {memberSince}</span>
+            </div>
+          </Card>
+
+          <Card title="Profile Picture">
+            <div className="flex flex-wrap gap-4">
+              {AVATAR_PRESETS.map((preset) => {
+                const selected = user?.avatar === preset;
+                return (
+                  <button
+                    key={preset}
+                    onClick={() => setAvatar(preset)}
+                    aria-label={`Use ${preset} avatar`}
+                    className={`rounded-full border-2 transition ${
+                      selected
+                        ? "border-brand"
+                        : "border-transparent hover:border-gray-200"
+                    }`}
+                  >
+                    <Image
+                      src={`/profile/${preset}.png`}
+                      alt={preset}
+                      width={56}
+                      height={56}
+                      className="h-14 w-14 rounded-full"
+                    />
+                  </button>
+                );
+              })}
+            </div>
+          </Card>
+
+          <form action="/auth/signout" method="post">
+            <button
+              type="submit"
+              className="rounded-full border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
+            >
+              Sign Out
+            </button>
+          </form>
+        </>
+      )}
+
+      {tab === "Settings" && (
+        <>
+          <YearlySavingsGoal />
+          <MerchantRules />
+        </>
+      )}
+
+      {tab === "Notifications" && <NotificationSettingsCard />}
     </div>
   );
 }
@@ -151,8 +182,7 @@ function YearlySavingsGoal() {
         </span>
       </div>
       <p className="mt-2 text-xs text-gray-400">
-        Applied to {goalYear} months where you haven&apos;t set a custom goal,
-        and the target for {goalYear}&apos;s savings catch-up.
+        {`Applied to ${goalYear} months where you haven't set a custom goal, and the target for ${goalYear}'s savings catch-up.`}
         {goalYear === store.year &&
           overrideMonths > 0 &&
           ` ${overrideMonths} month${overrideMonths === 1 ? "" : "s"} currently override it.`}
@@ -176,7 +206,7 @@ function NotificationSettingsCard() {
     },
   ];
   return (
-    <Card title="Notifications">
+    <Card title="Reminders">
       <div className="divide-y divide-gray-100">
         {rows.map((r) => (
           <div key={r.key} className="flex items-center justify-between gap-4 py-3 first:pt-0 last:pb-0">

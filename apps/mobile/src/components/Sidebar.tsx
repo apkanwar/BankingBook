@@ -71,8 +71,10 @@ function NavRow({
           alignSelf: 'center',
           alignItems: 'center',
           justifyContent: 'center',
-          borderRadius: 12,
+          borderRadius: 22, // pill, like the expanded rows
           backgroundColor: active ? '#F0F6FD' : 'transparent', // brand-50
+          borderWidth: 1,
+          borderColor: active ? '#0064DE' : 'transparent', // brand
         }}
       >
         {icon}
@@ -83,7 +85,7 @@ function NavRow({
   return (
     <Pressable
       onPress={onPress}
-      className={`flex-row items-center gap-3 rounded-lg px-3 py-2 active:opacity-70 ${active ? 'bg-brand-50' : ''}`}
+      className={`flex-row items-center gap-3 rounded-full border px-3 py-2 active:opacity-70 ${active ? 'border-brand bg-brand-50' : 'border-transparent'}`}
     >
       {icon}
       <Text
