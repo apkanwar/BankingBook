@@ -126,9 +126,9 @@ export default function Yearly() {
             <Card key="totals" title="Income · Saved · Spent (Year)">
               <BarChart
                 data={[
-                  { label: "Income", value: totals.income, color: colors.chart.income },
-                  { label: "Saved", value: totals.savings, color: colors.chart.saved },
-                  { label: "Spent", value: totals.expenses, color: colors.chart.spent },
+                  { label: "Income", value: totals.income, color: colors.income },
+                  { label: "Saved", value: totals.savings, color: colors.saved },
+                  { label: "Spent", value: totals.expenses, color: colors.spent },
                 ]}
                 formatValue={(n) => formatCAD(n)}
               />
@@ -172,10 +172,10 @@ export default function Yearly() {
                       <td className="py-2 text-right tabular-nums">
                         {formatCAD(m.income)}
                       </td>
-                      <td className="py-2 text-right tabular-nums text-emerald-600">
+                      <td className="py-2 text-right tabular-nums text-saved">
                         {formatCAD(m.savings)}
                       </td>
-                      <td className="py-2 text-right tabular-nums text-red-500">
+                      <td className="py-2 text-right tabular-nums text-spent">
                         {formatCAD(m.expenses)}
                       </td>
                       <td className="hidden py-2 text-right tabular-nums text-gray-500 sm:table-cell">

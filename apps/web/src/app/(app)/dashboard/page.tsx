@@ -202,9 +202,9 @@ export default function Dashboard() {
           <Card title="Income · Saved · Spent">
             <BarChart
               data={[
-                { label: "Income", value: income, color: colors.chart.income },
-                { label: "Saved", value: summary.actualSavings, color: colors.chart.saved },
-                { label: "Spent", value: expenses, color: colors.chart.spent },
+                { label: "Income", value: income, color: colors.income },
+                { label: "Saved", value: summary.actualSavings, color: colors.saved },
+                { label: "Spent", value: expenses, color: colors.spent },
               ]}
               formatValue={(n) => formatCAD(n)}
             />
@@ -290,10 +290,10 @@ function SavingsGoalCard() {
           step={5}
           value={store.savingsPercentForMonth}
           onChange={(e) => store.setMonthSavingsOverride(Number(e.target.value))}
-          className="flex-1 accent-emerald-500"
+          className="flex-1 accent-saved"
         />
         {/* min-w (not fixed w) so decimal overrides like 52.27% don't clip. */}
-        <span className="min-w-12 shrink-0 whitespace-nowrap text-right text-xl font-semibold tabular-nums text-emerald-600">
+        <span className="min-w-12 shrink-0 whitespace-nowrap text-right text-xl font-semibold tabular-nums text-saved">
           {Number.isInteger(store.savingsPercentForMonth)
             ? store.savingsPercentForMonth
             : store.savingsPercentForMonth.toFixed(2)}

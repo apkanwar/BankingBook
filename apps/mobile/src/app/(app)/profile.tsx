@@ -83,7 +83,7 @@ function YearlySavingsGoal() {
       </View>
       <View className="flex-row items-center gap-3">
         <StepButton icon="remove" label="Decrease goal" onPress={() => set(pct - 5)} />
-        <Text className="flex-1 text-center text-2xl font-semibold text-emerald-600">{pct}%</Text>
+        <Text className="flex-1 text-center text-2xl font-semibold text-saved">{pct}%</Text>
         <StepButton icon="add" label="Increase goal" onPress={() => set(pct + 5)} />
       </View>
       <Text className="mt-2 text-xs text-gray-400">

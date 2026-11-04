@@ -174,10 +174,10 @@ function YearlySavingsGoal() {
           onChange={(e) =>
             store.setSavingsGoalForYear(goalYear, Number(e.target.value))
           }
-          className="flex-1 accent-emerald-500"
+          className="flex-1 accent-saved"
           aria-label={`${goalYear} savings goal`}
         />
-        <span className="min-w-12 shrink-0 whitespace-nowrap text-right text-xl font-semibold tabular-nums text-emerald-600">
+        <span className="min-w-12 shrink-0 whitespace-nowrap text-right text-xl font-semibold tabular-nums text-saved">
           {Number.isInteger(pct) ? pct : pct.toFixed(2)}%
         </span>
       </div>

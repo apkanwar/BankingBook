@@ -176,7 +176,7 @@ function SavingsControl() {
         >
           <Ionicons name="remove" size={20} color={colors.gray[700]} />
         </Pressable>
-        <Text className="flex-1 text-center text-2xl font-semibold text-emerald-600">{pct}%</Text>
+        <Text className="flex-1 text-center text-2xl font-semibold text-saved">{pct}%</Text>
         <Pressable
           onPress={() => set(pct + 5)}
           className="h-10 w-10 items-center justify-center rounded-full bg-gray-100 active:opacity-70"
