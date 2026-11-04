@@ -200,7 +200,6 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
       store.addDescription(r.description.trim());
       store.addExpense({
         type: "one_time",
-        origin: "import",
         date: r.date,
         category: r.category,
         description: r.description.trim(),
@@ -449,7 +448,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                             onChange={(e) => patch(r.id, { description: e.target.value })}
                           />
                           {r.isCredit && (
-                            <span className="mt-0.5 block text-[10px] font-medium text-emerald-600">
+                            <span className="mt-0.5 block text-3xs font-medium text-emerald-600">
                               Credit / refund — skipped by default
                             </span>
                           )}

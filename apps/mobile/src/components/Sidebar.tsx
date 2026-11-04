@@ -3,6 +3,7 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { router, usePathname, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 import { Avatar } from './Avatar';
 import { Badge } from './ui';
@@ -72,9 +73,9 @@ function NavRow({
           alignItems: 'center',
           justifyContent: 'center',
           borderRadius: 22, // pill, like the expanded rows
-          backgroundColor: active ? '#F0F6FD' : 'transparent', // brand-50
+          backgroundColor: active ? colors.brand[50] : 'transparent',
           borderWidth: 1,
-          borderColor: active ? '#0064DE' : 'transparent', // brand
+          borderColor: active ? colors.brand.DEFAULT : 'transparent',
         }}
       >
         {icon}
@@ -101,7 +102,7 @@ function NavRow({
 }
 
 function NavIcon({ name, active, rail }: { name: IconName; active?: boolean; rail?: boolean }) {
-  return <Ionicons name={name} size={rail ? 22 : 18} color={active ? '#b45309' : '#4b5563'} />;
+  return <Ionicons name={name} size={rail ? 22 : 18} color={active ? colors.brand.DEFAULT : colors.gray[600]} />;
 }
 
 /** Web-style navigation for the iPhone Duo's open screen, in place of the tab
@@ -178,12 +179,12 @@ export function Sidebar() {
                   width: 10,
                   height: 10,
                   borderRadius: 5,
-                  backgroundColor: '#ef4444', // red-500
+                  backgroundColor: colors.negative,
                 }}
               />
             ) : (
               <View className="h-5 min-w-5 items-center justify-center rounded-full bg-red-500 px-1">
-                <Text className="text-[11px] font-bold text-white">{unread}</Text>
+                <Text className="text-2xs font-bold text-white">{unread}</Text>
               </View>
             )
           }

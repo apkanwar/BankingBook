@@ -3,6 +3,7 @@ import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { AVATAR_PRESETS } from '@bankingbook/core';
+import { colors } from '@bankingbook/ui';
 
 import { Button, Card, Screen, Sheet } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
@@ -45,7 +46,7 @@ function StepButton({
       accessibilityLabel={label}
       className={`h-10 w-10 items-center justify-center rounded-lg bg-gray-100 active:opacity-70 ${disabled ? 'opacity-40' : ''}`}
     >
-      <Ionicons name={icon} size={20} color="#374151" />
+      <Ionicons name={icon} size={20} color={colors.gray[700]} />
     </Pressable>
   );
 }

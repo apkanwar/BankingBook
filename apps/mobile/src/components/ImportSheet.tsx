@@ -5,7 +5,7 @@ import * as DocumentPicker from 'expo-document-picker';
 import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import { cacheDirectory, readAsStringAsync, writeAsStringAsync } from 'expo-file-system/legacy';
-import { formatCAD } from '@bankingbook/ui';
+import { colors, formatCAD } from '@bankingbook/ui';
 import { parseScreenshotLines, dedupeScreenshotTxns } from '@bankingbook/core';
 
 import { Button, Input, Sheet } from './ui';
@@ -191,7 +191,6 @@ export function ImportSheet({
         amount: r.amount,
         category: r.category,
         description: r.name,
-        origin: 'import',
       });
     }
     close();
@@ -240,7 +239,7 @@ export function ImportSheet({
         </View>
       ) : status === 'loading' ? (
         <View className="py-8">
-          <ActivityIndicator color="#374151" />
+          <ActivityIndicator color={colors.gray[700]} />
         </View>
       ) : (
         <View className="gap-3">
@@ -251,7 +250,7 @@ export function ImportSheet({
                 className="flex-row items-center justify-between rounded-lg border border-gray-200 bg-gray-50 p-2"
               >
                 <Text className="text-sm font-medium text-gray-600">Wrong columns? Adjust</Text>
-                <Ionicons name={showCols ? 'chevron-up' : 'chevron-down'} size={16} color="#9ca3af" />
+                <Ionicons name={showCols ? 'chevron-up' : 'chevron-down'} size={16} color={colors.gray[400]} />
               </Pressable>
               {showCols ? (
                 <CsvMappingEditor parsed={parsed} mapping={mapping} onChange={applyMapping} />
@@ -271,7 +270,7 @@ export function ImportSheet({
                     <Ionicons
                       name={r.included ? 'checkbox' : 'square-outline'}
                       size={22}
-                      color={r.included ? '#0064DE' : '#d1d5db'}
+                      color={r.included ? colors.brand.DEFAULT : colors.gray[300]}
                     />
                   </Pressable>
                   <Pressable
@@ -294,7 +293,7 @@ export function ImportSheet({
                   <Ionicons
                     name={editingId === r.id ? 'chevron-up' : 'pencil-outline'}
                     size={16}
-                    color="#9ca3af"
+                    color={colors.gray[400]}
                   />
                 </View>
 
@@ -335,9 +334,9 @@ function SourceRow({
       onPress={onPress}
       className={`flex-row items-center gap-3 bg-white px-4 py-3 active:bg-gray-50 ${last ? '' : 'border-b border-gray-100'}`}
     >
-      <Ionicons name={icon} size={20} color="#6b7280" />
+      <Ionicons name={icon} size={20} color={colors.gray[500]} />
       <Text className="flex-1 text-base text-gray-800">{label}</Text>
-      <Ionicons name="chevron-forward" size={16} color="#d1d5db" />
+      <Ionicons name="chevron-forward" size={16} color={colors.gray[300]} />
     </Pressable>
   );
 }
@@ -370,7 +369,7 @@ function MappingColRow({
               className={`rounded-lg border px-2 py-1 ${value === c ? 'border-brand bg-brand-50' : 'border-gray-200'}`}
             >
               <Text className="text-xs text-gray-700">{header(c)}</Text>
-              <Text className="text-[10px] text-gray-400">{sample(c)}</Text>
+              <Text className="text-3xs text-gray-400">{sample(c)}</Text>
             </Pressable>
           ))}
         </View>

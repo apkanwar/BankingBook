@@ -2,6 +2,7 @@ import { useCallback } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 import { Badge, Screen } from '@/components/ui';
 import { AppHeader } from '@/components/AppHeader';
@@ -26,18 +27,18 @@ function MenuCard({
       onPress={onPress}
       className="mb-3 flex-row items-center gap-3 rounded-2xl border border-gray-100 bg-white px-4 py-4 active:opacity-70"
       style={{
-        shadowColor: '#000',
+        shadowColor: colors.black,
         shadowOpacity: 0.04,
         shadowRadius: 8,
         shadowOffset: { width: 0, height: 2 },
         elevation: 2,
       }}
     >
-      <Ionicons name={icon} size={22} color="#111827" />
+      <Ionicons name={icon} size={22} color={colors.gray[900]} />
       <Text className="text-base font-semibold text-gray-900">{label}</Text>
       {badge ? <Badge label={badge} /> : null}
       <View className="flex-1" />
-      <Ionicons name="chevron-forward" size={18} color="#d1d5db" />
+      <Ionicons name="chevron-forward" size={18} color={colors.gray[300]} />
     </Pressable>
   );
 }

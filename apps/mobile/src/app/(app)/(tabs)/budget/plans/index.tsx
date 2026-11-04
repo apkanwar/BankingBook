@@ -2,7 +2,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { planTotals, round2 } from '@bankingbook/core';
-import { formatCAD } from '@bankingbook/ui';
+import { colors, formatCAD } from '@bankingbook/ui';
 
 import { Card, DetailHeader, EmptyText, ProgressBar, Screen } from '@/components/ui';
 import { useStore, categoryColor, type PaymentPlan } from '@/lib/store';
@@ -95,15 +95,15 @@ export default function Plans() {
                   />
                   <Text className="flex-1 text-base font-semibold text-gray-900">{plan.name}</Text>
                   {plan.autoPlan ? (
-                    <Text className="rounded-full bg-brand-50 px-1.5 py-0.5 text-[10px] font-semibold text-brand-700">
+                    <Text className="rounded-full bg-brand-50 px-1.5 py-0.5 text-3xs font-semibold text-brand-700">
                       Auto
                     </Text>
                   ) : null}
                   <Text className="text-sm font-medium text-gray-900">{formatCAD(t.totalCost)}</Text>
-                  <Ionicons name="chevron-forward" size={18} color="#d1d5db" />
+                  <Ionicons name="chevron-forward" size={18} color={colors.gray[300]} />
                 </View>
                 {hasCosts ? (
-                  <ProgressBar pct={pct} color={settled ? '#10B981' : '#0064DE'} />
+                  <ProgressBar pct={pct} color={settled ? colors.positive : colors.brand.DEFAULT} />
                 ) : null}
                 <Text className="mt-1 text-xs text-gray-500">
                   {!hasCosts

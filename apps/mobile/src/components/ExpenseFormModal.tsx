@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { planTotals } from '@bankingbook/core';
+import { colors } from '@bankingbook/ui';
 
 import { Button, Field, Input, Sheet, confirmDelete } from './ui';
 import { CategoryPicker } from './CategoryPicker';
@@ -67,7 +68,7 @@ function PlanSelect({
         <Text className={`text-base ${selected ? 'text-gray-900' : 'text-gray-400'}`}>
           {selected ? selected.name : 'Select a plan'}
         </Text>
-        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color="#9ca3af" />
+        <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.gray[400]} />
       </Pressable>
       {open ? (
         <View className="mt-1 overflow-hidden rounded-lg border border-gray-200">
@@ -85,7 +86,7 @@ function PlanSelect({
                 }`}
               >
                 <Text className="text-sm text-gray-800">{p.name}</Text>
-                {sel ? <Ionicons name="checkmark" size={16} color="#b45309" /> : null}
+                {sel ? <Ionicons name="checkmark" size={16} color={colors.brand.DEFAULT} /> : null}
               </Pressable>
             );
           })}

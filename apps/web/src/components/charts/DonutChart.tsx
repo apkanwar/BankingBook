@@ -63,7 +63,7 @@ export function DonutChart({
             x="50%"
             y="60%"
             textAnchor="middle"
-            className="fill-gray-400 text-[11px] uppercase tracking-wide"
+            className="fill-gray-400 text-2xs uppercase tracking-wide"
           >
             {centerLabel}
           </text>

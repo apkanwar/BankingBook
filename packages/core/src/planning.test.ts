@@ -2,62 +2,26 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   commitmentsForMonth,
-  DEFAULT_TARGET_SETTINGS,
-  evaluateStreak,
+  expectedDiscretionarySpend,
   fitInstallments,
-  nudgedTarget,
-  reconcileTargets,
   savingsCatchUp,
   selectHistoryWindow,
-  smartTargets,
   splitInstallments,
   spreadOverMonths,
-  streakStats,
   trailingBaseline,
-  type CategoryGoal,
   type MonthSpend,
-} from "./targets";
-
-const goal = (over: Partial<CategoryGoal> = {}): CategoryGoal => ({
-  category: "Food",
-  kind: "reduce",
-  minRetainPercent: 60,
-  baselineAmount: 600,
-  baselineMonth: "2026-01",
-  ...over,
-});
-
-/* ---------------- Step A ---------------- */
+} from "./planning";
 
 test("trailingBaseline trims the single highest month at ≥4 observations", () => {
   // One-off $2,000 vet bill must not become next month's budget.
-  const b = trailingBaseline([300, 320, 2000, 280], "trimmed");
+  const b = trailingBaseline([300, 320, 2000, 280]);
   assert.equal(b.amount, 300);
   assert.equal(b.sufficient, true);
 });
 
 test("trailingBaseline with <2 observations is insufficient", () => {
-  assert.equal(trailingBaseline([500], "trimmed").sufficient, false);
-  assert.equal(trailingBaseline([], "mean").sufficient, false);
-});
-
-test("median and mean methods", () => {
-  assert.equal(trailingBaseline([100, 200, 900], "median").amount, 200);
-  assert.equal(trailingBaseline([100, 200, 900], "mean").amount, 400);
-});
-
-test("selectHistoryWindow YTD takes the target month's calendar year", () => {
-  const mk = (month: string): MonthSpend => ({
-    month,
-    byCategory: { Food: 100 },
-    hasActivity: true,
-  });
-  const w = selectHistoryWindow(
-    [mk("2025-11"), mk("2025-12"), mk("2026-01"), mk("2026-02"), mk("2026-03")],
-    "2026-04",
-    0, // WINDOW_YTD
-  );
-  assert.deepEqual(w.map((m) => m.month), ["2026-01", "2026-02", "2026-03"]);
+  assert.equal(trailingBaseline([500]).sufficient, false);
+  assert.equal(trailingBaseline([]).sufficient, false);
 });
 
 test("selectHistoryWindow skips empty months and stays before target", () => {
@@ -74,38 +38,6 @@ test("selectHistoryWindow skips empty months and stays before target", () => {
   );
   assert.deepEqual(w.map((m) => m.month), ["2026-01", "2026-03", "2026-04"]);
 });
-
-/* ---------------- Step B ---------------- */
-
-test("reduce goal nudges 8% off the baseline", () => {
-  // baseline 600 → 552
-  assert.equal(nudgedTarget(600, 0, goal(), 8), 552);
-});
-
-test("compounding-cut regression: 12 compliant months never fall below the ratchet floor", () => {
-  // The user complies perfectly every month, so the moving baseline chases the
-  // target downward. Without the snapshot anchor this compounds ~63%/year.
-  const g = goal(); // snapshot baseline 600, retain 60% → floor 360
-  let baseline = 600;
-  for (let i = 0; i < 12; i++) {
-    const target = nudgedTarget(baseline, 0, g, 8);
-    assert.ok(target >= 360, `month ${i + 1}: ${target} fell below the 360 floor`);
-    baseline = target; // full compliance: next baseline = last target
-  }
-  assert.equal(nudgedTarget(baseline, 0, g, 8), 360);
-});
-
-test("floor is the max of committed, hardFloor, and ratchet", () => {
-  assert.equal(nudgedTarget(600, 580, goal(), 8), 580); // committed wins
-  assert.equal(nudgedTarget(600, 0, goal({ hardFloor: 570 }), 8), 570);
-});
-
-test("hold goals and no goal keep the baseline (floored at committed)", () => {
-  assert.equal(nudgedTarget(600, 0, goal({ kind: "hold" }), 8), 600);
-  assert.equal(nudgedTarget(600, 650, undefined, 8), 650);
-});
-
-/* ---------------- Step C ---------------- */
 
 test("plan payoffs split pro-rata across item categories", () => {
   const c = commitmentsForMonth(
@@ -130,78 +62,6 @@ test("payoff with no priced items books to the plan category", () => {
   ]);
   assert.equal(c["Shopping"], 200);
 });
-
-/* ---------------- Step D ---------------- */
-
-test("headroom becomes an unallocated buffer, never inflated targets", () => {
-  const r = reconcileTargets(
-    [
-      { category: "Food", target: 500, committed: 0, hasGoal: true },
-      { category: "Bills", target: 300, committed: 300, hasGoal: false },
-    ],
-    1000,
-  );
-  assert.equal(r.status, "fits");
-  assert.equal(r.finalTargets["Food"], 500); // NOT inflated to absorb the 200
-  assert.equal(r.unallocated, 200);
-});
-
-test("over-budget squeezes discretionary only, goal categories less", () => {
-  const r = reconcileTargets(
-    [
-      { category: "Food", target: 500, committed: 100, hasGoal: true },
-      { category: "Fun", target: 500, committed: 100, hasGoal: false },
-    ],
-    900, // need to cut 100 from 400+400 discretionary
-  );
-  assert.equal(r.status, "squeezed");
-  // cuts split 1 : 1.5 → Food gives 40, Fun gives 60
-  assert.equal(r.finalTargets["Food"], 460);
-  assert.equal(r.finalTargets["Fun"], 440);
-  // never below committed, and the squeezed total lands exactly on budget
-  assert.equal(r.finalTargets["Food"]! + r.finalTargets["Fun"]!, 900);
-});
-
-test("squeeze never cuts below committed even when one entry caps out", () => {
-  const r = reconcileTargets(
-    [
-      { category: "A", target: 110, committed: 100, hasGoal: false }, // disc 10
-      { category: "B", target: 500, committed: 0, hasGoal: true },
-    ],
-    250, // need to cut 360; A's share exceeds its 10 of room
-  );
-  assert.equal(r.status, "squeezed");
-  assert.equal(r.finalTargets["A"], 100); // capped at committed
-  assert.equal(r.finalTargets["B"], 150); // absorbs the residual
-  assert.equal(r.finalTargets["A"]! + r.finalTargets["B"]!, 250);
-});
-
-test("squeezed totals land on the budget to the cent (penny-drift regression)", () => {
-  // Three equal thirds each round to 33.33 → naive sum 99.99, not 100.00.
-  const r = reconcileTargets(
-    [
-      { category: "A", target: 40, committed: 0, hasGoal: false },
-      { category: "B", target: 40, committed: 0, hasGoal: false },
-      { category: "C", target: 40, committed: 0, hasGoal: false },
-    ],
-    100,
-  );
-  assert.equal(r.status, "squeezed");
-  const total = Object.values(r.finalTargets).reduce((s, v) => s + v, 0);
-  assert.equal(Math.round(total * 100) / 100, 100);
-});
-
-test("commitments beyond the budget report impossible with the shortfall", () => {
-  const r = reconcileTargets(
-    [{ category: "Bills", target: 900, committed: 900, hasGoal: false }],
-    700,
-  );
-  assert.equal(r.status, "impossible");
-  assert.equal(r.shortfall, 200);
-  assert.equal(r.finalTargets["Bills"], 900); // floor at committed, room 0
-});
-
-/* ---------------- Step E ---------------- */
 
 test("catch-up matches the 50%-goal / 25%-January worked example", () => {
   // $5k/mo income, 50% yearly goal; January saved only $1,250 (25%).
@@ -308,48 +168,6 @@ test("being ahead of goal suggests 0%, not negative", () => {
   assert.equal(r.perMonth[0]?.atCeiling, false);
 });
 
-/* ---------------- Step F ---------------- */
-
-test("streak counts consecutive met months and breaks on gaps", () => {
-  assert.equal(
-    evaluateStreak([
-      { month: "2026-05", met: true },
-      { month: "2026-04", met: true },
-      { month: "2026-03", met: false },
-    ]),
-    2,
-  );
-  // a skipped month is not a win
-  assert.equal(
-    evaluateStreak([
-      { month: "2026-05", met: true },
-      { month: "2026-03", met: true },
-    ]),
-    1,
-  );
-  assert.equal(evaluateStreak([{ month: "2026-05", met: false }]), 0);
-});
-
-test("streakStats: current, best, and met counts with a gap", () => {
-  const s = streakStats([
-    { month: "2026-01", met: true },
-    { month: "2026-02", met: true },
-    { month: "2026-03", met: true },
-    // 2026-04 missing — the gap breaks the run
-    { month: "2026-05", met: true },
-    { month: "2026-06", met: false },
-    { month: "2026-07", met: true },
-  ]);
-  assert.equal(s.best, 3); // Jan–Mar
-  assert.equal(s.current, 1); // Jul only (Jun missed)
-  assert.equal(s.met, 5);
-  assert.equal(s.total, 6);
-});
-
-test("streakStats on empty history is all zeros", () => {
-  assert.deepEqual(streakStats([]), { current: 0, best: 0, met: 0, total: 0 });
-});
-
 test("splitInstallments sums to the total to the cent", () => {
   const parts = splitInstallments(1000, 3);
   assert.deepEqual(parts, [333.33, 333.33, 333.34]);
@@ -403,50 +221,35 @@ test("spreadOverMonths falls back to an even split only when nothing has room", 
   assert.deepEqual(r, [306.2, 306.2, 306.2, 306.2, 306.22]);
 });
 
-/* ---------------- composed ---------------- */
-
-test("smartTargets end-to-end: nudge, commitments, reconciliation", () => {
-  const history: MonthSpend[] = [
-    { month: "2026-05", byCategory: { Food: 600, Bills: 400 }, hasActivity: true },
-    { month: "2026-06", byCategory: { Food: 620, Bills: 400 }, hasActivity: true },
-    { month: "2026-07", byCategory: { Food: 580, Bills: 400 }, hasActivity: true },
-  ];
-  const r = smartTargets({
-    targetMonth: "2026-08",
-    history,
-    recurring: [{ category: "Bills", amount: 400 }],
-    planPayoffs: [],
-    income: 4000,
-    savingsPercent: 50,
-    goals: [goal()],
-    settings: DEFAULT_TARGET_SETTINGS,
+test("expectedDiscretionarySpend sums baseline above committed, per category", () => {
+  const mk = (month: string, byCategory: Record<string, number>): MonthSpend => ({
+    month,
+    byCategory,
+    hasActivity: true,
   });
-  assert.equal(r.expenseBudget, 2000);
-  const food = r.targets.find((t) => t.category === "Food")!;
-  const bills = r.targets.find((t) => t.category === "Bills")!;
-  assert.equal(food.baseline, 600);
-  assert.equal(food.finalTarget, 552); // 8% off 600, fits in budget
-  assert.equal(food.room, 552);
-  assert.equal(bills.committed, 400);
-  assert.equal(bills.room, 0); // baseline = committed, nothing discretionary
-  assert.equal(r.status, "fits");
-  assert.equal(r.unallocated, 2000 - 552 - 400);
+  const history = [
+    mk("2026-01", { Food: 400, Bills: 100 }),
+    mk("2026-02", { Food: 600, Bills: 100 }),
+    mk("2026-03", { Food: 500, Bills: 100, Travel: 900 }),
+  ];
+  // Food: baseline 500, nothing committed → 500.
+  // Bills: baseline 100, but a 150 recurring bill already covers it → 0.
+  // Travel: one big month among three (two genuine zeros) → mean 300.
+  const spend = expectedDiscretionarySpend({
+    targetMonth: "2026-04",
+    history,
+    recurring: [{ category: "Bills", amount: 150 }],
+    planPayoffs: [],
+  });
+  assert.equal(spend, 500 + 0 + 300);
 });
 
-test("smartTargets marks new categories as learning", () => {
-  const r = smartTargets({
-    targetMonth: "2026-08",
-    history: [
-      { month: "2026-07", byCategory: { Food: 500 }, hasActivity: true },
-    ],
+test("expectedDiscretionarySpend needs two months of history", () => {
+  const spend = expectedDiscretionarySpend({
+    targetMonth: "2026-02",
+    history: [{ month: "2026-01", byCategory: { Food: 400 }, hasActivity: true }],
     recurring: [],
     planPayoffs: [],
-    income: 4000,
-    savingsPercent: 50,
-    goals: [],
-    settings: DEFAULT_TARGET_SETTINGS,
   });
-  const food = r.targets.find((t) => t.category === "Food")!;
-  assert.equal(food.baseline, null);
-  assert.equal(food.suggested, null);
+  assert.equal(spend, 0);
 });

@@ -4,7 +4,7 @@ import { useSyncExternalStore } from "react";
 import Link from "next/link";
 import { Trash2, ArrowUpRight } from "lucide-react";
 import { planTotals, round2 } from "@bankingbook/core";
-import { formatCAD } from "@bankingbook/ui";
+import { colors, formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Toggle } from "@/components/Toggle";
@@ -227,7 +227,7 @@ function PlanCard({ plan }: { plan: PaymentPlan }) {
           <ProgressBar
             value={paid}
             max={t.totalCost}
-            color={settled ? "#10B981" : "#0064DE"}
+            color={settled ? colors.positive : colors.brand.DEFAULT}
           />
         ) : null}
       </div>

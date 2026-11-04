@@ -1,4 +1,5 @@
 import { router, type NativeStackHeaderItem, type NativeStackHeaderItemButton } from 'expo-router';
+import { colors } from '@bankingbook/ui';
 
 import { roundAvatarSource } from '@/components/Avatar';
 
@@ -18,7 +19,7 @@ export const BARE_NATIVE_HEADER = {
 
 /** The app's dark glass (glass.tsx's DARK_TINT, opaque) for bar buttons: the
  *  prominent style fills the glass with the tint and draws the icon white. */
-const DARK_ITEM = { variant: 'prominent', tintColor: '#1c1c1e' } as const;
+const DARK_ITEM = { variant: 'prominent', tintColor: colors.iosLabel } as const;
 
 type SFSymbolName = Extract<NativeStackHeaderItemButton['icon'], { type: 'sfSymbol' }>['name'];
 

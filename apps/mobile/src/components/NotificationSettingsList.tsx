@@ -1,4 +1,5 @@
 import { Alert, Switch, Text, View } from 'react-native';
+import { colors } from '@bankingbook/ui';
 
 import { ensureNotificationPermission, useNotificationSettings } from '@/lib/reminders';
 
@@ -54,7 +55,7 @@ function ToggleRow({
         <Text className="text-base font-medium text-gray-900">{title}</Text>
         <Text className="mt-0.5 text-sm text-gray-500">{description}</Text>
       </View>
-      <Switch value={value} onValueChange={onChange} trackColor={{ true: '#10B981', false: '#e5e7eb' }} />
+      <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.positive, false: colors.gray[200] }} />
     </View>
   );
 }

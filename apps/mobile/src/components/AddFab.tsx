@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
 import { FloatingActionButton, SmallFloatingActionButton, Host, Icon } from '@expo/ui/jetpack-compose';
+import { colors } from '@bankingbook/ui';
 
 import { ExpenseFormModal } from './ExpenseFormModal';
 import { IncomeFormModal } from './IncomeFormModal';
@@ -18,7 +19,7 @@ function Row({ icon, label, onPress }: { icon: IconName; label: string; onPress:
       onPress={onPress}
       className="flex-row items-center gap-3 rounded-xl px-3 py-3 active:bg-white/10"
     >
-      <Ionicons name={icon} size={18} color="#ffffff" />
+      <Ionicons name={icon} size={18} color={colors.white} />
       <Text className="text-base font-medium text-white">{label}</Text>
     </Pressable>
   );
@@ -57,7 +58,7 @@ export function AddFab() {
             zIndex: 21,
             elevation: 10,
             // Dark like the FAB and the iOS "+" menus.
-            backgroundColor: '#1c1c1e',
+            backgroundColor: colors.iosLabel,
             borderColor: 'rgba(255,255,255,0.12)',
           }}
           className="rounded-2xl border p-1.5 shadow-lg"
@@ -75,7 +76,7 @@ export function AddFab() {
         <Host matchContents>
           <SmallFloatingActionButton onClick={() => setOpen((o) => !o)} containerColor="#1c1c1ed6">
             <FloatingActionButton.Icon>
-              <Icon source={require('../assets/add.xml')} tint="#FFF" size={24} />
+              <Icon source={require('../assets/add.xml')} tint={colors.white} size={24} />
             </FloatingActionButton.Icon>
           </SmallFloatingActionButton>
         </Host>

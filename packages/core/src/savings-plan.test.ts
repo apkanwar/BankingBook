@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { savingsPlanAdvice, type SavingsPlanAdviceInput } from "./savings-plan";
-import type { CatchUpResult } from "./targets";
+import type { CatchUpResult } from "./planning";
 
 const fmt = (n: number) => `$${n.toFixed(2)}`;
 

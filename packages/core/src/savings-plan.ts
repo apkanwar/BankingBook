@@ -8,7 +8,7 @@
  */
 
 import { round2 } from "./calc";
-import type { CatchUpResult } from "./targets";
+import type { CatchUpResult } from "./planning";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",

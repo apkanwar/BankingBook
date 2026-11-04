@@ -3,6 +3,7 @@ import { Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 import { GlassSurface, DARK_TINT } from '@/components/glass';
 import { ExpenseFormModal } from '@/components/ExpenseFormModal';
@@ -20,7 +21,7 @@ function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPr
       onPress={onPress}
       className="flex-row items-center gap-3 rounded-xl px-3 py-3 active:bg-white/10"
     >
-      <Ionicons name={icon} size={18} color="#ffffff" />
+      <Ionicons name={icon} size={18} color={colors.white} />
       <Text className="text-base font-medium text-white">{label}</Text>
     </Pressable>
   );

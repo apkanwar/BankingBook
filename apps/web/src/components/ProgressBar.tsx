@@ -1,7 +1,9 @@
+import { colors } from "@bankingbook/ui";
+
 export function ProgressBar({
   value,
   max,
-  color = "#0064DE",
+  color = colors.brand.DEFAULT,
   height = 10,
 }: {
   value: number;

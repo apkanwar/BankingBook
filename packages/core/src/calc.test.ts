@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { monthSummary, planTotals, categoryBreakdown } from "./calc";
+import { monthSummary, planTotals } from "./calc";
 
 // Reproduces the user's May 2026 spreadsheet exactly.
 test("monthSummary matches the May sheet to the cent", () => {
@@ -64,14 +64,4 @@ test("planTotals settles exactly when payments match costs (float guard)", () =>
   assert.equal(t.totalPaid, 676.57);
   assert.equal(t.totalRemaining, 0);
   assert.ok(t.totalPaid >= t.totalCost, "paid must cover cost");
-});
-
-test("categoryBreakdown sums and ranks by share", () => {
-  const slices = categoryBreakdown([
-    { categoryId: "food", amount: 300 },
-    { categoryId: "food", amount: 241.38 },
-    { categoryId: "travel", amount: 732.89 },
-  ]);
-  assert.equal(slices[0]?.categoryId, "travel");
-  assert.equal(slices[1]?.total, 541.38);
 });

@@ -21,8 +21,6 @@ import { useVerticalBar } from '../../modules/vertical-bar';
 export const SIDEBAR_WIDTH = 240;
 /** Width of the icons-only sidebar used on the open screen in portrait. */
 export const SIDEBAR_RAIL_WIDTH = 76;
-/** Widest a screen's content column gets before it's centered. */
-export const MAX_CONTENT = 1100;
 /** The open-screen "+" button (see SidebarAddButton). */
 export const ADD_BUTTON_SIZE = 48;
 /** Where iOS 27.1 centers the vertical bar's contents (clock, bar buttons, tab

@@ -23,7 +23,7 @@ export function TabBar() {
           <Link
             key={item.href}
             href={item.href}
-            className={`flex flex-col items-center gap-1 py-2 text-[10px] font-medium ${
+            className={`flex flex-col items-center gap-1 py-2 text-3xs font-medium ${
               active ? "text-brand-600" : "text-gray-500 hover:text-gray-700"
             }`}
           >
