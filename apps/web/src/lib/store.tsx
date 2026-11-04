@@ -412,8 +412,8 @@ export interface Store {
    *  it stays pinned in Notifications until applied or cleared). */
   savingsAdviceDismissed: boolean;
   dismissSavingsAdvice: () => void;
-  /** Stop showing the current recommendation anywhere on this device. A
-   *  different recommendation later shows up again. */
+  /** Stop showing the savings plan anywhere on this device for the rest of
+   *  the month; next month's recommendation shows up again. */
   clearSavingsAdvice: () => void;
 }
 
@@ -1071,16 +1071,18 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       monthIncome: incomeForMonth(realMonthKey),
       fmt: formatCAD,
     });
-    // Hidden everywhere when turned off in settings, or when this exact
-    // recommendation was cleared.
+    // Clearing and dismissing apply to the whole month, not one exact
+    // recommendation: as Auto-Plan reschedules or spending lands, the plan can
+    // flip between variants (behind ↔ ahead), and an exact-key match would let
+    // each flip re-surface it. Keys start with the month ("2026-11|30|25").
+    const sameMonth = (key: string | null | undefined) =>
+      !!key && key.split("|")[0] === realMonthKey;
+    // Hidden everywhere when turned off in settings, or cleared this month.
     const savingsAdvice =
-      computedAdvice &&
-      notificationSettings.savingsPlan &&
-      computedAdvice.key !== clearedAdviceKey
+      computedAdvice && notificationSettings.savingsPlan && !sameMonth(clearedAdviceKey)
         ? computedAdvice
         : null;
-    const savingsAdviceDismissed =
-      savingsAdvice !== null && savingsAdvice.key === dismissedAdviceKey;
+    const savingsAdviceDismissed = savingsAdvice !== null && sameMonth(dismissedAdviceKey);
 
     const clearAdvice = () => {
       if (!savingsAdvice) return;

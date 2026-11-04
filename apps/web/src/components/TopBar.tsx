@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, FileUp, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { ExpenseModal } from "./ExpenseModal";
@@ -23,6 +23,10 @@ export function TopBar() {
   const [modal, setModal] = useState<AddModal | null>(null);
   const [showUpload, setShowUpload] = useState(false);
   const [showNotifs, setShowNotifs] = useState(false);
+  // The savings pop-up fades after a few seconds and stays away for the rest
+  // of the visit (stable callback, so store re-renders don't restart its timer).
+  const [popupTimedOut, setPopupTimedOut] = useState(false);
+  const hidePopup = useCallback(() => setPopupTimedOut(true), []);
   const [modKey] = useState(() =>
     typeof navigator !== "undefined" && /Mac|iPhone|iPad/.test(navigator.platform)
       ? "⌘"
@@ -171,12 +175,14 @@ export function TopBar() {
       {showNotifs && <NotificationsDrawer onClose={() => setShowNotifs(false)} />}
       {!store.loading &&
         !showNotifs &&
+        !popupTimedOut &&
         store.savingsAdvice &&
         !store.savingsAdviceDismissed && (
           <SavingsAdvicePopup
             advice={store.savingsAdvice}
             onReview={openNotifs}
             onDismiss={store.dismissSavingsAdvice}
+            onTimeout={hidePopup}
           />
         )}
     </div>

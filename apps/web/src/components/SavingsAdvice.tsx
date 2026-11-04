@@ -1,8 +1,12 @@
 "use client";
 
+import { useEffect } from "react";
 import { PiggyBank, X } from "lucide-react";
 import type { SavingsPlanAdvice } from "@bankingbook/core";
 import { btnSecondary } from "@/components/Modal";
+
+/** How long the pop-up stays up before fading, matching the mobile toast. */
+const POPUP_MS = 5000;
 
 /** Ahead of pace reads as good news; everything else asks for attention. */
 const toneClasses = (a: SavingsPlanAdvice) =>
@@ -54,12 +58,21 @@ export function SavingsAdvicePopup({
   advice,
   onReview,
   onDismiss,
+  onTimeout,
 }: {
   advice: SavingsPlanAdvice;
   onReview: () => void;
   onDismiss: () => void;
+  /** Called after POPUP_MS if neither button was used. */
+  onTimeout: () => void;
 }) {
   const t = toneClasses(advice);
+  // Fades out on its own like the mobile toast. Timing out doesn't count as
+  // seen, so the bell keeps its badge and the plan stays in Notifications.
+  useEffect(() => {
+    const id = setTimeout(onTimeout, POPUP_MS);
+    return () => clearTimeout(id);
+  }, [onTimeout]);
   return (
     <div
       role="status"
