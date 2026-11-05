@@ -5,10 +5,9 @@ import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
 
 const APP_STORE_URL = "https://apps.apple.com/us/app/banking-book/id6783594825";
-// Temporary: Expo's link to the Android APK — v4.0.0, build 35 (expires
-// 2026-12-04). Swap for the Google Play listing once it's published.
-const ANDROID_APK_URL =
-  "https://expo.dev/artifacts/eas/Dp5o9FPHa-fYitd2TouWNLcZy006Ub8CUoJ_bqJlWHM.apk";
+// The Android APK, served from public/ so the link never expires — currently
+// v4.0.0, build 36. Swap for the Google Play listing once it's published.
+const ANDROID_APK_URL = "/BankingBook.apk";
 
 /** The Android robot head (Simple Icons, CC0). */
 function AndroidMark({ className }: { className?: string }) {
@@ -84,6 +83,7 @@ export default async function Landing() {
             </a>
             <a
               href={ANDROID_APK_URL}
+              download
               aria-label="Download for Android"
               title="Download for Android"
               className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white hover:brightness-95"
@@ -149,6 +149,7 @@ export default async function Landing() {
             </a>
             <a
               href={ANDROID_APK_URL}
+              download
               className="flex items-center gap-2 rounded-full border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
             >
               <AndroidMark className="h-5 w-5 text-[#3DDC84]" />
