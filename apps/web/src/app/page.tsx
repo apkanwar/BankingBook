@@ -8,7 +8,7 @@ const APP_STORE_URL = "https://apps.apple.com/us/app/banking-book/id6783594825";
 // Temporary: Expo's link to the Android APK — v4.0.0, build 35 (expires
 // 2026-12-04). Swap for the Google Play listing once it's published.
 const ANDROID_APK_URL =
-  "https://expo.dev/artifacts/eas/KwhpJwm5rteyOwjQY2zqnfBcttkgS6NcEfdQF5Fli50.apk";
+  "https://expo.dev/artifacts/eas/Dp5o9FPHa-fYitd2TouWNLcZy006Ub8CUoJ_bqJlWHM.apk";
 
 /** The Android robot head (Simple Icons, CC0). */
 function AndroidMark({ className }: { className?: string }) {
