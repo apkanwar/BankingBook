@@ -38,6 +38,7 @@
       "./plugins/withSiriAddExpense",
       "./plugins/withPodsDeploymentTarget",
       "./plugins/withSceneDelegate",
+      "./plugins/withAndroidPortrait",
       [
         "expo-quick-actions",
         {
