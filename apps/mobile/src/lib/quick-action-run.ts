@@ -4,7 +4,7 @@
  * particular about how much a "pay off the next plan" action actually pays.
  */
 
-import { activePlanOrder, planAsOf, round2 } from '@bankingbook/core';
+import { payoffPlanNames, planPayoffAllocation } from '@bankingbook/core';
 import { formatCAD } from '@bankingbook/ui';
 
 import { defaultEntryDate } from '@/lib/dates';
@@ -16,20 +16,12 @@ export interface FiredAction {
   undo: () => void;
 }
 
-/** The plan a payoff action targets right now, plus why it can't fire if it can't. */
+/** How a payoff action would split this month's spendable across the plans
+ *  right now — the next plan first, the rest rolling on — and a label for it,
+ *  or why it can't fire. */
 export function payoffTarget(store: Store, spendableLeft: number) {
-  const plan = activePlanOrder(store.plans, store.monthKey)[0] ?? null;
-  const totals = plan ? planAsOf(plan, store.monthKey) : null;
-  const outstanding = totals ? round2(totals.totalCost - totals.paidUpTo) : 0;
-  const amount = round2(Math.min(spendableLeft, outstanding));
-  const blocked = !plan
-    ? 'No plan to pay off yet'
-    : spendableLeft <= 0
-      ? 'Nothing left to spend this month'
-      : outstanding <= 0
-        ? `${plan.name} is already paid off`
-        : null;
-  return { plan, outstanding, amount, blocked };
+  const payoff = planPayoffAllocation(store.plans, store.monthKey, spendableLeft);
+  return { ...payoff, names: payoffPlanNames(payoff.shares) };
 }
 
 export function quickActionLabel(a: QuickAction): string {
@@ -72,13 +64,14 @@ export function runQuickAction(
     };
   }
 
-  const { plan, amount } = payoffTarget(store, spendableLeft);
-  if (!plan || amount <= 0) return null;
-  const planId = plan.id;
-  const planName = plan.name;
-  const id = store.addPlanPayment(planId, { date, amount });
+  const { shares, total, names } = payoffTarget(store, spendableLeft);
+  if (shares.length === 0 || total <= 0) return null;
+  const paid = shares.map(({ plan, amount }) => ({
+    planId: plan.id,
+    id: store.addPlanPayment(plan.id, { date, amount }),
+  }));
   return {
-    message: `Paid ${formatCAD(amount)} to ${planName}`,
-    undo: () => store.deletePlanPayment(planId, id),
+    message: `Paid ${formatCAD(total)} to ${names}`,
+    undo: () => paid.forEach(({ planId, id }) => store.deletePlanPayment(planId, id)),
   };
 }

@@ -9,7 +9,7 @@ import {
   QUICK_ACTION_COLORS,
   QUICK_ACTION_EMOJI,
   QUICK_ACTION_ICONS,
-  activePlanOrder,
+  planPayoffAllocation,
   isEmojiIcon,
   quickActionForeground,
 } from '@bankingbook/core';
@@ -264,7 +264,9 @@ export function QuickActionsSheet({
   };
 
   const actions = store.quickActions;
-  const nextPlan = activePlanOrder(store.plans, store.monthKey)[0] ?? null;
+  // The first plan that still owes something — where a payoff would start.
+  const nextPlan =
+    planPayoffAllocation(store.plans, store.monthKey, Infinity).shares[0]?.plan ?? null;
 
   // Drag-to-reorder. The live indices are mirrored into refs so the callbacks
   // below can stay identity-stable — a PanResponder rebuilt mid-gesture drops
@@ -393,10 +395,11 @@ export function QuickActionsSheet({
         ) : (
           <View className="mb-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
             <Text className="text-xs text-gray-600">
-              Applies this month’s remaining spendable to the next plan due, capped at
-              what it still owes.
+              Applies this month’s remaining spendable to your plans, next due first:
+              each gets up to what it still owes, and anything left over moves on to the
+              next.
               {nextPlan
-                ? ` Right now that’s ${nextPlan.name}.`
+                ? ` Right now it starts with ${nextPlan.name}.`
                 : ' You have no plans with an outstanding balance yet.'}
             </Text>
           </View>

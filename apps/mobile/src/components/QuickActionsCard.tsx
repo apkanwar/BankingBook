@@ -26,11 +26,12 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
   const { showToast } = useToast();
   const [editing, setEditing] = useState(false);
 
-  // The plan a payoff action would land on right now, and what's left on it.
-  const { plan: nextPlan, amount: payoffAmount, blocked: payoffBlocked } = payoffTarget(
-    store,
-    spendableLeft,
-  );
+  // What a payoff action would pay right now, and to which plans.
+  const {
+    total: payoffAmount,
+    names: payoffNames,
+    blocked: payoffBlocked,
+  } = payoffTarget(store, spendableLeft);
 
   const fire = (a: QuickAction) => {
     const fired = runQuickAction(store, a, spendableLeft);
@@ -79,8 +80,8 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
                 }
                 const blocked = item.kind === 'plan_payoff' ? payoffBlocked : null;
                 const label =
-                  item.kind === 'plan_payoff' && !blocked && nextPlan
-                    ? `Pay ${formatCAD(payoffAmount)} to ${nextPlan.name}`
+                  item.kind === 'plan_payoff' && !blocked
+                    ? `Pay ${formatCAD(payoffAmount)} to ${payoffNames}`
                     : (blocked ?? quickActionLabel(item));
                 return (
                   <Pressable

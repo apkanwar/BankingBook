@@ -1,6 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { activePlanOrder, planAsOf, type PlanLike } from "./plans";
+import {
+  activePlanOrder,
+  payoffPlanNames,
+  planAsOf,
+  planPayoffAllocation,
+  type PlanLike,
+} from "./plans";
 import {
   QUICK_ACTION_EMOJI,
   QUICK_ACTION_ICONS,
@@ -108,4 +114,42 @@ test("the icon and emoji grids fill whole rows of six", () => {
 
 test("no emoji collides with a curated icon key", () => {
   for (const e of QUICK_ACTION_EMOJI) assert.equal(isEmojiIcon(e), true);
+});
+
+test("payoff rolls what's left over on to the next plan", () => {
+  const portugal = plan("Portugal", [1000], [["2026-11-02", 600]]);
+  const japan = plan("Japan", [3000], [], "2027-04-01");
+  const r = planPayoffAllocation([japan, portugal], "2026-11", 900);
+  assert.equal(r.blocked, null);
+  assert.deepEqual(
+    r.shares.map((s) => [s.plan.name, s.amount]),
+    [["Portugal", 400], ["Japan", 500]],
+  );
+  assert.equal(r.total, 900);
+  assert.equal(payoffPlanNames(r.shares), "Portugal + Japan");
+});
+
+test("a plan paid off this month doesn't block the plans behind it", () => {
+  const portugal = plan("Portugal", [1000], [["2026-11-02", 1000]]);
+  const japan = plan("Japan", [3000], []);
+  const r = planPayoffAllocation([portugal, japan], "2026-11", 250);
+  assert.deepEqual(r.shares.map((s) => [s.plan.name, s.amount]), [["Japan", 250]]);
+});
+
+test("payoff stops once the money runs out, and says why it can't run", () => {
+  const a = plan("A", [100], []);
+  const b = plan("B", [100], []);
+  const c = plan("C", [100], []);
+  assert.deepEqual(
+    planPayoffAllocation([a, b, c], "2026-11", 150).shares.map((s) => s.amount),
+    [100, 50],
+  );
+  assert.equal(
+    payoffPlanNames(planPayoffAllocation([a, b, c], "2026-11", 300).shares),
+    "A + 2 more",
+  );
+  assert.equal(planPayoffAllocation([a], "2026-11", 0).blocked, "Nothing left to spend this month");
+  assert.equal(planPayoffAllocation([], "2026-11", 50).blocked, "No plan to pay off yet");
+  const done = plan("Done", [100], [["2026-10-01", 100]]);
+  assert.equal(planPayoffAllocation([done], "2026-11", 50).blocked, "All plans are paid off");
 });

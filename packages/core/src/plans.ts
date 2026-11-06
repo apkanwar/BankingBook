@@ -86,3 +86,66 @@ export function activePlanOrder<T extends PlanLike>(
       );
     });
 }
+
+/** One plan's cut of a quick payoff. */
+export interface PayoffShare<T> {
+  plan: T;
+  amount: number;
+}
+
+export interface PlanPayoff<T> {
+  /** Plans paid, in order, each with what it gets. Empty when blocked. */
+  shares: PayoffShare<T>[];
+  total: number;
+  /** Why nothing can be paid right now, or null. */
+  blocked: string | null;
+}
+
+/**
+ * Splits this month's remaining spendable across the plans that still owe
+ * something, in `activePlanOrder`: the next plan gets up to its balance, and
+ * whatever's left rolls on to the one after, and so on. Plans already paid off
+ * are skipped, so a finished plan can't block the plans behind it.
+ */
+export function planPayoffAllocation<T extends PlanLike>(
+  plans: T[],
+  monthKey: string,
+  spendableLeft: number,
+): PlanPayoff<T> {
+  const owing = activePlanOrder(plans, monthKey)
+    .map((plan) => {
+      const { totalCost, paidUpTo } = planAsOf(plan, monthKey);
+      return { plan, outstanding: round2(totalCost - paidUpTo) };
+    })
+    .filter((p) => p.outstanding > 0);
+  const blocked =
+    owing.length === 0
+      ? plans.some((p) => planAsOf(p, monthKey).totalCost > 0)
+        ? "All plans are paid off"
+        : "No plan to pay off yet"
+      : spendableLeft <= 0
+        ? "Nothing left to spend this month"
+        : null;
+  if (blocked) return { shares: [], total: 0, blocked };
+
+  const shares: PayoffShare<T>[] = [];
+  let left = round2(spendableLeft);
+  for (const { plan, outstanding } of owing) {
+    if (left <= 0) break;
+    const amount = round2(Math.min(left, outstanding));
+    shares.push({ plan, amount });
+    left = round2(left - amount);
+  }
+  return {
+    shares,
+    total: round2(shares.reduce((s, x) => s + x.amount, 0)),
+    blocked: null,
+  };
+}
+
+/** "Portugal", "Portugal + Japan", or "Portugal + 2 more". */
+export function payoffPlanNames(shares: PayoffShare<{ name: string }>[]): string {
+  const names = shares.map((s) => s.plan.name);
+  if (names.length <= 2) return names.join(" + ");
+  return `${names[0]} + ${names.length - 1} more`;
+}
