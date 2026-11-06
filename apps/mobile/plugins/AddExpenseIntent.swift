@@ -416,12 +416,16 @@ struct BudgetAppShortcuts: AppShortcutsProvider {
     )
     AppShortcut(
       intent: LookupPresetIntent(),
+      // No "How much did I / have I spent…" phrasings: Siri matched those to
+      // Check Spending's this-month total instead. Everything here leads with
+      // a word that phrase doesn't use.
       phrases: [
-        "How much have I spent on \(\.$preset) this year in \(.applicationName)",
-        "How much have I spent on \(\.$preset) in \(.applicationName)",
-        "How much did I spend on \(\.$preset) in \(.applicationName)",
-        "\(.applicationName) spending on \(\.$preset)",
         "Check my \(\.$preset) spending in \(.applicationName)",
+        "\(.applicationName) spending on \(\.$preset)",
+        "What's my \(\.$preset) spending in \(.applicationName)",
+        "Show my \(\.$preset) spending in \(.applicationName)",
+        "Check \(\.$preset) in \(.applicationName)",
+        "\(.applicationName) \(\.$preset) spending",
       ],
       shortTitle: "Expense Lookup",
       systemImageName: "magnifyingglass"

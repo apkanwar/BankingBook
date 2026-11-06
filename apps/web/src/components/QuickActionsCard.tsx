@@ -4,10 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { Pencil } from "lucide-react";
 import {
   MAX_QUICK_ACTIONS,
-  activePlanOrder,
-  planAsOf,
+  payoffPlanNames,
+  planPayoffAllocation,
   quickActionForeground,
-  round2,
 } from "@bankingbook/core";
 import { formatCAD } from "@bankingbook/ui";
 
@@ -51,20 +50,14 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
     setFired(null);
   }
 
-  // The plan a payoff action would land on right now, and what's left on it.
-  const nextPlan = activePlanOrder(store.plans, store.monthKey)[0] ?? null;
-  const planTotalsAsOf = nextPlan ? planAsOf(nextPlan, store.monthKey) : null;
-  const outstanding = planTotalsAsOf
-    ? round2(planTotalsAsOf.totalCost - planTotalsAsOf.paidUpTo)
-    : 0;
-  const payoffAmount = round2(Math.min(spendableLeft, outstanding));
-  const payoffBlocked = !nextPlan
-    ? "No plan to pay off yet"
-    : spendableLeft <= 0
-      ? "Nothing left to spend this month"
-      : outstanding <= 0
-        ? `${nextPlan.name} is already paid off`
-        : null;
+  // What a payoff action would pay right now: the next plan up to its
+  // balance, with anything left rolling on to the plans after it.
+  const {
+    shares: payoffShares,
+    total: payoffAmount,
+    blocked: payoffBlocked,
+  } = planPayoffAllocation(store.plans, store.monthKey, spendableLeft);
+  const payoffNames = payoffPlanNames(payoffShares);
 
   function fire(a: QuickAction) {
     if (a.kind === "expense") {
@@ -92,15 +85,16 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
       });
       return;
     }
-    if (!nextPlan || payoffAmount <= 0) return;
-    const planId = nextPlan.id;
-    const id = store.addPlanPayment(planId, {
-      date: defaultEntryDate(store.monthKey),
-      amount: payoffAmount,
-    });
+    if (payoffShares.length === 0 || payoffAmount <= 0) return;
+    const date = defaultEntryDate(store.monthKey);
+    const paid = payoffShares.map(({ plan, amount }) => ({
+      planId: plan.id,
+      id: store.addPlanPayment(plan.id, { date, amount }),
+    }));
     flash({
-      message: `Paid ${formatCAD(payoffAmount)} to ${nextPlan.name}`,
-      undo: () => store.deletePlanPayment(planId, id),
+      message: `Paid ${formatCAD(payoffAmount)} to ${payoffNames}`,
+      undo: () =>
+        paid.forEach(({ planId, id }) => store.deletePlanPayment(planId, id)),
     });
   }
 
@@ -125,8 +119,8 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
           {store.quickActions.slice(0, MAX_QUICK_ACTIONS).map((a) => {
             const blocked = a.kind === "plan_payoff" ? payoffBlocked : null;
             const label =
-              a.kind === "plan_payoff" && !blocked && nextPlan
-                ? `Pay ${formatCAD(payoffAmount)} to ${nextPlan.name}`
+              a.kind === "plan_payoff" && !blocked
+                ? `Pay ${formatCAD(payoffAmount)} to ${payoffNames}`
                 : (blocked ?? quickActionLabel(a));
             return (
               <button
