@@ -5,11 +5,12 @@ import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
 
 const APP_STORE_URL = "https://apps.apple.com/us/app/banking-book/id6783594825";
-// The Android APK on Google Drive — a direct-download link (confirm=t skips
-// Drive's virus-scan page). Currently v4.0.0, build 36. Swap for the Google
+// The Android APK on Google Drive — v4.0.0, build 37. Drive's download link
+// rather than its preview page; files this size still stop on Drive's "can't
+// scan for viruses" page with a Download anyway button. Swap for the Google
 // Play listing once it's published.
 const ANDROID_APK_URL =
-  "https://drive.usercontent.google.com/download?id=1rBawcDA9DyAF_2krPfAvnC7-d5oIM6dF&export=download&confirm=t";
+  "https://drive.usercontent.google.com/download?id=1MY75CRzlv928q9zbjXfISzDliWx86rVC&export=download&confirm=t";
 
 /** The Android robot head (Simple Icons, CC0). */
 function AndroidMark({ className }: { className?: string }) {
