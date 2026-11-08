@@ -1,6 +1,6 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Target, Upload, Smartphone } from "lucide-react";
+import { Target, Upload, Smartphone, PiggyBank } from "lucide-react";
 import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
 
@@ -31,6 +31,11 @@ const FEATURES = [
     Icon: Upload,
     title: "Import from Your Bank",
     body: "No bank linking in Canada? No problem. Drop in a CSV or OFX export from Amex, TD, or BMO and BankingBook sorts the dates, amounts, and categories for you.",
+  },
+  {
+    Icon: PiggyBank,
+    title: "TFSA, FHSA & RRSP Room",
+    body: "Track contributions across every account you hold — one-time or recurring — and see your room left before you over-contribute. Plus the savings still sitting idle in chequing.",
   },
   {
     Icon: Smartphone,
@@ -167,7 +172,7 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section className="grid w-full gap-6 pb-24 md:grid-cols-3">
+        <section className="grid w-full gap-6 pb-24 md:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f) => (
             <div
               key={f.title}

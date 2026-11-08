@@ -13,6 +13,7 @@ import { Combobox } from "@/components/Combobox";
 import { Toggle } from "@/components/Toggle";
 import { inputClass, iconDelete } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
+import { RoomSettingsForm } from "@/components/RoomSettingsForm";
 
 const TABS = ["About", "Settings", "Notifications"] as const;
 type Tab = (typeof TABS)[number];
@@ -114,6 +115,12 @@ export default function Profile() {
       {tab === "Settings" && (
         <>
           <YearlySavingsGoal />
+          <Card title="Registered Accounts">
+            <p className="mb-4 text-sm text-gray-500">
+              Used to estimate your TFSA, FHSA and RRSP contribution room on the Investments page.
+            </p>
+            <RoomSettingsForm />
+          </Card>
           <MerchantRules />
         </>
       )}

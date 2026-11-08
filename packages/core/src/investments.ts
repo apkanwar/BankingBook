@@ -1,0 +1,813 @@
+/**
+ * Investments: where the month's savings actually went.
+ *
+ * BankingBook's budget says how much a month saved (see `monthSummary` in
+ * ./calc); this module tracks the accounts that money lands in — TFSA, FHSA,
+ * RRSP, non-registered, mutual funds, savings accounts — as contributions and
+ * withdrawals only. No market values or returns: the app can't know them.
+ *
+ * Shared and pure (no I/O, no clock reads: callers pass `asOf`) so web and
+ * mobile agree on contribution room and on the Unused Money figure:
+ *
+ *   - CRA contribution room for TFSA / FHSA / RRSP, summed across every
+ *     account of the kind, with a projection that includes scheduled
+ *     recurring contributions so an over-contribution is caught before it
+ *     happens.
+ *   - Unused Money: savings the budget recorded in completed months that were
+ *     never moved into an account — usually cash sitting in chequing.
+ *
+ * Room is an ESTIMATE from the published limits and what the user tells us;
+ * CRA My Account is the source of truth.
+ */
+
+import { round2 } from "./calc";
+
+/* ------------------------------------------------------------------ */
+/* Account kinds                                                       */
+/* ------------------------------------------------------------------ */
+
+export const INVESTMENT_KINDS = [
+  "tfsa",
+  "fhsa",
+  "rrsp",
+  "non_registered",
+  "mutual_fund",
+  "savings",
+] as const;
+export type InvestmentKind = (typeof INVESTMENT_KINDS)[number];
+
+/** The kinds CRA caps with contribution room. */
+export const REGISTERED_KINDS = ["tfsa", "fhsa", "rrsp"] as const;
+export type RegisteredKind = (typeof REGISTERED_KINDS)[number];
+
+export interface InvestmentKindInfo {
+  label: string;
+  /** Short label for chips and tight rows. */
+  short: string;
+  registered: boolean;
+  /** One line shown under the picker. */
+  hint: string;
+  /** Hex swatch, shared by both apps. */
+  color: string;
+}
+
+export const INVESTMENT_KIND_INFO: Record<InvestmentKind, InvestmentKindInfo> = {
+  tfsa: {
+    label: "TFSA",
+    short: "TFSA",
+    registered: true,
+    hint: "Tax-Free Savings Account. Withdrawals add room back next January.",
+    color: "#2563EB",
+  },
+  fhsa: {
+    label: "FHSA",
+    short: "FHSA",
+    registered: true,
+    hint: "First Home Savings Account. $8,000 a year, $40,000 lifetime.",
+    color: "#0D9488",
+  },
+  rrsp: {
+    label: "RRSP",
+    short: "RRSP",
+    registered: true,
+    hint: "Registered Retirement Savings Plan. Room comes from last year's income.",
+    color: "#7C3AED",
+  },
+  non_registered: {
+    label: "Non-Registered",
+    short: "NR",
+    registered: false,
+    hint: "A taxable investment account. No contribution limit.",
+    color: "#EA580C",
+  },
+  mutual_fund: {
+    label: "Mutual Funds",
+    short: "Funds",
+    registered: false,
+    hint: "Funds held outside a TFSA, FHSA or RRSP. Funds inside one belong under that account type.",
+    color: "#DB2777",
+  },
+  savings: {
+    label: "Savings Account",
+    short: "Savings",
+    registered: false,
+    hint: "A high-interest or regular savings account.",
+    color: "#16A34A",
+  },
+};
+
+export function isInvestmentKind(k: unknown): k is InvestmentKind {
+  return typeof k === "string" && (INVESTMENT_KINDS as readonly string[]).includes(k);
+}
+export function isRegisteredKind(k: string): k is RegisteredKind {
+  return (REGISTERED_KINDS as readonly string[]).includes(k);
+}
+
+/* ------------------------------------------------------------------ */
+/* CRA limits — check against canada.ca each November.                 */
+/* ------------------------------------------------------------------ */
+
+/** TFSA annual dollar limit by year (program began 2009). */
+export const TFSA_LIMITS: Record<number, number> = {
+  2009: 5000, 2010: 5000, 2011: 5000, 2012: 5000,
+  2013: 5500, 2014: 5500,
+  2015: 10000,
+  2016: 5500, 2017: 5500, 2018: 5500,
+  2019: 6000, 2020: 6000, 2021: 6000, 2022: 6000,
+  2023: 6500,
+  2024: 7000, 2025: 7000, 2026: 7000,
+};
+
+/** RRSP dollar limit by year (the cap on 18% of last year's earned income). */
+export const RRSP_DOLLAR_LIMITS: Record<number, number> = {
+  2020: 27230, 2021: 27830, 2022: 29210, 2023: 30780,
+  2024: 31560, 2025: 32490, 2026: 33810, 2027: 35390,
+};
+
+export const TFSA_FIRST_YEAR = 2009;
+export const FHSA_FIRST_YEAR = 2023;
+export const FHSA_ANNUAL_LIMIT = 8000;
+export const FHSA_CARRY_FORWARD_MAX = 8000;
+export const FHSA_LIFETIME_LIMIT = 40000;
+export const RRSP_EARNED_INCOME_RATE = 0.18;
+/** CRA only charges the RRSP over-contribution tax past this cushion. */
+export const RRSP_OVERCONTRIBUTION_CUSHION = 2000;
+
+/** A year's limit from a table; years past the table carry its last value. */
+function limitFor(table: Record<number, number>, year: number): number {
+  if (table[year] != null) return table[year]!;
+  const years = Object.keys(table).map(Number).sort((a, b) => a - b);
+  if (year < years[0]!) return 0;
+  return table[years[years.length - 1]!]!;
+}
+export const tfsaLimitFor = (year: number) =>
+  year < TFSA_FIRST_YEAR ? 0 : limitFor(TFSA_LIMITS, year);
+export const rrspDollarLimitFor = (year: number) => limitFor(RRSP_DOLLAR_LIMITS, year);
+
+/* ------------------------------------------------------------------ */
+/* Records                                                             */
+/* ------------------------------------------------------------------ */
+
+export interface InvestmentAccount {
+  id: string;
+  name: string;
+  kind: InvestmentKind;
+  institution?: string | null;
+  /** YYYY-MM-DD. For an FHSA this starts its contribution room. */
+  openedOn?: string | null;
+  /** What was in the account when tracking started (not counted as a
+   *  contribution, and never toward room). */
+  openingBalance: number;
+  /** Registered accounts: net contributions made in PAST years, before the
+   *  user tracked them here (contributions minus past-year withdrawals). They
+   *  count against room. This year's go in as dated contributions. */
+  priorContributions: number;
+  archived?: boolean;
+}
+
+export type InvestmentDirection = "contribution" | "withdrawal";
+/** Where a contribution's money came from. Only "income" draws on the
+ *  month's budgeted savings (and so on Unused Money). */
+export type InvestmentSource = "income" | "other";
+
+export interface InvestmentTxn {
+  id: string;
+  accountId: string;
+  /** YYYY-MM-DD */
+  date: string;
+  amount: number;
+  direction: InvestmentDirection;
+  source: InvestmentSource;
+  note?: string | null;
+  /** Set on rows generated from a recurring contribution. */
+  recurringId?: string;
+}
+
+export interface RecurringContribution {
+  id: string;
+  accountId: string;
+  amount: number;
+  /** 1–31; clamped to the month's last day. */
+  day: number;
+  /** YYYY-MM, first month it applies. */
+  startMonth: string;
+  /** YYYY-MM, last month it applies; null = ongoing. */
+  endMonth: string | null;
+  source: InvestmentSource;
+}
+
+/* ------------------------------------------------------------------ */
+/* Month helpers                                                       */
+/* ------------------------------------------------------------------ */
+
+const pad = (n: number) => String(n).padStart(2, "0");
+
+export function nextMonthKey(mk: string): string {
+  const [y, m] = mk.split("-").map(Number);
+  return m === 12 ? `${y! + 1}-01` : `${y}-${pad(m! + 1)}`;
+}
+
+export function daysInMonth(mk: string): number {
+  const [y, m] = mk.split("-").map(Number);
+  return new Date(Date.UTC(y!, m!, 0)).getUTCDate();
+}
+
+/** "2026-02" + 31 → "2026-02-28". */
+export function dateInMonth(mk: string, day: number): string {
+  return `${mk}-${pad(Math.min(Math.max(1, Math.round(day)), daysInMonth(mk)))}`;
+}
+
+const yearOf = (date: string) => Number(date.slice(0, 4));
+
+/* ------------------------------------------------------------------ */
+/* Recurring contributions                                             */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Recurring contributions as dated rows for every month in
+ * [fromMonth, toMonth] (YYYY-MM, inclusive) that each series covers. Row ids
+ * are `${series.id}:${YYYY-MM}`, stable across renders.
+ */
+export function expandRecurring(
+  series: RecurringContribution[],
+  fromMonth: string,
+  toMonth: string,
+): InvestmentTxn[] {
+  const out: InvestmentTxn[] = [];
+  for (const s of series) {
+    if (!(s.amount > 0)) continue;
+    const start = s.startMonth > fromMonth ? s.startMonth : fromMonth;
+    const end = s.endMonth && s.endMonth < toMonth ? s.endMonth : toMonth;
+    for (let mk = start; mk <= end; mk = nextMonthKey(mk)) {
+      out.push({
+        id: `${s.id}:${mk}`,
+        accountId: s.accountId,
+        date: dateInMonth(mk, s.day),
+        amount: s.amount,
+        direction: "contribution",
+        source: s.source,
+        recurringId: s.id,
+      });
+    }
+  }
+  return out.sort((a, b) => a.date.localeCompare(b.date));
+}
+
+/**
+ * Change a recurring contribution from `monthKey` onward: the old series ends
+ * the month before (or is replaced outright when it starts in `monthKey` or
+ * later), and a new one carries the change. Past months keep the old amount.
+ * Returns the series to keep plus the one to insert (null when `patch` stops
+ * the series instead).
+ */
+export function changeRecurringFrom(
+  series: RecurringContribution,
+  monthKey: string,
+  patch: Partial<Omit<RecurringContribution, "id" | "startMonth">> | null,
+  newId: string,
+): { keep: RecurringContribution | null; add: RecurringContribution | null } {
+  const prev = prevMonthKey(monthKey);
+  const keep =
+    series.startMonth >= monthKey ? null : { ...series, endMonth: prev };
+  const add = patch
+    ? {
+        ...series,
+        ...patch,
+        id: newId,
+        startMonth: series.startMonth > monthKey ? series.startMonth : monthKey,
+        endMonth: patch.endMonth !== undefined ? patch.endMonth : series.endMonth,
+      }
+    : null;
+  return { keep, add };
+}
+
+export function prevMonthKey(mk: string): string {
+  const [y, m] = mk.split("-").map(Number);
+  return m === 1 ? `${y! - 1}-12` : `${y}-${pad(m! - 1)}`;
+}
+
+/* ------------------------------------------------------------------ */
+/* Balances                                                            */
+/* ------------------------------------------------------------------ */
+
+export interface AccountBalance {
+  accountId: string;
+  /** Opening balance + contributions − withdrawals dated on or before asOf. */
+  netContributed: number;
+  contributed: number;
+  withdrawn: number;
+  /** Contributions dated after asOf (scheduled recurring, future-dated). */
+  scheduled: number;
+}
+
+export function accountBalances(
+  accounts: InvestmentAccount[],
+  txns: InvestmentTxn[],
+  asOf: string,
+): AccountBalance[] {
+  return accounts.map((a) => {
+    let contributed = 0;
+    let withdrawn = 0;
+    let scheduled = 0;
+    for (const t of txns) {
+      if (t.accountId !== a.id) continue;
+      if (t.date > asOf) {
+        if (t.direction === "contribution") scheduled += t.amount;
+        continue;
+      }
+      if (t.direction === "contribution") contributed += t.amount;
+      else withdrawn += t.amount;
+    }
+    return {
+      accountId: a.id,
+      contributed: round2(contributed),
+      withdrawn: round2(withdrawn),
+      scheduled: round2(scheduled),
+      netContributed: round2(a.openingBalance + contributed - withdrawn),
+    };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Contribution room                                                   */
+/* ------------------------------------------------------------------ */
+
+/** What room estimates need beyond the transactions themselves. Stored as
+ *  jsonb on the profile; see parseInvestmentSettings. */
+export interface InvestmentSettings {
+  birthYear: number | null;
+  /** Year the user became a Canadian resident; null = always. */
+  residentSince: number | null;
+  /** Gross earned income by year ("2025" → 85000), for RRSP room. */
+  rrspEarnedIncome: Record<string, number>;
+  /** Pension adjustment by year (T4 box 52), subtracted from new RRSP room. */
+  rrspPensionAdjustment: Record<string, number>;
+  /** "RRSP deduction limit" for `year` from that year's notice of assessment
+   *  — the starting point later years build on. */
+  rrspDeductionLimit: { year: number; amount: number } | null;
+  /** Manual correction to Unused Money ("I actually have $X more"). */
+  cashAdjustment: number;
+  /** YYYY-MM: Unused Money counts budget savings from this month on. */
+  trackingStartMonth: string | null;
+}
+
+export const DEFAULT_INVESTMENT_SETTINGS: InvestmentSettings = {
+  birthYear: null,
+  residentSince: null,
+  rrspEarnedIncome: {},
+  rrspPensionAdjustment: {},
+  rrspDeductionLimit: null,
+  cashAdjustment: 0,
+  trackingStartMonth: null,
+};
+
+const num = (v: unknown): number | null => {
+  const n = typeof v === "string" ? Number(v) : v;
+  return typeof n === "number" && Number.isFinite(n) ? n : null;
+};
+const yearNum = (v: unknown): number | null => {
+  const n = num(v);
+  return n != null && n >= 1900 && n <= 2200 ? Math.trunc(n) : null;
+};
+const byYear = (v: unknown): Record<string, number> => {
+  const out: Record<string, number> = {};
+  if (v && typeof v === "object")
+    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
+      const n = num(x);
+      if (/^\d{4}$/.test(k) && n != null && n >= 0) out[k] = n;
+    }
+  return out;
+};
+
+/** Validate the profile's jsonb; anything malformed falls back to defaults. */
+export function parseInvestmentSettings(raw: unknown): InvestmentSettings {
+  if (!raw || typeof raw !== "object") return { ...DEFAULT_INVESTMENT_SETTINGS };
+  const r = raw as Record<string, unknown>;
+  const lim = r.rrspDeductionLimit as Record<string, unknown> | null | undefined;
+  const limYear = lim ? yearNum(lim.year) : null;
+  const limAmount = lim ? num(lim.amount) : null;
+  const start = typeof r.trackingStartMonth === "string" && /^\d{4}-\d{2}$/.test(r.trackingStartMonth)
+    ? r.trackingStartMonth
+    : null;
+  return {
+    birthYear: yearNum(r.birthYear),
+    residentSince: yearNum(r.residentSince),
+    rrspEarnedIncome: byYear(r.rrspEarnedIncome),
+    rrspPensionAdjustment: byYear(r.rrspPensionAdjustment),
+    rrspDeductionLimit:
+      limYear != null && limAmount != null && limAmount >= 0
+        ? { year: limYear, amount: limAmount }
+        : null,
+    cashAdjustment: num(r.cashAdjustment) ?? 0,
+    trackingStartMonth: start,
+  };
+}
+
+export interface RoomStatus {
+  kind: RegisteredKind;
+  year: number;
+  /** Room for the year at January 1st; null until the estimate has what it
+   *  needs (see `missing`). */
+  available: number | null;
+  /** Contributions dated in the year, on or before asOf. */
+  contributed: number;
+  /** Contributions dated in the year after asOf (recurring, future-dated). */
+  scheduled: number;
+  /** available − contributed; negative = over-contributed. */
+  left: number | null;
+  /** available − contributed − scheduled. */
+  projectedLeft: number | null;
+  /** > 0 when contributions already exceed room. */
+  overBy: number;
+  /** > 0 when the year's scheduled contributions will exceed room. */
+  projectedOverBy: number;
+  /** FHSA only: lifetime room left after this year's projection. */
+  lifetimeLeft?: number;
+  /** Withdrawals this year (TFSA: room comes back next January). */
+  withdrawnThisYear: number;
+  /** Plain-language reasons the estimate is incomplete. */
+  missing: string[];
+  /** True when the kind has no accounts (the card can hide it). */
+  noAccounts: boolean;
+}
+
+interface Flow {
+  date: string;
+  amount: number;
+  direction: InvestmentDirection;
+}
+
+function flowsFor(kind: RegisteredKind, accounts: InvestmentAccount[], txns: InvestmentTxn[]) {
+  const ids = new Set(accounts.filter((a) => a.kind === kind).map((a) => a.id));
+  const flows: Flow[] = txns.filter((t) => ids.has(t.accountId));
+  const prior = accounts
+    .filter((a) => a.kind === kind)
+    .reduce((s, a) => s + Math.max(0, a.priorContributions || 0), 0);
+  return { flows, prior, count: ids.size };
+}
+
+const sumWhere = (flows: Flow[], f: (x: Flow) => boolean) =>
+  round2(flows.filter(f).reduce((s, x) => s + x.amount, 0));
+
+function finish(
+  kind: RegisteredKind,
+  year: number,
+  available: number | null,
+  flows: Flow[],
+  asOf: string,
+  missing: string[],
+  noAccounts: boolean,
+  extra: Partial<RoomStatus> = {},
+): RoomStatus {
+  const inYear = (x: Flow) => yearOf(x.date) === year;
+  const contributed = sumWhere(flows, (x) => inYear(x) && x.direction === "contribution" && x.date <= asOf);
+  const scheduled = sumWhere(flows, (x) => inYear(x) && x.direction === "contribution" && x.date > asOf);
+  const withdrawnThisYear = sumWhere(flows, (x) => inYear(x) && x.direction === "withdrawal" && x.date <= asOf);
+  const left = available == null ? null : round2(available - contributed);
+  const projectedLeft = available == null ? null : round2(available - contributed - scheduled);
+  return {
+    kind,
+    year,
+    available: available == null ? null : round2(available),
+    contributed,
+    scheduled,
+    left,
+    projectedLeft,
+    overBy: left != null && left < 0 ? round2(-left) : 0,
+    projectedOverBy: projectedLeft != null && projectedLeft < 0 ? round2(-projectedLeft) : 0,
+    withdrawnThisYear,
+    missing,
+    noAccounts,
+    ...extra,
+  };
+}
+
+/**
+ * TFSA room for `year`: every year's limit since the user became eligible
+ * (18, resident, and 2009 or later), less contributions made before the year,
+ * plus withdrawals made before the year (CRA adds those back the following
+ * January 1st). Prior (untracked) contributions count as made before.
+ */
+export function tfsaRoom(
+  settings: Pick<InvestmentSettings, "birthYear" | "residentSince">,
+  accounts: InvestmentAccount[],
+  txns: InvestmentTxn[],
+  year: number,
+  asOf: string,
+): RoomStatus {
+  const { flows, prior, count } = flowsFor("tfsa", accounts, txns);
+  if (settings.birthYear == null)
+    return finish("tfsa", year, null, flows, asOf, ["Add your birth year to estimate TFSA room."], count === 0);
+  const from = Math.max(TFSA_FIRST_YEAR, settings.birthYear + 18, settings.residentSince ?? 0);
+  let cumulative = 0;
+  for (let y = from; y <= year; y++) cumulative += tfsaLimitFor(y);
+  const before = (x: Flow) => yearOf(x.date) < year;
+  const contributedBefore = sumWhere(flows, (x) => before(x) && x.direction === "contribution");
+  const withdrawnBefore = sumWhere(flows, (x) => before(x) && x.direction === "withdrawal");
+  const available = cumulative - prior - contributedBefore + withdrawnBefore;
+  return finish("tfsa", year, available, flows, asOf, [], count === 0);
+}
+
+/**
+ * FHSA room for `year`. Participation starts the year the first FHSA opens:
+ * $8,000 a year, plus up to $8,000 of unused room carried forward, never past
+ * the $40,000 lifetime limit. Withdrawals don't restore room. Prior (untracked)
+ * contributions count as made before `year`.
+ */
+export function fhsaRoom(
+  accounts: InvestmentAccount[],
+  txns: InvestmentTxn[],
+  year: number,
+  asOf: string,
+): RoomStatus {
+  const { flows, prior, count } = flowsFor("fhsa", accounts, txns);
+  const opened = accounts
+    .filter((a) => a.kind === "fhsa")
+    .map((a) => a.openedOn ?? null)
+    .concat(flows.filter((f) => f.direction === "contribution").map((f) => f.date))
+    .filter((d): d is string => !!d)
+    .sort()[0];
+  if (count === 0 || !opened)
+    return finish("fhsa", year, count === 0 ? null : 0, flows, asOf,
+      count === 0 ? [] : ["Add the date your FHSA was opened."], count === 0);
+  const openYear = Math.max(FHSA_FIRST_YEAR, yearOf(opened));
+  if (year < openYear)
+    return finish("fhsa", year, 0, flows, asOf, [], false, { lifetimeLeft: FHSA_LIFETIME_LIMIT });
+
+  const contributedBefore =
+    prior + sumWhere(flows, (x) => yearOf(x.date) < year && x.direction === "contribution");
+  // Participation room accrued in the years before `year`, and what of it is
+  // still unused — at most $8,000 of that carries in.
+  const accruedBefore = FHSA_ANNUAL_LIMIT * (year - openYear);
+  const carry = Math.min(FHSA_CARRY_FORWARD_MAX, Math.max(0, accruedBefore - contributedBefore));
+  const lifetimeRemaining = Math.max(0, FHSA_LIFETIME_LIMIT - contributedBefore);
+  const available = Math.min(FHSA_ANNUAL_LIMIT + carry, lifetimeRemaining);
+  const status = finish("fhsa", year, available, flows, asOf, [], false);
+  return {
+    ...status,
+    lifetimeLeft: round2(Math.max(0, lifetimeRemaining - status.contributed - status.scheduled)),
+  };
+}
+
+/**
+ * RRSP room for `year`, built forward from a notice-of-assessment deduction
+ * limit: each later year adds min(18% × the previous year's earned income,
+ * that year's dollar limit) − the previous year's pension adjustment, and
+ * subtracts the previous year's contributions. Withdrawals never restore
+ * room. A year whose earned income is missing adds no new room and says so.
+ */
+export function rrspRoom(
+  settings: Pick<InvestmentSettings, "rrspEarnedIncome" | "rrspPensionAdjustment" | "rrspDeductionLimit">,
+  accounts: InvestmentAccount[],
+  txns: InvestmentTxn[],
+  year: number,
+  asOf: string,
+): RoomStatus {
+  const { flows, count } = flowsFor("rrsp", accounts, txns);
+  const base = settings.rrspDeductionLimit;
+  if (!base)
+    return finish("rrsp", year, null, flows, asOf,
+      ["Add your RRSP deduction limit from your latest notice of assessment."], count === 0);
+  if (year < base.year)
+    return finish("rrsp", year, null, flows, asOf,
+      [`Your notice of assessment is for ${base.year}; room before then isn't estimated.`], count === 0);
+  const missing: string[] = [];
+  let room = base.amount;
+  for (let y = base.year + 1; y <= year; y++) {
+    const contributedPrev = sumWhere(flows, (x) => yearOf(x.date) === y - 1 && x.direction === "contribution");
+    room -= contributedPrev;
+    const earned = settings.rrspEarnedIncome[String(y - 1)];
+    if (earned == null) {
+      missing.push(`Add your ${y - 1} earned income to add ${y}'s new RRSP room.`);
+      continue;
+    }
+    const pa = settings.rrspPensionAdjustment[String(y - 1)] ?? 0;
+    room += Math.max(0, Math.min(RRSP_EARNED_INCOME_RATE * earned, rrspDollarLimitFor(y)) - pa);
+  }
+  return finish("rrsp", year, room, flows, asOf, missing, count === 0);
+}
+
+/** All three registered kinds for `year`. */
+export function roomStatus(
+  settings: InvestmentSettings,
+  accounts: InvestmentAccount[],
+  txns: InvestmentTxn[],
+  year: number,
+  asOf: string,
+): RoomStatus[] {
+  // Archived accounts stay in: what they took still used up room.
+  return [
+    tfsaRoom(settings, accounts, txns, year, asOf),
+    fhsaRoom(accounts, txns, year, asOf),
+    rrspRoom(settings, accounts, txns, year, asOf),
+  ];
+}
+
+/* ------------------------------------------------------------------ */
+/* Unused Money                                                        */
+/* ------------------------------------------------------------------ */
+
+export interface MonthSaved {
+  /** YYYY-MM */
+  month: string;
+  /** The budget's actualSavings for the month (may be negative). */
+  saved: number;
+}
+
+export interface UnusedMonth {
+  month: string;
+  saved: number;
+  /** Contributions from income dated in the month. */
+  assigned: number;
+  /** Withdrawals dated in the month (the money is back in chequing). */
+  withdrawn: number;
+  /** saved − assigned + withdrawn */
+  unused: number;
+}
+
+export interface UnusedMoney {
+  /** Σ unused over completed months + cashAdjustment. Negative = short. */
+  total: number;
+  /** Completed months from the tracking start, oldest first. */
+  months: UnusedMonth[];
+  cashAdjustment: number;
+  /** The in-progress month, not yet in `total`. */
+  current: {
+    month: string;
+    /** The month's target savings (savings % × income). */
+    planned: number;
+    /** What the budget has saved so far (drops as the month spends). */
+    savedSoFar: number;
+    assigned: number;
+    withdrawn: number;
+    /** planned − assigned: what's still to move once the month ends. */
+    unassigned: number;
+  };
+}
+
+/**
+ * Savings the budget recorded but that never reached an account:
+ *   Σ (month's actualSavings − contributions from income + withdrawals)
+ * over COMPLETED months since `trackingStartMonth`, plus `cashAdjustment`.
+ * Contributions from another source don't touch it. The current month is
+ * reported separately (its savings keep moving until it ends), and a
+ * contribution only counts once its date has passed.
+ */
+export function unusedMoney(input: {
+  /** Completed months' savings; months before trackingStartMonth or not
+   *  before currentMonth are ignored. */
+  months: MonthSaved[];
+  txns: InvestmentTxn[];
+  /** YYYY-MM of the real current month. */
+  currentMonth: string;
+  /** YYYY-MM-DD; contributions after it are scheduled, not made. */
+  asOf: string;
+  current: { planned: number; savedSoFar: number };
+  trackingStartMonth: string | null;
+  cashAdjustment: number;
+}): UnusedMoney {
+  const start = input.trackingStartMonth ?? input.currentMonth;
+  const made = input.txns.filter((t) => t.date <= input.asOf);
+  const assignedIn = (mk: string) =>
+    round2(made.filter((t) => t.direction === "contribution" && t.source === "income" && t.date.startsWith(mk))
+      .reduce((s, t) => s + t.amount, 0));
+  const withdrawnIn = (mk: string) =>
+    round2(made.filter((t) => t.direction === "withdrawal" && t.date.startsWith(mk))
+      .reduce((s, t) => s + t.amount, 0));
+
+  // Every completed month from the start counts, including ones with no
+  // budget activity, so a contribution in a quiet month still shows up.
+  const savedBy = new Map(input.months.map((m) => [m.month, m.saved]));
+  const months: UnusedMonth[] = [];
+  for (let mk = start; mk < input.currentMonth; mk = nextMonthKey(mk)) {
+    const saved = round2(savedBy.get(mk) ?? 0);
+    const assigned = assignedIn(mk);
+    const withdrawn = withdrawnIn(mk);
+    if (saved === 0 && assigned === 0 && withdrawn === 0) continue;
+    months.push({ month: mk, saved, assigned, withdrawn, unused: round2(saved - assigned + withdrawn) });
+  }
+  const total = round2(months.reduce((s, m) => s + m.unused, 0) + input.cashAdjustment);
+  const assigned = start <= input.currentMonth ? assignedIn(input.currentMonth) : 0;
+  const withdrawn = start <= input.currentMonth ? withdrawnIn(input.currentMonth) : 0;
+  return {
+    total,
+    months,
+    cashAdjustment: input.cashAdjustment,
+    current: {
+      month: input.currentMonth,
+      planned: round2(input.current.planned),
+      savedSoFar: round2(input.current.savedSoFar),
+      assigned,
+      withdrawn,
+      unassigned: round2(input.current.planned - assigned),
+    },
+  };
+}
+
+/* ------------------------------------------------------------------ */
+/* Overview: everything the Investments screen shows, in one call      */
+/* ------------------------------------------------------------------ */
+
+export interface InvestmentAlert {
+  kind: RegisteredKind;
+  /** "over": contributions already exceed room. "projected": scheduled
+   *  contributions will, by December. */
+  level: "over" | "projected";
+  amount: number;
+  title: string;
+  body: string;
+}
+
+export interface InvestmentOverview {
+  /** One-time rows plus recurring rows expanded through December. */
+  txns: InvestmentTxn[];
+  balances: AccountBalance[];
+  /** Room for the viewed year. */
+  room: RoomStatus[];
+  unused: UnusedMoney;
+  /** Over-contribution warnings for the real current year. */
+  alerts: InvestmentAlert[];
+}
+
+/** Over-contribution warnings from a year's room. */
+export function roomAlerts(room: RoomStatus[], fmt: (n: number) => string): InvestmentAlert[] {
+  const out: InvestmentAlert[] = [];
+  for (const r of room) {
+    const label = INVESTMENT_KIND_INFO[r.kind].label;
+    if (r.overBy > 0) {
+      const penalty =
+        r.kind === "rrsp"
+          ? `CRA allows a ${fmt(RRSP_OVERCONTRIBUTION_CUSHION)} cushion, then charges 1% a month on the excess.`
+          : "CRA charges 1% a month on the excess until it's withdrawn.";
+      out.push({
+        kind: r.kind,
+        level: "over",
+        amount: r.overBy,
+        title: `${label} Over-Contributed`,
+        body: `You've put ${fmt(r.overBy)} more into your ${label} accounts than your estimated ${r.year} room. ${penalty}`,
+      });
+    } else if (r.projectedOverBy > 0) {
+      out.push({
+        kind: r.kind,
+        level: "projected",
+        amount: r.projectedOverBy,
+        title: `${label} Room Running Out`,
+        body: `Scheduled contributions will put you ${fmt(r.projectedOverBy)} over your estimated ${r.year} ${label} room by December. Lower or stop a recurring contribution to stay under.`,
+      });
+    }
+  }
+  return out;
+}
+
+export function investmentOverview(input: {
+  accounts: InvestmentAccount[];
+  /** One-time contributions and withdrawals. */
+  txns: InvestmentTxn[];
+  recurring: RecurringContribution[];
+  settings: InvestmentSettings;
+  /** The year being viewed (room is shown for it). */
+  year: number;
+  /** Today, YYYY-MM-DD. */
+  today: string;
+  /** The budget's savings for a month (YYYY-MM). */
+  monthSavings: (mk: string) => { planned: number; actual: number };
+  fmt: (n: number) => string;
+}): InvestmentOverview {
+  const todayYear = yearOf(input.today);
+  const currentMonth = input.today.slice(0, 7);
+  const lastYear = Math.max(input.year, todayYear);
+  const firstStart = input.recurring.map((r) => r.startMonth).sort()[0];
+  const recurringRows = firstStart
+    ? expandRecurring(input.recurring, firstStart, `${lastYear}-12`)
+    : [];
+  const txns = [...input.txns, ...recurringRows].sort((a, b) => a.date.localeCompare(b.date));
+
+  const months: MonthSaved[] = [];
+  const start = input.settings.trackingStartMonth;
+  if (start)
+    for (let mk = start; mk < currentMonth; mk = nextMonthKey(mk))
+      months.push({ month: mk, saved: input.monthSavings(mk).actual });
+  const now = input.monthSavings(currentMonth);
+
+  const room = roomStatus(input.settings, input.accounts, txns, input.year, input.today);
+  const currentRoom =
+    input.year === todayYear
+      ? room
+      : roomStatus(input.settings, input.accounts, txns, todayYear, input.today);
+
+  return {
+    txns,
+    balances: accountBalances(input.accounts, txns, input.today),
+    room,
+    unused: unusedMoney({
+      months,
+      txns,
+      currentMonth,
+      asOf: input.today,
+      current: { planned: now.planned, savedSoFar: now.actual },
+      trackingStartMonth: start,
+      cashAdjustment: input.settings.cashAdjustment,
+    }),
+    alerts: roomAlerts(currentRoom, input.fmt),
+  };
+}
