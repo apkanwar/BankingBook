@@ -106,7 +106,7 @@ export default function PlanDetail() {
       <Card title="Trip Dates">
         <p className="mb-3 text-xs text-gray-500">
           Set a date range and the one-time expenses you logged during it count
-          toward this plan’s real cost — no need to re-enter anything. Recurring
+          toward this plan’s real cost - no need to re-enter anything. Recurring
           charges stay off by default; tick any that were part of the trip below.
         </p>
         <div className="flex flex-wrap items-end gap-3">

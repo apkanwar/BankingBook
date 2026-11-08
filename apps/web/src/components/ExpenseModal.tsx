@@ -103,7 +103,7 @@ export function ExpenseModal({
           </div>
           {type === "recurring" && (
             <p className="mt-1.5 text-xs text-gray-400">
-              Recurring — carries into future months.{" "}
+              Recurring - carries into future months.{" "}
               {isEdit ? "Changes apply from this month onward." : ""}
             </p>
           )}

@@ -4,33 +4,40 @@ import { monthSummary } from "./calc";
 import {
   DEFAULT_CONTRIBUTION_LIMITS,
   DEFAULT_INVESTMENT_SETTINGS,
-  latestLimitYear,
-  limitFor,
-  parseContributionLimits,
-  roomAlerts,
-  type ContributionLimits,
-  type RoomStatus,
+  INVESTMENT_KINDS,
+  REGISTERED_KINDS,
+  TFSA_NEEDS_BIRTHDAY,
   accountBalances,
+  birthYearOf,
   changeRecurringFrom,
   dateInMonth,
+  defaultAccountName,
   expandRecurring,
   fhsaRoom,
   investmentOverview,
+  isInvestmentKind,
+  latestLimitYear,
+  limitFor,
+  parseContributionLimits,
   parseInvestmentSettings,
-  rrspRoom,
+  roomAlerts,
+  roomStatus,
   tfsaLimitFor,
   tfsaRoom,
   unusedMoney,
+  unusedMonthsForYear,
+  unusedYears,
+  type ContributionLimits,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
+  type RoomStatus,
 } from "./investments";
 
 const acct = (id: string, kind: InvestmentAccount["kind"], extra: Partial<InvestmentAccount> = {}): InvestmentAccount => ({
   id,
   name: id,
   kind,
-  openingBalance: 0,
   priorContributions: 0,
   ...extra,
 });
@@ -48,7 +55,9 @@ const settings = (extra: Partial<typeof DEFAULT_INVESTMENT_SETTINGS> = {}) => ({
   ...extra,
 });
 
-/* ---- recurring ---- */
+/* ================================================================== */
+/* Recurring contributions                                             */
+/* ================================================================== */
 
 test("recurring contributions expand per month and clamp the day", () => {
   const s: RecurringContribution = {
@@ -81,47 +90,106 @@ test("changing a recurring contribution keeps past months", () => {
   assert.equal(keep!.endMonth, "2026-05");
   assert.equal(add!.startMonth, "2026-06");
   assert.equal(add!.amount, 300);
-  // Stopping: no replacement.
   assert.equal(changeRecurringFrom(s, "2026-06", null, "x").add, null);
-  // A series that starts in the edited month is replaced outright.
   assert.equal(changeRecurringFrom({ ...s, startMonth: "2026-06" }, "2026-06", { amount: 1 }, "x").keep, null);
 });
 
-/* ---- balances ---- */
+test("recurring: a change can set an end month, and a future series moves whole", () => {
+  const s: RecurringContribution = {
+    id: "r", accountId: "a", amount: 500, day: 1, startMonth: "2026-01", endMonth: null, source: "income",
+  };
+  const ended = changeRecurringFrom(s, "2026-06", { amount: 200, endMonth: "2027-06" }, "r2");
+  assert.equal(ended.keep!.endMonth, "2026-05");
+  assert.equal(ended.add!.endMonth, "2027-06");
+  assert.equal(ended.add!.amount, 200);
+  const future = changeRecurringFrom({ ...s, startMonth: "2026-09" }, "2026-06", { amount: 300 }, "r3");
+  assert.equal(future.keep, null);
+  assert.equal(future.add!.startMonth, "2026-09");
+});
 
-test("balances are opening + contributions − withdrawals, scheduled kept apart", () => {
-  const a = acct("a", "savings", { openingBalance: 1000 });
+/* ================================================================== */
+/* Account totals                                                      */
+/* ================================================================== */
+
+test("totals are past-years total + contributions − withdrawals, scheduled kept apart", () => {
+  const a = acct("a", "savings", { priorContributions: 1000 });
   const [b] = accountBalances(
     [a],
     [txn("a", "2026-01-05", 200), txn("a", "2026-02-05", 50, "withdrawal"), txn("a", "2026-12-01", 300)],
     "2026-06-01",
   );
-  assert.equal(b!.netContributed, 1150);
+  assert.equal(b!.totalContributed, 1150);
   assert.equal(b!.scheduled, 300);
 });
 
-/* ---- TFSA ---- */
+test("totals: a future-dated contribution is scheduled, not in the total yet", () => {
+  const [b] = accountBalances(
+    [acct("s", "non_registered", { priorContributions: 500 })],
+    [txn("s", "2026-12-20", 400)],
+    "2026-11-08",
+  );
+  assert.equal(b!.totalContributed, 500);
+  assert.equal(b!.scheduled, 400);
+});
+
+/* ================================================================== */
+/* Account kinds, names, birthday                                      */
+/* ================================================================== */
+
+test("kinds: RRSP is gone; only TFSA and FHSA have room", () => {
+  assert.equal(isInvestmentKind("rrsp"), false);
+  assert.ok(!(INVESTMENT_KINDS as readonly string[]).includes("rrsp"));
+  assert.deepEqual([...REGISTERED_KINDS], ["tfsa", "fhsa"]);
+  assert.equal(isInvestmentKind("savings"), true);
+});
+
+test("an account without a nickname is named after its institution and type", () => {
+  assert.equal(defaultAccountName("Wealthsimple", "tfsa"), "Wealthsimple TFSA");
+  assert.equal(defaultAccountName("  EQ Bank ", "savings"), "EQ Bank Savings Account");
+  assert.equal(defaultAccountName("", "fhsa"), "FHSA");
+  assert.equal(defaultAccountName(null, "non_registered"), "Non-Registered");
+});
+
+test("birthYearOf reads the year from a profile birthday", () => {
+  assert.equal(birthYearOf("1995-04-12"), 1995);
+  assert.equal(birthYearOf(null), null);
+  assert.equal(birthYearOf(""), null);
+  assert.equal(birthYearOf("April 1995"), null);
+  assert.equal(birthYearOf("0001-01-01"), null);
+});
+
+test("room is reported for TFSA and FHSA only", () => {
+  const r = roomStatus(1990, [acct("t", "tfsa"), acct("f", "fhsa", { openedOn: "2025-01-01" })], [], 2026, "2026-06-01");
+  assert.deepEqual(r.map((x) => x.kind), ["tfsa", "fhsa"]);
+});
+
+/* ================================================================== */
+/* TFSA                                                                */
+/* ================================================================== */
 
 test("TFSA: cumulative room since 2009 for someone 18 by then is $109,000 in 2026", () => {
-  const r = tfsaRoom(settings({ birthYear: 1990 }), [acct("a", "tfsa")], [], 2026, "2026-06-01");
+  const r = tfsaRoom(1990, [acct("a", "tfsa")], [], 2026, "2026-06-01");
   assert.equal(r.available, 109000);
 });
 
-test("TFSA: eligibility starts the year you turn 18 or become resident", () => {
-  // Turned 18 in 2020.
-  const r = tfsaRoom(settings({ birthYear: 2002 }), [acct("a", "tfsa")], [], 2026, "2026-06-01");
+test("TFSA: eligibility starts the year you turn 18", () => {
+  const r = tfsaRoom(2002, [acct("a", "tfsa")], [], 2026, "2026-06-01"); // 18 in 2020
   assert.equal(r.available, 6000 * 3 + 6500 + 7000 * 3);
-  // Resident since 2024.
-  const r2 = tfsaRoom(settings({ birthYear: 1980, residentSince: 2024 }), [acct("a", "tfsa")], [], 2026, "2026-06-01");
-  assert.equal(r2.available, 21000);
   assert.equal(tfsaLimitFor(2008), 0);
   assert.equal(tfsaLimitFor(2030), 7000); // carries the latest limit
 });
 
-test("TFSA: room is shared across accounts and counts prior contributions", () => {
+test("TFSA: anyone 18 before 2009 starts in 2009", () => {
+  const room = (birthYear: number) => tfsaRoom(birthYear, [acct("a", "tfsa")], [], 2026, "2026-06-01").available;
+  assert.equal(room(1970), 109000);
+  assert.equal(room(1991), 109000); // 18 in 2009
+  assert.equal(room(1992), 104000); // 18 in 2010
+});
+
+test("TFSA: room is shared across accounts and counts past-years totals", () => {
   const accounts = [acct("a", "tfsa", { priorContributions: 20000 }), acct("b", "tfsa")];
   const r = tfsaRoom(
-    settings({ birthYear: 1990 }),
+    1990,
     accounts,
     [txn("a", "2026-02-01", 1000), txn("b", "2026-03-01", 2000), txn("b", "2026-11-01", 500)],
     2026,
@@ -135,38 +203,67 @@ test("TFSA: room is shared across accounts and counts prior contributions", () =
 });
 
 test("TFSA: a withdrawal comes back the next January, not the same year", () => {
-  const s = settings({ birthYear: 2006 }); // 18 in 2024: 7000 × 3 by 2026
   const accounts = [acct("a", "tfsa")];
   const txns = [txn("a", "2026-01-10", 21000), txn("a", "2026-03-01", 1000, "withdrawal")];
-  const now = tfsaRoom(s, accounts, txns, 2026, "2026-06-01");
+  const now = tfsaRoom(2006, accounts, txns, 2026, "2026-06-01"); // 18 in 2024: 7,000 × 3
   assert.equal(now.left, 0);
   assert.equal(now.withdrawnThisYear, 1000);
-  const next = tfsaRoom(s, accounts, txns, 2027, "2027-01-02");
-  assert.equal(next.available, 7000 + 1000);
+  assert.equal(tfsaRoom(2006, accounts, txns, 2027, "2027-01-02").available, 7000 + 1000);
 });
 
 test("TFSA: scheduled recurring contributions project an over-contribution", () => {
-  const s = settings({ birthYear: 2006 });
   const accounts = [acct("a", "tfsa", { priorContributions: 14000 })];
   const rec = expandRecurring(
     [{ id: "r", accountId: "a", amount: 1000, day: 1, startMonth: "2026-01", endMonth: null, source: "income" }],
     "2026-01",
     "2026-12",
   );
-  const r = tfsaRoom(s, accounts, rec, 2026, "2026-06-15");
+  const r = tfsaRoom(2006, accounts, rec, 2026, "2026-06-15");
   assert.equal(r.available, 7000);
   assert.equal(r.contributed, 6000);
   assert.equal(r.overBy, 0);
   assert.equal(r.projectedOverBy, 5000);
 });
 
-test("TFSA: without a birth year the estimate asks for it", () => {
-  const r = tfsaRoom(settings(), [acct("a", "tfsa")], [], 2026, "2026-06-01");
+test("TFSA: without a birthday the estimate points to the Profile", () => {
+  const r = tfsaRoom(null, [acct("a", "tfsa")], [], 2026, "2026-06-01");
   assert.equal(r.available, null);
-  assert.equal(r.missing.length, 1);
+  assert.deepEqual(r.missing, [TFSA_NEEDS_BIRTHDAY]);
+  assert.match(TFSA_NEEDS_BIRTHDAY, /Profile/);
 });
 
-/* ---- FHSA ---- */
+test("TFSA: a contribution tracked last year reduces this year's room", () => {
+  const accounts = [acct("a", "tfsa")];
+  const txns = [txn("a", "2025-05-01", 5000)];
+  const last = tfsaRoom(2006, accounts, txns, 2025, "2026-01-05");
+  assert.equal(last.available, 14000);
+  assert.equal(last.left, 9000);
+  assert.equal(tfsaRoom(2006, accounts, txns, 2026, "2026-01-05").available, 16000);
+});
+
+test("TFSA: an archived account's contributions still count", () => {
+  const r = tfsaRoom(
+    1990,
+    [acct("old", "tfsa", { archived: true }), acct("new", "tfsa")],
+    [txn("old", "2026-02-01", 3000)],
+    2026,
+    "2026-06-01",
+  );
+  assert.equal(r.contributed, 3000);
+  assert.equal(r.left, 106000);
+});
+
+test("TFSA: other account types don't touch TFSA room", () => {
+  const accounts = [acct("t", "tfsa"), acct("f", "fhsa", { openedOn: "2025-01-01" }), acct("s", "savings"), acct("n", "non_registered")];
+  const txns = [txn("f", "2026-02-01", 5000), txn("s", "2026-02-01", 2000), txn("n", "2026-03-01", 900)];
+  const r = tfsaRoom(1990, accounts, txns, 2026, "2026-06-01");
+  assert.equal(r.contributed, 0);
+  assert.equal(r.left, 109000);
+});
+
+/* ================================================================== */
+/* FHSA                                                                */
+/* ================================================================== */
 
 test("FHSA: $8,000 in the year it opens, nothing before", () => {
   const accounts = [acct("f", "fhsa", { openedOn: "2025-04-01" })];
@@ -176,9 +273,7 @@ test("FHSA: $8,000 in the year it opens, nothing before", () => {
 
 test("FHSA: carry-forward is capped at $8,000", () => {
   const accounts = [acct("f", "fhsa", { openedOn: "2023-04-01" })];
-  // Nothing contributed 2023–2025: still only 8,000 + 8,000.
   assert.equal(fhsaRoom(accounts, [], 2026, "2026-05-01").available, 16000);
-  // 5,000 contributed in 2025 → 3,000 unused carried from 2025 (+ capped).
   const used = [txn("f", "2023-05-01", 8000), txn("f", "2024-05-01", 8000), txn("f", "2025-05-01", 5000)];
   assert.equal(fhsaRoom(accounts, used, 2026, "2026-05-01").available, 11000);
 });
@@ -191,62 +286,158 @@ test("FHSA: lifetime limit is $40,000 and withdrawals don't restore room", () =>
 });
 
 test("FHSA: no accounts means nothing to show", () => {
-  const r = fhsaRoom([], [], 2026, "2026-05-01");
-  assert.equal(r.noAccounts, true);
+  assert.equal(fhsaRoom([], [], 2026, "2026-05-01").noAccounts, true);
 });
 
-/* ---- RRSP ---- */
-
-test("RRSP: builds on the notice of assessment with 18% of last year's income", () => {
-  const s = settings({
-    rrspDeductionLimit: { year: 2025, amount: 12000 },
-    rrspEarnedIncome: { "2025": 80000 },
-  });
-  const accounts = [acct("r", "rrsp")];
-  const txns = [txn("r", "2025-03-01", 5000)];
-  assert.equal(rrspRoom(s, accounts, txns, 2025, "2025-06-01").left, 7000);
-  // 2026: 12,000 − 5,000 + 18% × 80,000 (14,400).
-  assert.equal(rrspRoom(s, accounts, txns, 2026, "2026-06-01").available, 21400);
+test("FHSA: without an opening date or contributions it asks for the date", () => {
+  const r = fhsaRoom([acct("f", "fhsa")], [], 2026, "2026-05-01");
+  assert.equal(r.available, 0);
+  assert.deepEqual(r.missing, ["Add the date your FHSA was opened."]);
 });
 
-test("RRSP: new room is capped at the dollar limit, less the pension adjustment", () => {
-  const s = settings({
-    rrspDeductionLimit: { year: 2025, amount: 0 },
-    rrspEarnedIncome: { "2025": 500000 },
-    rrspPensionAdjustment: { "2025": 3810 },
-  });
-  assert.equal(rrspRoom(s, [acct("r", "rrsp")], [], 2026, "2026-06-01").available, 30000);
+test("FHSA: with several accounts, the earliest opening date starts room", () => {
+  const accounts = [
+    acct("a", "fhsa", { openedOn: "2025-06-01" }),
+    acct("b", "fhsa", { openedOn: "2024-02-01" }),
+  ];
+  assert.equal(fhsaRoom(accounts, [], 2024, "2024-12-01").available, 8000);
+  assert.equal(fhsaRoom([accounts[0]!], [], 2024, "2024-12-01").available, 0);
 });
 
-test("RRSP: a missing year of income is flagged, not guessed", () => {
-  const s = settings({ rrspDeductionLimit: { year: 2025, amount: 10000 } });
-  const r = rrspRoom(s, [acct("r", "rrsp")], [], 2026, "2026-06-01");
-  assert.equal(r.available, 10000);
-  assert.equal(r.missing.length, 1);
-  assert.equal(rrspRoom(settings(), [acct("r", "rrsp")], [], 2026, "2026-06-01").available, null);
+test("FHSA: without an opening date, the first contribution's year is used", () => {
+  const accounts = [acct("f", "fhsa")];
+  const txns = [txn("f", "2025-03-01", 1000)];
+  assert.equal(fhsaRoom(accounts, txns, 2025, "2025-12-01").available, 8000);
+  assert.equal(fhsaRoom(accounts, txns, 2026, "2026-01-05").available, 15000);
 });
 
-/* ---- settings ---- */
+test("FHSA: an opening date before 2023 starts room in 2023", () => {
+  const accounts = [acct("f", "fhsa", { openedOn: "2022-06-01" })];
+  assert.equal(fhsaRoom(accounts, [], 2023, "2023-06-01").available, 8000);
+  assert.equal(fhsaRoom(accounts, [], 2024, "2024-06-01").available, 16000);
+});
+
+test("FHSA: once the lifetime limit is used there's no room left", () => {
+  const r = fhsaRoom([acct("f", "fhsa", { openedOn: "2023-01-10", priorContributions: 40000 })], [], 2026, "2026-06-01");
+  assert.equal(r.available, 0);
+  assert.equal(r.lifetimeLeft, 0);
+});
+
+/* ================================================================== */
+/* Settings                                                            */
+/* ================================================================== */
 
 test("settings parse defensively", () => {
   assert.deepEqual(parseInvestmentSettings(null), DEFAULT_INVESTMENT_SETTINGS);
-  const s = parseInvestmentSettings({
-    birthYear: "1990",
-    residentSince: "nope",
-    rrspEarnedIncome: { "2025": 80000, bad: 1, "2024": -5 },
-    rrspDeductionLimit: { year: 2025, amount: 12000 },
+  assert.deepEqual(parseInvestmentSettings({ cashAdjustment: "250", trackingStartMonth: "2026-03" }), {
     cashAdjustment: 250,
     trackingStartMonth: "2026-03",
   });
-  assert.equal(s.birthYear, 1990);
-  assert.equal(s.residentSince, null);
-  assert.deepEqual(s.rrspEarnedIncome, { "2025": 80000 });
-  assert.deepEqual(s.rrspDeductionLimit, { year: 2025, amount: 12000 });
-  assert.equal(s.cashAdjustment, 250);
-  assert.equal(s.trackingStartMonth, "2026-03");
+  assert.equal(parseInvestmentSettings({ trackingStartMonth: "March" }).trackingStartMonth, null);
 });
 
-/* ---- Unused Money ---- */
+test("settings: keys from older versions (birth year, residency, RRSP) are ignored", () => {
+  const s = parseInvestmentSettings({
+    birthYear: 1990,
+    residentSince: 2015,
+    rrspEarnedIncome: { "2025": 80000 },
+    rrspDeductionLimit: { year: 2025, amount: 12000 },
+    cashAdjustment: 10,
+  });
+  assert.deepEqual(s, { cashAdjustment: 10, trackingStartMonth: null });
+});
+
+/* ================================================================== */
+/* Limits from the contribution_limits table                           */
+/* ================================================================== */
+
+const withLimits = (patch: Partial<ContributionLimits>): ContributionLimits => ({
+  ...DEFAULT_CONTRIBUTION_LIMITS,
+  ...patch,
+});
+
+test("limits: table rows parse into per-year limits, numeric strings included", () => {
+  const l = parseContributionLimits([
+    { kind: "tfsa", year: 2027, amount: 7500 },
+    { kind: "fhsa_annual", year: "2027", amount: "9000.00" }, // Postgres numeric arrives as a string
+    { kind: "fhsa_lifetime", year: 2027, amount: 45000 },
+  ]);
+  assert.equal(l.tfsa[2027], 7500);
+  assert.equal(l.fhsaAnnual[2027], 9000);
+  assert.equal(l.fhsaLifetime[2027], 45000);
+  assert.equal(l.tfsa[2009], 5000); // defaults kept
+});
+
+test("limits: a row overrides the built-in limit for its year", () => {
+  const l = parseContributionLimits([{ kind: "tfsa", year: 2026, amount: 7500 }]);
+  assert.equal(l.tfsa[2026], 7500);
+  assert.equal(DEFAULT_CONTRIBUTION_LIMITS.tfsa[2026], 7000); // defaults untouched
+});
+
+test("limits: adding a 2027 TFSA row changes cumulative room", () => {
+  const accounts = [acct("a", "tfsa")];
+  assert.equal(tfsaRoom(1990, accounts, [], 2027, "2027-02-01").available, 116000);
+  const l = parseContributionLimits([{ kind: "tfsa", year: 2027, amount: 7500 }]);
+  assert.equal(tfsaRoom(1990, accounts, [], 2027, "2027-02-01", l).available, 116500);
+});
+
+test("limits: unknown kinds (RRSP rows too), bad years and bad amounts are ignored", () => {
+  const l = parseContributionLimits([
+    { kind: "rrsp_dollar", year: 2026, amount: 33810 },
+    { kind: "resp", year: 2026, amount: 2500 },
+    { kind: "toString", year: 2026, amount: 1 },
+    { kind: "tfsa", year: 1999, amount: 1 },
+    { kind: "tfsa", year: 2026.5, amount: 1 },
+    { kind: "tfsa", year: 2026, amount: -5 },
+    { kind: "tfsa", year: 2026, amount: "abc" },
+    null,
+    "tfsa",
+  ]);
+  assert.deepEqual(l, DEFAULT_CONTRIBUTION_LIMITS);
+});
+
+test("limits: no rows (or no table) falls back to the built-in limits", () => {
+  assert.deepEqual(parseContributionLimits([]), DEFAULT_CONTRIBUTION_LIMITS);
+  assert.deepEqual(parseContributionLimits(null), DEFAULT_CONTRIBUTION_LIMITS);
+  assert.deepEqual(parseContributionLimits({ error: "relation does not exist" }), DEFAULT_CONTRIBUTION_LIMITS);
+});
+
+test("limits: a year without a row uses the latest year before it", () => {
+  const table = { 2020: 100, 2025: 200 };
+  assert.equal(limitFor(table, 2023), 100);
+  assert.equal(limitFor(table, 2025), 200);
+  assert.equal(limitFor(table, 2030), 200);
+  assert.equal(limitFor(table, 2019), 0);
+  assert.equal(latestLimitYear(table), 2025);
+  assert.equal(latestLimitYear({}), null);
+});
+
+test("limits: FHSA annual room comes from the table", () => {
+  const accounts = [acct("f", "fhsa", { openedOn: "2026-01-15" })];
+  const l = withLimits({ fhsaAnnual: { 2023: 8000, 2026: 10000 } });
+  assert.equal(fhsaRoom(accounts, [], 2026, "2026-03-01").available, 8000);
+  assert.equal(fhsaRoom(accounts, [], 2026, "2026-03-01", l).available, 10000);
+});
+
+test("limits: FHSA lifetime cap comes from the table", () => {
+  const accounts = [acct("f", "fhsa", { openedOn: "2023-01-15", priorContributions: 40000 })];
+  assert.equal(fhsaRoom(accounts, [], 2026, "2026-03-01").available, 0);
+  const l = withLimits({ fhsaLifetime: { 2023: 40000, 2026: 50000 } });
+  const r = fhsaRoom(accounts, [], 2026, "2026-03-01", l);
+  assert.equal(r.available, 8000);
+  assert.equal(r.lifetimeLeft, 10000);
+});
+
+test("limits: FHSA carry-forward cap comes from the table", () => {
+  const accounts = [acct("f", "fhsa", { openedOn: "2023-04-01" })];
+  const l = withLimits({ fhsaCarryForward: { 2023: 8000, 2026: 16000 } });
+  assert.equal(fhsaRoom(accounts, [], 2026, "2026-05-01").available, 16000);
+  assert.equal(fhsaRoom(accounts, [], 2026, "2026-05-01", l).available, 24000);
+});
+
+/* ================================================================== */
+/* Unused Money                                                        */
+/* ================================================================== */
 
 // $2,000 income, 25% goal → $500 target, $1,500 to spend.
 const savedFor = (spent: number) =>
@@ -263,7 +454,7 @@ const unusedFor = (spent: number, recurring: boolean) =>
     cashAdjustment: 0,
   }).total;
 
-test("unused money: the worked example from the plan", () => {
+test("unused money: the worked example", () => {
   assert.equal(unusedFor(1500, false), 500);
   assert.equal(unusedFor(1500, true), 0);
   assert.equal(unusedFor(1300, false), 700);
@@ -297,272 +488,13 @@ test("unused money: the current month is pending, and only made contributions co
     currentMonth: "2026-11",
     asOf: "2026-11-08",
     current: { planned: 500, savedSoFar: 650 },
-    trackingStartMonth: "2026-09", // August is before tracking started
+    trackingStartMonth: "2026-09",
     cashAdjustment: 0,
   });
   assert.equal(u.total, 400);
   assert.equal(u.current.assigned, 500);
   assert.equal(u.current.unassigned, 0);
 });
-
-/* ---- overview ---- */
-
-const monthly = (amount: number): RecurringContribution => ({
-  id: "r", accountId: "t", amount, day: 1, startMonth: "2026-10", endMonth: null, source: "income",
-});
-
-test("overview: expands recurring, tracks unused money and the room", () => {
-  const o = investmentOverview({
-    accounts: [acct("t", "tfsa", { priorContributions: 14000 })],
-    txns: [],
-    recurring: [monthly(1000)],
-    settings: settings({ birthYear: 2006, trackingStartMonth: "2026-10" }),
-    year: 2026,
-    today: "2026-11-08",
-    monthSavings: () => ({ planned: 500, actual: 500 }),
-    fmt: (x) => `$${x}`,
-  });
-  assert.deepEqual(o.txns.map((t) => t.date), ["2026-10-01", "2026-11-01", "2026-12-01"]);
-  assert.equal(o.unused.total, -500); // October saved 500 but moved 1,000
-  assert.equal(o.unused.current.assigned, 1000);
-  assert.equal(o.room[0]!.left, 5000);
-  assert.equal(o.alerts.length, 0);
-});
-
-test("overview: warns before scheduled contributions go over", () => {
-  const o = investmentOverview({
-    accounts: [acct("t", "tfsa", { priorContributions: 19000 })],
-    txns: [],
-    recurring: [monthly(1000)],
-    settings: settings({ birthYear: 2006 }),
-    year: 2026,
-    today: "2026-11-08",
-    monthSavings: () => ({ planned: 0, actual: 0 }),
-    fmt: (x) => `$${x}`,
-  });
-  assert.equal(o.alerts.length, 1);
-  assert.equal(o.alerts[0]!.level, "projected");
-  assert.equal(o.alerts[0]!.amount, 1000);
-});
-
-/* ================================================================== */
-/* Limits from the contribution_limits table                           */
-/* ================================================================== */
-
-/** Defaults with some tables replaced (a stand-in for edited DB rows). */
-const withLimits = (patch: Partial<ContributionLimits>): ContributionLimits => ({
-  ...DEFAULT_CONTRIBUTION_LIMITS,
-  ...patch,
-});
-
-test("limits: table rows parse into per-year limits, numeric strings included", () => {
-  const l = parseContributionLimits([
-    { kind: "tfsa", year: 2027, amount: 7500 },
-    { kind: "rrsp_dollar", year: "2028", amount: "36000.00" }, // Postgres numeric arrives as a string
-    { kind: "fhsa_annual", year: 2027, amount: 9000 },
-  ]);
-  assert.equal(l.tfsa[2027], 7500);
-  assert.equal(l.rrspDollar[2028], 36000);
-  assert.equal(l.fhsaAnnual[2027], 9000);
-  assert.equal(l.tfsa[2009], 5000); // defaults kept
-});
-
-test("limits: a row overrides the built-in limit for its year", () => {
-  const l = parseContributionLimits([{ kind: "tfsa", year: 2026, amount: 7500 }]);
-  assert.equal(l.tfsa[2026], 7500);
-  assert.equal(DEFAULT_CONTRIBUTION_LIMITS.tfsa[2026], 7000); // defaults untouched
-});
-
-test("limits: adding a 2027 TFSA row changes cumulative room", () => {
-  const s = settings({ birthYear: 1990 });
-  const accounts = [acct("a", "tfsa")];
-  assert.equal(tfsaRoom(s, accounts, [], 2027, "2027-02-01").available, 116000); // carries 7,000
-  const l = parseContributionLimits([{ kind: "tfsa", year: 2027, amount: 7500 }]);
-  assert.equal(tfsaRoom(s, accounts, [], 2027, "2027-02-01", l).available, 116500);
-});
-
-test("limits: unknown kinds, bad years and bad amounts are ignored", () => {
-  const l = parseContributionLimits([
-    { kind: "resp", year: 2026, amount: 2500 },
-    { kind: "tfsa", year: 1999, amount: 1 },
-    { kind: "tfsa", year: 2026.5, amount: 1 },
-    { kind: "tfsa", year: 2026, amount: -5 },
-    { kind: "tfsa", year: 2026, amount: "abc" },
-    null,
-    "tfsa",
-  ]);
-  assert.deepEqual(l, DEFAULT_CONTRIBUTION_LIMITS);
-});
-
-test("limits: no rows (or no table) falls back to the built-in limits", () => {
-  assert.deepEqual(parseContributionLimits([]), DEFAULT_CONTRIBUTION_LIMITS);
-  assert.deepEqual(parseContributionLimits(null), DEFAULT_CONTRIBUTION_LIMITS);
-  assert.deepEqual(parseContributionLimits({ error: "relation does not exist" }), DEFAULT_CONTRIBUTION_LIMITS);
-});
-
-test("limits: a year without a row uses the latest year before it", () => {
-  const table = { 2020: 100, 2025: 200 };
-  assert.equal(limitFor(table, 2023), 100); // a gap takes the earlier year, never a later one
-  assert.equal(limitFor(table, 2025), 200);
-  assert.equal(limitFor(table, 2030), 200);
-  assert.equal(limitFor(table, 2019), 0);
-  assert.equal(latestLimitYear(table), 2025);
-  assert.equal(latestLimitYear({}), null);
-});
-
-test("limits: FHSA annual room comes from the table", () => {
-  const accounts = [acct("f", "fhsa", { openedOn: "2026-01-15" })];
-  const l = withLimits({ fhsaAnnual: { 2023: 8000, 2026: 10000 } });
-  assert.equal(fhsaRoom(accounts, [], 2026, "2026-03-01").available, 8000);
-  assert.equal(fhsaRoom(accounts, [], 2026, "2026-03-01", l).available, 10000);
-});
-
-test("limits: FHSA lifetime cap comes from the table", () => {
-  const accounts = [acct("f", "fhsa", { openedOn: "2023-01-15", priorContributions: 40000 })];
-  assert.equal(fhsaRoom(accounts, [], 2026, "2026-03-01").available, 0);
-  const l = withLimits({ fhsaLifetime: { 2023: 40000, 2026: 50000 } });
-  const r = fhsaRoom(accounts, [], 2026, "2026-03-01", l);
-  assert.equal(r.available, 8000);
-  assert.equal(r.lifetimeLeft, 10000);
-});
-
-test("limits: the RRSP dollar cap comes from the table", () => {
-  const s = settings({ rrspDeductionLimit: { year: 2025, amount: 0 }, rrspEarnedIncome: { "2025": 500000 } });
-  const accounts = [acct("r", "rrsp")];
-  assert.equal(rrspRoom(s, accounts, [], 2026, "2026-03-01").available, 33810);
-  const l = withLimits({ rrspDollar: { ...DEFAULT_CONTRIBUTION_LIMITS.rrspDollar, 2026: 20000 } });
-  assert.equal(rrspRoom(s, accounts, [], 2026, "2026-03-01", l).available, 20000);
-});
-
-test("limits: the overview uses the limits it's given", () => {
-  const input = {
-    accounts: [acct("t", "tfsa")],
-    txns: [],
-    recurring: [],
-    settings: settings({ birthYear: 2006 }), // 18 in 2024
-    year: 2026,
-    today: "2026-11-08",
-    monthSavings: () => ({ planned: 0, actual: 0 }),
-    fmt: String,
-  };
-  assert.equal(investmentOverview(input).room[0]!.available, 21000);
-  const l = withLimits({ tfsa: { ...DEFAULT_CONTRIBUTION_LIMITS.tfsa, 2026: 8000 } });
-  assert.equal(investmentOverview({ ...input, limits: l }).room[0]!.available, 22000);
-});
-
-/* ================================================================== */
-/* TFSA                                                                */
-/* ================================================================== */
-
-test("TFSA: becoming a resident after turning 18 starts room that year", () => {
-  const r = tfsaRoom(settings({ birthYear: 1980, residentSince: 2020 }), [acct("a", "tfsa")], [], 2026, "2026-06-01");
-  assert.equal(r.available, 6000 * 3 + 6500 + 7000 * 3);
-});
-
-test("TFSA: anyone 18 before 2009 starts in 2009", () => {
-  const room = (birthYear: number) =>
-    tfsaRoom(settings({ birthYear }), [acct("a", "tfsa")], [], 2026, "2026-06-01").available;
-  assert.equal(room(1970), 109000);
-  assert.equal(room(1991), 109000); // 18 in 2009
-  assert.equal(room(1992), 104000); // 18 in 2010
-});
-
-test("TFSA: a contribution tracked last year reduces this year's room", () => {
-  const s = settings({ birthYear: 2006 });
-  const accounts = [acct("a", "tfsa")];
-  const txns = [txn("a", "2025-05-01", 5000)];
-  const last = tfsaRoom(s, accounts, txns, 2025, "2026-01-05");
-  assert.equal(last.available, 14000);
-  assert.equal(last.left, 9000);
-  assert.equal(tfsaRoom(s, accounts, txns, 2026, "2026-01-05").available, 16000);
-});
-
-test("TFSA: an archived account's contributions still count", () => {
-  const r = tfsaRoom(
-    settings({ birthYear: 1990 }),
-    [acct("old", "tfsa", { archived: true }), acct("new", "tfsa")],
-    [txn("old", "2026-02-01", 3000)],
-    2026,
-    "2026-06-01",
-  );
-  assert.equal(r.contributed, 3000);
-  assert.equal(r.left, 106000);
-});
-
-test("TFSA: other account types don't touch TFSA room", () => {
-  const accounts = [acct("t", "tfsa"), acct("r", "rrsp"), acct("s", "savings"), acct("n", "non_registered")];
-  const txns = [txn("r", "2026-02-01", 5000), txn("s", "2026-02-01", 2000), txn("n", "2026-03-01", 900)];
-  const r = tfsaRoom(settings({ birthYear: 1990 }), accounts, txns, 2026, "2026-06-01");
-  assert.equal(r.contributed, 0);
-  assert.equal(r.left, 109000);
-});
-
-/* ================================================================== */
-/* FHSA                                                                */
-/* ================================================================== */
-
-test("FHSA: with several accounts, the earliest opening date starts room", () => {
-  const accounts = [
-    acct("a", "fhsa", { openedOn: "2025-06-01" }),
-    acct("b", "fhsa", { openedOn: "2024-02-01" }),
-  ];
-  assert.equal(fhsaRoom(accounts, [], 2024, "2024-12-01").available, 8000);
-  assert.equal(fhsaRoom([accounts[0]!], [], 2024, "2024-12-01").available, 0);
-});
-
-test("FHSA: without an opening date, the first contribution's year is used", () => {
-  const accounts = [acct("f", "fhsa")];
-  const txns = [txn("f", "2025-03-01", 1000)];
-  assert.equal(fhsaRoom(accounts, txns, 2025, "2025-12-01").available, 8000);
-  assert.equal(fhsaRoom(accounts, txns, 2026, "2026-01-05").available, 15000); // 7,000 unused carries
-});
-
-test("FHSA: an opening date before 2023 starts room in 2023", () => {
-  const accounts = [acct("f", "fhsa", { openedOn: "2022-06-01" })];
-  assert.equal(fhsaRoom(accounts, [], 2023, "2023-06-01").available, 8000);
-  assert.equal(fhsaRoom(accounts, [], 2024, "2024-06-01").available, 16000);
-});
-
-test("FHSA: once the lifetime limit is used there's no room left", () => {
-  const r = fhsaRoom([acct("f", "fhsa", { openedOn: "2023-01-10", priorContributions: 40000 })], [], 2026, "2026-06-01");
-  assert.equal(r.available, 0);
-  assert.equal(r.lifetimeLeft, 0);
-});
-
-/* ================================================================== */
-/* RRSP                                                                */
-/* ================================================================== */
-
-test("RRSP: years before the notice of assessment aren't estimated", () => {
-  const s = settings({ rrspDeductionLimit: { year: 2025, amount: 10000 } });
-  const r = rrspRoom(s, [acct("r", "rrsp")], [], 2024, "2026-06-01");
-  assert.equal(r.available, null);
-  assert.equal(r.missing.length, 1);
-  assert.match(r.missing[0]!, /2025/);
-});
-
-test("RRSP: room chains forward over several years", () => {
-  const s = settings({
-    rrspDeductionLimit: { year: 2025, amount: 10000 },
-    rrspEarnedIncome: { "2025": 50000, "2026": 60000 },
-  });
-  const txns = [txn("r", "2025-02-01", 3000), txn("r", "2026-02-01", 4000)];
-  // 10,000 − 3,000 + 9,000 (18% of 50k) − 4,000 + 10,800 (18% of 60k)
-  const r = rrspRoom(s, [acct("r", "rrsp")], txns, 2027, "2027-01-10");
-  assert.equal(r.available, 22800);
-  assert.deepEqual(r.missing, []);
-});
-
-test("RRSP: a withdrawal doesn't give room back", () => {
-  const s = settings({ rrspDeductionLimit: { year: 2025, amount: 10000 }, rrspEarnedIncome: { "2025": 0 } });
-  const txns = [txn("r", "2025-02-01", 5000), txn("r", "2025-08-01", 2000, "withdrawal")];
-  assert.equal(rrspRoom(s, [acct("r", "rrsp")], txns, 2025, "2025-12-01").left, 5000);
-  assert.equal(rrspRoom(s, [acct("r", "rrsp")], txns, 2026, "2026-01-10").available, 5000);
-});
-
-/* ================================================================== */
-/* Unused Money, balances, recurring, alerts                           */
-/* ================================================================== */
 
 test("unused money: a withdrawal this month is pending, not in the total", () => {
   const u = unusedMoney({
@@ -580,7 +512,7 @@ test("unused money: a withdrawal this month is pending, not in the total", () =>
 
 test("unused money: before tracking starts only the adjustment counts", () => {
   const u = unusedMoney({
-    months: [{ month: "2026-09", saved: 900 }, { month: "2026-10", saved: 400 }],
+    months: [{ month: "2026-09", saved: 900 }],
     txns: [txn("a", "2026-10-02", 100)],
     currentMonth: "2026-11",
     asOf: "2026-11-08",
@@ -592,27 +524,113 @@ test("unused money: before tracking starts only the adjustment counts", () => {
   assert.deepEqual(u.months, []);
 });
 
-test("balances: a future-dated contribution is scheduled, not in the balance yet", () => {
-  const [b] = accountBalances(
-    [acct("s", "savings", { openingBalance: 500 })],
-    [txn("s", "2026-12-20", 400)],
-    "2026-11-08",
-  );
-  assert.equal(b!.netContributed, 500);
-  assert.equal(b!.scheduled, 400);
+const multiYear = () =>
+  unusedMoney({
+    months: [
+      { month: "2025-11", saved: 600 },
+      { month: "2025-12", saved: 400 },
+      { month: "2026-01", saved: 500 },
+      { month: "2026-02", saved: 700 },
+    ],
+    txns: [txn("a", "2025-12-15", 300), txn("a", "2026-02-15", 500), txn("a", "2026-02-20", 50, "withdrawal")],
+    currentMonth: "2026-03",
+    asOf: "2026-03-05",
+    current: { planned: 500, savedSoFar: 500 },
+    trackingStartMonth: "2025-11",
+    cashAdjustment: 0,
+  });
+
+test("unused money: the years with completed months, oldest first", () => {
+  assert.deepEqual(unusedYears(multiYear()), [2025, 2026]);
+  assert.deepEqual(unusedYears(unusedMoney({
+    months: [], txns: [], currentMonth: "2026-03", asOf: "2026-03-05",
+    current: { planned: 0, savedSoFar: 0 }, trackingStartMonth: "2026-03", cashAdjustment: 0,
+  })), []);
 });
 
-test("recurring: a change can set an end month, and a future series moves whole", () => {
-  const s: RecurringContribution = {
-    id: "r", accountId: "a", amount: 500, day: 1, startMonth: "2026-01", endMonth: null, source: "income",
+test("unused money: one year's months and their subtotal", () => {
+  const u = multiYear();
+  const y2025 = unusedMonthsForYear(u, 2025);
+  assert.deepEqual(y2025.months.map((m) => m.month), ["2025-11", "2025-12"]);
+  assert.deepEqual(y2025.subtotal, { saved: 1000, assigned: 300, withdrawn: 0, unused: 700 });
+  const y2026 = unusedMonthsForYear(u, 2026);
+  assert.deepEqual(y2026.subtotal, { saved: 1200, assigned: 500, withdrawn: 50, unused: 750 });
+  assert.equal(y2025.subtotal.unused + y2026.subtotal.unused, u.total);
+  const empty = unusedMonthsForYear(u, 2024);
+  assert.deepEqual(empty.months, []);
+  assert.deepEqual(empty.subtotal, { saved: 0, assigned: 0, withdrawn: 0, unused: 0 });
+});
+
+/* ================================================================== */
+/* Overview and alerts                                                 */
+/* ================================================================== */
+
+const monthly = (amount: number): RecurringContribution => ({
+  id: "r", accountId: "t", amount, day: 1, startMonth: "2026-10", endMonth: null, source: "income",
+});
+const overviewInput = {
+  txns: [],
+  year: 2026,
+  today: "2026-11-08",
+  fmt: (x: number) => `$${x}`,
+};
+
+test("overview: expands recurring, tracks unused money and the room", () => {
+  const o = investmentOverview({
+    ...overviewInput,
+    accounts: [acct("t", "tfsa", { priorContributions: 14000 })],
+    recurring: [monthly(1000)],
+    settings: settings({ trackingStartMonth: "2026-10" }),
+    birthday: "2006-05-01",
+    monthSavings: () => ({ planned: 500, actual: 500 }),
+  });
+  assert.deepEqual(o.txns.map((t) => t.date), ["2026-10-01", "2026-11-01", "2026-12-01"]);
+  assert.equal(o.unused.total, -500);
+  assert.equal(o.unused.current.assigned, 1000);
+  assert.equal(o.room[0]!.left, 5000);
+  assert.equal(o.alerts.length, 0);
+});
+
+test("overview: warns before scheduled contributions go over", () => {
+  const o = investmentOverview({
+    ...overviewInput,
+    accounts: [acct("t", "tfsa", { priorContributions: 19000 })],
+    recurring: [monthly(1000)],
+    settings: settings(),
+    birthday: "2006-05-01",
+    monthSavings: () => ({ planned: 0, actual: 0 }),
+  });
+  assert.equal(o.alerts.length, 1);
+  assert.equal(o.alerts[0]!.level, "projected");
+  assert.equal(o.alerts[0]!.amount, 1000);
+});
+
+test("overview: TFSA room needs the profile birthday", () => {
+  const base = {
+    ...overviewInput,
+    accounts: [acct("t", "tfsa")],
+    recurring: [],
+    settings: settings(),
+    monthSavings: () => ({ planned: 0, actual: 0 }),
   };
-  const ended = changeRecurringFrom(s, "2026-06", { amount: 200, endMonth: "2027-06" }, "r2");
-  assert.equal(ended.keep!.endMonth, "2026-05");
-  assert.equal(ended.add!.endMonth, "2027-06");
-  assert.equal(ended.add!.amount, 200);
-  const future = changeRecurringFrom({ ...s, startMonth: "2026-09" }, "2026-06", { amount: 300 }, "r3");
-  assert.equal(future.keep, null);
-  assert.equal(future.add!.startMonth, "2026-09");
+  const without = investmentOverview({ ...base, birthday: null });
+  assert.equal(without.room[0]!.available, null);
+  assert.deepEqual(without.room[0]!.missing, [TFSA_NEEDS_BIRTHDAY]);
+  assert.equal(investmentOverview({ ...base, birthday: "1990-07-20" }).room[0]!.available, 109000);
+});
+
+test("overview: the limits it's given are used", () => {
+  const input = {
+    ...overviewInput,
+    accounts: [acct("t", "tfsa")],
+    recurring: [],
+    settings: settings(),
+    birthday: "2006-01-01",
+    monthSavings: () => ({ planned: 0, actual: 0 }),
+  };
+  assert.equal(investmentOverview(input).room[0]!.available, 21000);
+  const l = withLimits({ tfsa: { ...DEFAULT_CONTRIBUTION_LIMITS.tfsa, 2026: 8000 } });
+  assert.equal(investmentOverview({ ...input, limits: l }).room[0]!.available, 22000);
 });
 
 const roomOf = (kind: RoomStatus["kind"], extra: Partial<RoomStatus>): RoomStatus => ({
@@ -620,16 +638,17 @@ const roomOf = (kind: RoomStatus["kind"], extra: Partial<RoomStatus>): RoomStatu
   overBy: 0, projectedOverBy: 0, withdrawnThisYear: 0, missing: [], noAccounts: false, ...extra,
 });
 
-test("alerts: over vs projected, and the RRSP cushion is mentioned", () => {
+test("alerts: over vs projected, with the CRA penalty on an over-contribution", () => {
   const alerts = roomAlerts(
-    [
-      roomOf("tfsa", { projectedOverBy: 300 }),
-      roomOf("fhsa", {}),
-      roomOf("rrsp", { overBy: 1500, projectedOverBy: 1500 }),
-    ],
-    (n) => `$${n}`,
+    [roomOf("tfsa", { projectedOverBy: 300 }), roomOf("fhsa", { overBy: 1500, projectedOverBy: 1500 })],
+    (x) => `$${x}`,
   );
-  assert.deepEqual(alerts.map((a) => [a.kind, a.level, a.amount]), [["tfsa", "projected", 300], ["rrsp", "over", 1500]]);
-  assert.match(alerts[1]!.body, /\$2000 cushion/);
+  assert.deepEqual(alerts.map((a) => [a.kind, a.level, a.amount]), [["tfsa", "projected", 300], ["fhsa", "over", 1500]]);
   assert.match(alerts[0]!.title, /Room Running Out/);
+  assert.match(alerts[1]!.title, /Over-Contributed/);
+  assert.match(alerts[1]!.body, /1% a month/);
+});
+
+test("alerts: nothing when every kind is within room", () => {
+  assert.deepEqual(roomAlerts([roomOf("tfsa", {}), roomOf("fhsa", {})], String), []);
 });

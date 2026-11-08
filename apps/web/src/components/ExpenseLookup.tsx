@@ -335,7 +335,7 @@ function SavePresetModal({
           </button>
           {full && (
             <p className="mt-1.5 text-xs text-gray-500">
-              You have {MAX_LOOKUP_PRESETS} presets — replace one below.
+              You have {MAX_LOOKUP_PRESETS} presets - replace one below.
             </p>
           )}
         </div>

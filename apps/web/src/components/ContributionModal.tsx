@@ -32,13 +32,10 @@ export function ContributionModal({
   onClose,
   edit,
   defaults,
-  onAddAccount,
 }: {
   onClose: () => void;
   edit?: InvestmentTxn;
   defaults?: { accountId?: string; amount?: number; source?: InvestmentSource };
-  /** Shown when there are no accounts yet. */
-  onAddAccount?: () => void;
 }) {
   const inv = useInvestments();
   const open = inv.accounts.filter((a) => !a.archived || a.id === edit?.accountId);
@@ -94,17 +91,13 @@ export function ContributionModal({
     return (
       <Modal title="Add Contribution" onClose={onClose}>
         <p className="text-sm text-gray-500">
-          Add the account first — a TFSA, FHSA, RRSP, savings account or any other place your savings go.
+          Add an account first with Add Account at the top of Investments - a TFSA, FHSA, savings account or any
+          other place your savings go.
         </p>
-        <div className="flex justify-end gap-2 pt-4">
+        <div className="flex justify-end pt-4">
           <button type="button" onClick={onClose} className={btnGhost}>
-            Cancel
+            Close
           </button>
-          {onAddAccount && (
-            <button type="button" onClick={onAddAccount} className={btnPrimary}>
-              Add Account
-            </button>
-          )}
         </div>
       </Modal>
     );
@@ -152,7 +145,7 @@ export function ContributionModal({
         {room && roomLeft != null && after != null && isContribution && (
           <p className={`text-xs ${after < 0 ? "text-red-600" : "text-gray-500"}`}>
             {`${INVESTMENT_KIND_INFO[room.kind].label} room left in ${room.year}: ${formatCAD(Math.max(0, roomLeft))}`}
-            {after < 0 && " — this would go over."}
+            {after < 0 && " - this would go over."}
           </p>
         )}
         {isContribution && (
@@ -160,8 +153,8 @@ export function ContributionModal({
             <Segmented label="Where the money came from" value={source} onChange={setSource} options={SOURCES} />
             <p className="mt-1.5 text-xs text-gray-400">
               {source === "income"
-                ? "Out of this month's savings — it reduces your Unused Money."
-                : "A gift, a transfer or money saved before — your budget isn't touched."}
+                ? "Out of this month's savings - it reduces your Unused Money."
+                : "A gift, a transfer or money saved before - your budget isn't touched."}
             </p>
           </div>
         )}

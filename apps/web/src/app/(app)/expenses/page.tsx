@@ -179,8 +179,8 @@ export default function Expenses() {
         title: "Delete expense?",
         message:
           e.type === "recurring"
-            ? `“${e.description}” is recurring — this removes it from ${MONTH_NAMES[store.month - 1]} onward.`
-            : `“${e.description}” — ${formatCAD(e.amount)}.`,
+            ? `“${e.description}” is recurring - this removes it from ${MONTH_NAMES[store.month - 1]} onward.`
+            : `“${e.description}” - ${formatCAD(e.amount)}.`,
       })
     )
       store.deleteExpense(e);

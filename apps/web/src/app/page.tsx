@@ -25,7 +25,7 @@ const FEATURES = [
   {
     Icon: Target,
     title: "Zero-Based Budgeting",
-    body: "Every dollar gets a job. Set a savings % and BankingBook turns it into a spending cap — underspend sweeps straight into savings.",
+    body: "Every dollar gets a job. Set a savings % and BankingBook turns it into a spending cap - underspend sweeps straight into savings.",
   },
   {
     Icon: Upload,
@@ -34,8 +34,8 @@ const FEATURES = [
   },
   {
     Icon: PiggyBank,
-    title: "TFSA, FHSA & RRSP Room",
-    body: "Track contributions across every account you hold — one-time or recurring — and see your room left before you over-contribute. Plus the savings still sitting idle in chequing.",
+    title: "TFSA & FHSA Room",
+    body: "Track contributions across every account you hold - one-time or recurring - and see your room left before you over-contribute. Plus the savings still sitting idle in chequing.",
   },
   {
     Icon: Smartphone,
@@ -135,7 +135,7 @@ export default async function Landing() {
           </h1>
           <p className="mt-4 max-w-xl text-base text-gray-500 sm:mt-5 sm:text-lg">
             BankingBook brings the zero-based spreadsheet method into a seamless
-            app — plan your month, hit your savings goal, and see exactly where
+            app - plan your month, hit your savings goal, and see exactly where
             your money went.
           </p>
           <div className="mt-6 flex w-full justify-center gap-3 sm:hidden">

@@ -230,7 +230,7 @@ export function ReminderScheduler() {
             // previously-logged bill re-logs once.
             key: `${r.date}|${r.description}|${r.amount}`,
             title: "Upcoming bill",
-            body: `${r.description} — ${formatCAD(r.amount)} due tomorrow.`,
+            body: `${r.description} - ${formatCAD(r.amount)} due tomorrow.`,
             fireAt: reminderTime(r.date),
             channel: "bills",
           });
@@ -242,7 +242,7 @@ export function ReminderScheduler() {
           reminders.push({
             key: `trip|${p.id}|${p.startDate}`,
             title: "Trip starting",
-            body: `${p.name} starts tomorrow — expenses you log during the trip count toward it.`,
+            body: `${p.name} starts tomorrow - expenses you log during the trip count toward it.`,
             fireAt: reminderTime(p.startDate),
             channel: "trips",
           });

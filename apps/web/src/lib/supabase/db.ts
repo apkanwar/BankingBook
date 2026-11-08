@@ -124,6 +124,8 @@ export interface DbProfile {
   /** Savings goal % per year ("2026" → 35). */
   yearly_savings_goals: Record<string, number>;
   avatar: string;
+  /** YYYY-MM-DD or null (migration 0005). */
+  birthday?: string | null;
   merchant_rules: DbMerchantRule[];
   quick_actions: DbQuickAction[];
   /** Expense Lookup presets (validated with parsePresets on load). */
@@ -490,6 +492,7 @@ export function pUpdateProfile(
     quick_actions?: DbQuickAction[];
     lookup_presets?: LookupPreset[];
     avatar?: string;
+    birthday?: string | null;
     notification_settings?: DbNotificationSettings;
     yearly_savings_goals?: Record<string, number>;
     investment_settings?: InvestmentSettings;

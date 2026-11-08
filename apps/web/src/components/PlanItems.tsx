@@ -101,7 +101,7 @@ export function PlanCosts({
               className={iconDelete}
               aria-label="Delete cost"
               onClick={async () => {
-                if (await confirm({ title: "Delete cost?", message: `“${i.label}” — ${formatCAD(i.amount)}.` }))
+                if (await confirm({ title: "Delete cost?", message: `“${i.label}” - ${formatCAD(i.amount)}.` }))
                   store.deletePlanItem(plan.id, i.id);
               }}
             >

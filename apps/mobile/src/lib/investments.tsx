@@ -100,7 +100,6 @@ const toAccount = (r: DbInvestmentAccount): InvestmentAccount => ({
   kind: isInvestmentKind(r.kind) ? r.kind : "savings",
   institution: r.institution,
   openedOn: r.opened_on,
-  openingBalance: Number(r.opening_balance) || 0,
   priorContributions: Number(r.prior_contributions) || 0,
   archived: r.archived,
 });
@@ -111,7 +110,7 @@ const fromAccount = (a: InvestmentAccount, userId: string): DbInvestmentAccount 
   kind: a.kind,
   institution: a.institution ?? null,
   opened_on: a.openedOn ?? null,
-  opening_balance: a.openingBalance,
+  opening_balance: 0, // no longer collected; the column stays for old rows
   prior_contributions: a.priorContributions,
   archived: a.archived ?? false,
 });
@@ -187,6 +186,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
   }, [hydrate]);
 
   const { monthSavings, year } = store;
+  const birthday = store.user?.birthday ?? null;
   const value = useMemo<Investments>(() => {
     const uoid = userId.current;
     const overview = investmentOverview({
@@ -194,6 +194,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       txns: oneTimeTxns,
       recurring,
       settings,
+      birthday,
       year,
       today: todayKey(),
       monthSavings,
@@ -293,7 +294,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       setSettings: (patch) => saveSettings({ ...settings, ...patch }),
       refresh: hydrate,
     };
-  }, [accounts, oneTimeTxns, recurring, settings, limits, year, monthSavings, loading, store.loading, available, supabase, hydrate]);
+  }, [accounts, oneTimeTxns, recurring, settings, limits, birthday, year, monthSavings, loading, store.loading, available, supabase, hydrate]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

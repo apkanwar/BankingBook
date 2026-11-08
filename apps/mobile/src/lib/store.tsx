@@ -182,6 +182,8 @@ export interface AppUser {
   email: string;
   avatar: string; // preset name (see AVATAR_PRESETS)
   memberSince: string; // ISO timestamp
+  /** YYYY-MM-DD, set on the Profile; TFSA room starts the year they turn 18. */
+  birthday: string | null;
 }
 
 /** View shape for income within a month. */
@@ -282,6 +284,8 @@ export interface Store {
 
   user: AppUser | null;
   setAvatar: (avatar: string) => void;
+  /** Save the profile birthday (YYYY-MM-DD, or null to clear). */
+  setBirthday: (birthday: string | null) => void;
   availableYears: number[];
   availableMonths: number[];
 
@@ -504,6 +508,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         email: raw.identity.email,
         avatar: toAvatarPreset(raw.profile?.avatar),
         memberSince: raw.identity.createdAt,
+        birthday: raw.profile?.birthday ?? null,
       });
 
       const idByName = new Map<string, string>();
@@ -1166,6 +1171,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setAvatar: (avatar) => {
         setUser((u) => (u ? { ...u, avatar } : u));
         if (uoid) pUpdateProfile(supabase, uoid, { avatar });
+      },
+      setBirthday: (birthday) => {
+        setUser((u) => (u ? { ...u, birthday } : u));
+        if (uoid) pUpdateProfile(supabase, uoid, { birthday });
       },
       availableYears,
       availableMonths,

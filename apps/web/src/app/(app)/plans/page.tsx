@@ -251,7 +251,7 @@ function PlanCard({ plan }: { plan: PaymentPlan }) {
           </div>
           <div className="mt-1 text-xs text-gray-400">
             {plan.autoPlan
-              ? `${formatCAD(scheduled)} scheduled through December — re-spread automatically as you log expenses`
+              ? `${formatCAD(scheduled)} scheduled through December - re-spread automatically as you log expenses`
               : "Spread the balance over end-of-month payoffs until December, adjusting as you spend"}
           </div>
         </div>

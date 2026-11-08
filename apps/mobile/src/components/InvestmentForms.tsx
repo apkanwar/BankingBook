@@ -4,11 +4,11 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
+  defaultAccountName,
   isRegisteredKind,
   type InvestmentAccount,
   type InvestmentDirection,
   type InvestmentKind,
-  type InvestmentSettings,
   type InvestmentSource,
   type InvestmentTxn,
   type RecurringContribution,
@@ -21,7 +21,7 @@ import { useInvestments } from '@/lib/investments';
 import { todayKey } from '@/lib/dates';
 
 /* The mobile twins of the web's ContributionModal, InvestmentAccountModal,
-   RecurringContributionModal and RoomSettingsForm. */
+   RecurringContributionModal. */
 
 const MONTHS = [
   'January', 'February', 'March', 'April', 'May', 'June',
@@ -165,13 +165,11 @@ export function ContributionSheet({
   onClose,
   edit,
   defaults,
-  onAddAccount,
 }: {
   visible: boolean;
   onClose: () => void;
   edit?: InvestmentTxn;
   defaults?: { accountId?: string; amount?: number };
-  onAddAccount?: () => void;
 }) {
   const inv = useInvestments();
   const open = inv.accounts.filter((a) => !a.archived || a.id === edit?.accountId);
@@ -232,9 +230,9 @@ export function ContributionSheet({
     return (
       <Sheet visible={visible} onClose={onClose} title="Add Contribution">
         <Text className="mb-4 text-center text-sm text-gray-500">
-          Add the account first — a TFSA, FHSA, RRSP, savings account or any other place your savings go.
+          Add an account first with Add Account at the top of Investments - a TFSA, FHSA, savings account or any other place your savings go.
         </Text>
-        {onAddAccount ? <Button title="Add Account" onPress={onAddAccount} /> : null}
+        <Button title="Close" variant="secondary" onPress={onClose} />
       </Sheet>
     );
   }
@@ -278,7 +276,7 @@ export function ContributionSheet({
       {room && roomLeft != null && after != null && isContribution ? (
         <Hint tone={after < 0 ? 'bad' : 'muted'}>
           {`${INVESTMENT_KIND_INFO[room.kind].label} room left in ${room.year}: ${formatCAD(Math.max(0, roomLeft))}${
-            after < 0 ? ' — this would go over.' : ''
+            after < 0 ? ' - this would go over.' : ''
           }`}
         </Hint>
       ) : null}
@@ -289,8 +287,8 @@ export function ContributionSheet({
           </View>
           <Hint>
             {source === 'income'
-              ? "Out of this month's savings — it reduces your Unused Money."
-              : "A gift, a transfer or money saved before — your budget isn't touched."}
+              ? "Out of this month's savings - it reduces your Unused Money."
+              : "A gift, a transfer or money saved before - your budget isn't touched."}
           </Hint>
         </>
       ) : null}
@@ -335,24 +333,28 @@ export function InvestmentAccountSheet({
 }) {
   const inv = useInvestments();
   const [kind, setKind] = useState<InvestmentKind>(edit?.kind ?? 'tfsa');
-  const [name, setName] = useState(edit?.name ?? '');
   const [institution, setInstitution] = useState(edit?.institution ?? '');
   const [openedOn, setOpenedOn] = useState(edit?.openedOn ?? '');
-  const [opening, setOpening] = useState(edit?.openingBalance ? String(edit.openingBalance) : '');
   const [prior, setPrior] = useState(edit?.priorContributions ? String(edit.priorContributions) : '');
+  // An existing account keeps its name; it only counts as a nickname when it
+  // differs from the name the app would give it.
+  const [nickname, setNickname] = useState(
+    edit && edit.name !== defaultAccountName(edit.institution, edit.kind) ? edit.name : '',
+  );
   const [archived, setArchived] = useState(edit?.archived ?? false);
   const info = INVESTMENT_KIND_INFO[kind];
-  const countsPrior = kind === 'tfsa' || kind === 'fhsa';
+  const isFhsa = kind === 'fhsa';
+  const missingInstitution = !institution.trim();
+  const missingOpened = isFhsa && !openedOn;
 
   function save() {
-    const label = name.trim() || `${institution.trim() ? `${institution.trim()} ` : ''}${info.label}`;
+    if (missingInstitution || missingOpened) return;
     const data: Omit<InvestmentAccount, 'id'> = {
-      name: label,
+      name: nickname.trim() || defaultAccountName(institution, kind),
       kind,
-      institution: institution.trim() || null,
-      openedOn: openedOn || (kind === 'fhsa' && !edit ? todayKey() : null),
-      openingBalance: Math.max(0, parseFloat(opening) || 0),
-      priorContributions: countsPrior ? Math.max(0, parseFloat(prior) || 0) : 0,
+      institution: institution.trim(),
+      openedOn: isFhsa ? openedOn : null,
+      priorContributions: Math.max(0, parseFloat(prior) || 0),
       archived,
     };
     if (edit) inv.updateAccount(edit.id, data);
@@ -386,38 +388,33 @@ export function InvestmentAccountSheet({
         />
       </Field>
       <Hint>{info.hint}</Hint>
-      {half(
-        <Field label="Name">
-          <Input value={name} onChangeText={setName} placeholder={`e.g. ${info.label}`} />
-        </Field>,
-        <Field label="Institution">
-          <Input value={institution} onChangeText={setInstitution} placeholder="Optional" />
-        </Field>,
-      )}
-      {half(
-        <Field label={kind === 'fhsa' ? 'Opened On' : 'Opened On (Optional)'}>
-          <DateField value={openedOn} onChange={setOpenedOn} placeholder="Not set" clearable />
-        </Field>,
-        <Field label="Balance Today">
-          <Input value={opening} onChangeText={setOpening} keyboardType="decimal-pad" placeholder="0.00" />
-        </Field>,
-      )}
-      {kind === 'fhsa' ? <Hint>Your FHSA room starts the year the first one was opened.</Hint> : null}
-      {countsPrior ? (
+      <Field label="Institution">
+        <Input value={institution} onChangeText={setInstitution} placeholder="e.g. Wealthsimple, TD, EQ Bank" />
+      </Field>
+      {missingInstitution ? <Hint>Institution is required.</Hint> : null}
+      {isFhsa ? (
         <>
-          <Field label="Contributed in Past Years">
-            <Input value={prior} onChangeText={setPrior} keyboardType="decimal-pad" placeholder="0.00" />
+          <Field label="Opened On">
+            <DateField value={openedOn} onChange={setOpenedOn} placeholder="Pick a date" />
           </Field>
-          <Hint>
-            {kind === 'tfsa'
-              ? "Everything from the years before you started tracking here, as one total (minus what you took out in those years). Track this year's contributions in the app."
-              : "Everything from the years before you started tracking here, as one total. Track this year's contributions in the app."}
-          </Hint>
+          <Hint>Your FHSA room starts the year your first FHSA was opened.</Hint>
         </>
       ) : null}
-      {kind === 'rrsp' ? (
-        <Hint>RRSP room comes from your notice of assessment — set it up under Room Details on the Investments screen.</Hint>
-      ) : null}
+      <Field label="Contributed in Past Years">
+        <Input value={prior} onChangeText={setPrior} keyboardType="decimal-pad" placeholder="0.00" />
+      </Field>
+      <Hint>
+        {isRegisteredKind(kind)
+          ? 'Everything from the years before you started tracking here, as one total - it counts toward your room.'
+          : 'Everything from the years before you started tracking here, as one total.'}
+      </Hint>
+      <Field label="Nickname (Optional)">
+        <Input
+          value={nickname}
+          onChangeText={setNickname}
+          placeholder={defaultAccountName(institution || null, kind)}
+        />
+      </Field>
       {edit ? (
         <SwitchRow
           label="Archived"
@@ -427,7 +424,11 @@ export function InvestmentAccountSheet({
         />
       ) : null}
       <View className="mt-2 gap-2">
-        <Button title={edit ? 'Save Changes' : 'Add Account'} onPress={save} />
+        <Button
+          title={edit ? 'Save Changes' : 'Add Account'}
+          onPress={save}
+          disabled={missingInstitution || missingOpened}
+        />
         {edit ? <Button title="Delete" variant="danger" onPress={remove} /> : null}
       </View>
     </Sheet>
@@ -510,123 +511,6 @@ export function RecurringContributionSheet({
         <Button title="Save" onPress={save} />
         <Button title={`Stop from ${MONTHS[Number(from.slice(5)) - 1]}`} variant="danger" onPress={stop} />
       </View>
-    </Sheet>
-  );
-}
-
-/* ------------------------------------------------------------------ */
-/* Room details                                                        */
-/* ------------------------------------------------------------------ */
-
-const toNum = (s: string): number | null => {
-  const n = parseFloat(s);
-  return Number.isFinite(n) && n >= 0 ? n : null;
-};
-const toYear = (s: string): number | null => {
-  const n = parseInt(s);
-  return n >= 1900 && n <= 2200 ? n : null;
-};
-const str = (n: number | null | undefined) => (n == null ? '' : String(n));
-
-/** What the TFSA / RRSP room estimates need (FHSA needs nothing here). */
-export function RoomSettingsForm({ onSaved }: { onSaved?: () => void }) {
-  const inv = useInvestments();
-  const s = inv.settings;
-  const thisYear = new Date().getFullYear();
-  const [birthYear, setBirthYear] = useState(str(s.birthYear));
-  const [residentSince, setResidentSince] = useState(str(s.residentSince));
-  const [noaYear, setNoaYear] = useState(str(s.rrspDeductionLimit?.year ?? thisYear));
-  const [noaAmount, setNoaAmount] = useState(str(s.rrspDeductionLimit?.amount));
-  const [income, setIncome] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(s.rrspEarnedIncome).map(([y, v]) => [y, String(v)])),
-  );
-  const [pa, setPa] = useState<Record<string, string>>(() =>
-    Object.fromEntries(Object.entries(s.rrspPensionAdjustment).map(([y, v]) => [y, String(v)])),
-  );
-  const [saved, setSaved] = useState(false);
-  const base = toYear(noaYear);
-  const incomeYears: number[] = [];
-  if (base != null) for (let y = base; y < thisYear; y++) incomeYears.push(y);
-
-  function save() {
-    const amount = toNum(noaAmount);
-    const byYear = (rec: Record<string, string>) => {
-      const out: Record<string, number> = {};
-      for (const [y, v] of Object.entries(rec)) {
-        const n = toNum(v);
-        if (n != null && v.trim() !== '') out[y] = n;
-      }
-      return out;
-    };
-    const patch: Partial<InvestmentSettings> = {
-      birthYear: toYear(birthYear),
-      residentSince: toYear(residentSince),
-      rrspDeductionLimit: base != null && amount != null ? { year: base, amount } : null,
-      rrspEarnedIncome: byYear(income),
-      rrspPensionAdjustment: byYear(pa),
-    };
-    inv.setSettings(patch);
-    setSaved(true);
-    onSaved?.();
-  }
-
-  return (
-    <View>
-      <Text className="mb-2 text-xs font-semibold uppercase tracking-wide text-gray-400">TFSA</Text>
-      {half(
-        <Field label="Birth Year">
-          <Input value={birthYear} onChangeText={setBirthYear} keyboardType="number-pad" placeholder="e.g. 1995" />
-        </Field>,
-        <Field label="Resident Since">
-          <Input value={residentSince} onChangeText={setResidentSince} keyboardType="number-pad" placeholder="Always" />
-        </Field>,
-      )}
-      <Hint>Room builds every year from 2009, the year you turned 18, or the year you became a resident — whichever is latest.</Hint>
-
-      <Text className="mb-2 mt-2 text-xs font-semibold uppercase tracking-wide text-gray-400">RRSP</Text>
-      {half(
-        <Field label="Assessment Year">
-          <Input value={noaYear} onChangeText={setNoaYear} keyboardType="number-pad" />
-        </Field>,
-        <Field label={`Deduction Limit${base ? ` ${base}` : ''}`}>
-          <Input value={noaAmount} onChangeText={setNoaAmount} keyboardType="decimal-pad" placeholder="0.00" />
-        </Field>,
-      )}
-      <Hint>
-        It&apos;s on your notice of assessment and in CRA My Account. Each later year adds 18% of the previous year&apos;s earned income, up to the yearly maximum.
-      </Hint>
-      {incomeYears.map((y) => (
-        <View key={y}>
-          {half(
-            <Field label={`${y} Earned Income`}>
-              <Input
-                value={income[String(y)] ?? ''}
-                onChangeText={(v) => setIncome({ ...income, [String(y)]: v })}
-                keyboardType="decimal-pad"
-                placeholder="Before tax"
-              />
-            </Field>,
-            <Field label={`${y} Pension Adj.`}>
-              <Input
-                value={pa[String(y)] ?? ''}
-                onChangeText={(v) => setPa({ ...pa, [String(y)]: v })}
-                keyboardType="decimal-pad"
-                placeholder="T4 box 52"
-              />
-            </Field>,
-          )}
-        </View>
-      ))}
-      <Hint>FHSA room needs nothing here — it starts from the date your first FHSA was opened.</Hint>
-      <Button title={saved ? 'Saved' : 'Save Room Details'} onPress={save} />
-    </View>
-  );
-}
-
-export function RoomSettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
-  return (
-    <Sheet visible={visible} onClose={onClose} title="Room Details">
-      <RoomSettingsForm onSaved={onClose} />
     </Sheet>
   );
 }

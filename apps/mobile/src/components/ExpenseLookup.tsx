@@ -336,7 +336,7 @@ function SavePresetSheet({
       <Button title="Save as New" onPress={() => save()} disabled={full} />
       {full ? (
         <Text className="mt-1.5 text-xs text-gray-500">
-          You have {MAX_LOOKUP_PRESETS} presets — replace one below.
+          You have {MAX_LOOKUP_PRESETS} presets - replace one below.
         </Text>
       ) : null}
 

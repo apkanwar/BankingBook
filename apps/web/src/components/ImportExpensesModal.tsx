@@ -449,7 +449,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                           />
                           {r.isCredit && (
                             <span className="mt-0.5 block text-3xs font-medium text-emerald-600">
-                              Credit / refund — skipped by default
+                              Credit / refund - skipped by default
                             </span>
                           )}
                         </td>
@@ -536,7 +536,7 @@ function Pick({
         value={value}
         onChange={(e) => onChange(Number(e.target.value))}
       >
-        <option value={-1}>—</option>
+        <option value={-1}>-</option>
         {options.map((i) => (
           <option key={i} value={i}>
             {labelFor(i)}

@@ -3,13 +3,13 @@
  *
  * BankingBook's budget says how much a month saved (see `monthSummary` in
  * ./calc); this module tracks the accounts that money lands in — TFSA, FHSA,
- * RRSP, non-registered, mutual funds, savings accounts — as contributions and
+ * non-registered, mutual funds, savings accounts — as contributions and
  * withdrawals only. No market values or returns: the app can't know them.
  *
  * Shared and pure (no I/O, no clock reads: callers pass `asOf`) so web and
  * mobile agree on contribution room and on the Unused Money figure:
  *
- *   - CRA contribution room for TFSA / FHSA / RRSP, summed across every
+ *   - CRA contribution room for TFSA / FHSA, summed across every
  *     account of the kind, with a projection that includes scheduled
  *     recurring contributions so an over-contribution is caught before it
  *     happens.
@@ -29,7 +29,6 @@ import { round2 } from "./calc";
 export const INVESTMENT_KINDS = [
   "tfsa",
   "fhsa",
-  "rrsp",
   "non_registered",
   "mutual_fund",
   "savings",
@@ -37,7 +36,7 @@ export const INVESTMENT_KINDS = [
 export type InvestmentKind = (typeof INVESTMENT_KINDS)[number];
 
 /** The kinds CRA caps with contribution room. */
-export const REGISTERED_KINDS = ["tfsa", "fhsa", "rrsp"] as const;
+export const REGISTERED_KINDS = ["tfsa", "fhsa"] as const;
 export type RegisteredKind = (typeof REGISTERED_KINDS)[number];
 
 export interface InvestmentKindInfo {
@@ -66,13 +65,6 @@ export const INVESTMENT_KIND_INFO: Record<InvestmentKind, InvestmentKindInfo> = 
     hint: "First Home Savings Account. $8,000 a year, $40,000 lifetime.",
     color: "#0D9488",
   },
-  rrsp: {
-    label: "RRSP",
-    short: "RRSP",
-    registered: true,
-    hint: "Registered Retirement Savings Plan. Room comes from last year's income.",
-    color: "#7C3AED",
-  },
   non_registered: {
     label: "Non-Registered",
     short: "NR",
@@ -84,7 +76,7 @@ export const INVESTMENT_KIND_INFO: Record<InvestmentKind, InvestmentKindInfo> = 
     label: "Mutual Funds",
     short: "Funds",
     registered: false,
-    hint: "Funds held outside a TFSA, FHSA or RRSP. Funds inside one belong under that account type.",
+    hint: "Funds held outside a TFSA or FHSA. Funds inside one belong under that account type.",
     color: "#DB2777",
   },
   savings: {
@@ -118,20 +110,11 @@ export const TFSA_LIMITS: Record<number, number> = {
   2024: 7000, 2025: 7000, 2026: 7000,
 };
 
-/** RRSP dollar limit by year (the cap on 18% of last year's earned income). */
-export const RRSP_DOLLAR_LIMITS: Record<number, number> = {
-  2020: 27230, 2021: 27830, 2022: 29210, 2023: 30780,
-  2024: 31560, 2025: 32490, 2026: 33810, 2027: 35390,
-};
-
 export const TFSA_FIRST_YEAR = 2009;
 export const FHSA_FIRST_YEAR = 2023;
 export const FHSA_ANNUAL_LIMIT = 8000;
 export const FHSA_CARRY_FORWARD_MAX = 8000;
 export const FHSA_LIFETIME_LIMIT = 40000;
-export const RRSP_EARNED_INCOME_RATE = 0.18;
-/** CRA only charges the RRSP over-contribution tax past this cushion. */
-export const RRSP_OVERCONTRIBUTION_CUSHION = 2000;
 
 /**
  * Every limit the room estimates use, by year. The apps load these from the
@@ -141,7 +124,6 @@ export const RRSP_OVERCONTRIBUTION_CUSHION = 2000;
  */
 export interface ContributionLimits {
   tfsa: Record<number, number>;
-  rrspDollar: Record<number, number>;
   fhsaAnnual: Record<number, number>;
   fhsaLifetime: Record<number, number>;
   fhsaCarryForward: Record<number, number>;
@@ -149,7 +131,6 @@ export interface ContributionLimits {
 
 export const DEFAULT_CONTRIBUTION_LIMITS: ContributionLimits = {
   tfsa: TFSA_LIMITS,
-  rrspDollar: RRSP_DOLLAR_LIMITS,
   fhsaAnnual: { [FHSA_FIRST_YEAR]: FHSA_ANNUAL_LIMIT },
   fhsaLifetime: { [FHSA_FIRST_YEAR]: FHSA_LIFETIME_LIMIT },
   fhsaCarryForward: { [FHSA_FIRST_YEAR]: FHSA_CARRY_FORWARD_MAX },
@@ -158,7 +139,6 @@ export const DEFAULT_CONTRIBUTION_LIMITS: ContributionLimits = {
 /** The `contribution_limits.kind` value for each table. */
 export const CONTRIBUTION_LIMIT_KINDS = {
   tfsa: "tfsa",
-  rrsp_dollar: "rrspDollar",
   fhsa_annual: "fhsaAnnual",
   fhsa_lifetime: "fhsaLifetime",
   fhsa_carry_forward: "fhsaCarryForward",
@@ -167,13 +147,13 @@ export const CONTRIBUTION_LIMIT_KINDS = {
 /**
  * Rows from `contribution_limits` ({ kind, year, amount }) merged over the
  * built-in defaults: a row always wins for its year, and anything the table
- * doesn't have keeps its default. Unknown kinds, impossible years and
- * negative or non-numeric amounts are dropped.
+ * doesn't have keeps its default. Unknown kinds (including the RRSP rows the
+ * table still holds), impossible years and negative or non-numeric amounts
+ * are dropped.
  */
 export function parseContributionLimits(rows: unknown): ContributionLimits {
   const out: ContributionLimits = {
     tfsa: { ...DEFAULT_CONTRIBUTION_LIMITS.tfsa },
-    rrspDollar: { ...DEFAULT_CONTRIBUTION_LIMITS.rrspDollar },
     fhsaAnnual: { ...DEFAULT_CONTRIBUTION_LIMITS.fhsaAnnual },
     fhsaLifetime: { ...DEFAULT_CONTRIBUTION_LIMITS.fhsaLifetime },
     fhsaCarryForward: { ...DEFAULT_CONTRIBUTION_LIMITS.fhsaCarryForward },
@@ -182,7 +162,9 @@ export function parseContributionLimits(rows: unknown): ContributionLimits {
   for (const row of rows) {
     if (!row || typeof row !== "object") continue;
     const r = row as Record<string, unknown>;
-    const key = CONTRIBUTION_LIMIT_KINDS[r.kind as keyof typeof CONTRIBUTION_LIMIT_KINDS];
+    const key = Object.hasOwn(CONTRIBUTION_LIMIT_KINDS, String(r.kind))
+      ? CONTRIBUTION_LIMIT_KINDS[r.kind as keyof typeof CONTRIBUTION_LIMIT_KINDS]
+      : undefined;
     const year = typeof r.year === "string" ? Number(r.year) : r.year;
     const amount = typeof r.amount === "string" ? Number(r.amount) : r.amount;
     if (!key || typeof year !== "number" || !Number.isInteger(year) || year < 2009 || year > 2200) continue;
@@ -213,8 +195,6 @@ export function limitFor(table: Record<number, number>, year: number): number {
 }
 export const tfsaLimitFor = (year: number, limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS) =>
   year < TFSA_FIRST_YEAR ? 0 : limitFor(limits.tfsa, year);
-export const rrspDollarLimitFor = (year: number, limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS) =>
-  limitFor(limits.rrspDollar, year);
 
 /* ------------------------------------------------------------------ */
 /* Records                                                             */
@@ -227,12 +207,9 @@ export interface InvestmentAccount {
   institution?: string | null;
   /** YYYY-MM-DD. For an FHSA this starts its contribution room. */
   openedOn?: string | null;
-  /** What was in the account when tracking started (not counted as a
-   *  contribution, and never toward room). */
-  openingBalance: number;
-  /** Registered accounts: net contributions made in PAST years, before the
-   *  user tracked them here (contributions minus past-year withdrawals). They
-   *  count against room. This year's go in as dated contributions. */
+  /** Everything put in during the years before the user tracked it here, as
+   *  one total (net of withdrawals in those years). For a TFSA or FHSA it
+   *  counts against room. This year's go in as dated contributions. */
   priorContributions: number;
   archived?: boolean;
 }
@@ -364,8 +341,9 @@ export function prevMonthKey(mk: string): string {
 
 export interface AccountBalance {
   accountId: string;
-  /** Opening balance + contributions − withdrawals dated on or before asOf. */
-  netContributed: number;
+  /** Past-years total + contributions − withdrawals dated on or before asOf.
+   *  Money put in, not market value. */
+  totalContributed: number;
   contributed: number;
   withdrawn: number;
   /** Contributions dated after asOf (scheduled recurring, future-dated). */
@@ -395,7 +373,7 @@ export function accountBalances(
       contributed: round2(contributed),
       withdrawn: round2(withdrawn),
       scheduled: round2(scheduled),
-      netContributed: round2(a.openingBalance + contributed - withdrawn),
+      totalContributed: round2((a.priorContributions || 0) + contributed - withdrawn),
     };
   });
 }
@@ -404,19 +382,10 @@ export function accountBalances(
 /* Contribution room                                                   */
 /* ------------------------------------------------------------------ */
 
-/** What room estimates need beyond the transactions themselves. Stored as
- *  jsonb on the profile; see parseInvestmentSettings. */
+/** Unused Money preferences, stored as jsonb on the profile; see
+ *  parseInvestmentSettings. (The birthday TFSA room needs is its own profile
+ *  column.) */
 export interface InvestmentSettings {
-  birthYear: number | null;
-  /** Year the user became a Canadian resident; null = always. */
-  residentSince: number | null;
-  /** Gross earned income by year ("2025" → 85000), for RRSP room. */
-  rrspEarnedIncome: Record<string, number>;
-  /** Pension adjustment by year (T4 box 52), subtracted from new RRSP room. */
-  rrspPensionAdjustment: Record<string, number>;
-  /** "RRSP deduction limit" for `year` from that year's notice of assessment
-   *  — the starting point later years build on. */
-  rrspDeductionLimit: { year: number; amount: number } | null;
   /** Manual correction to Unused Money ("I actually have $X more"). */
   cashAdjustment: number;
   /** YYYY-MM: Unused Money counts budget savings from this month on. */
@@ -424,11 +393,6 @@ export interface InvestmentSettings {
 }
 
 export const DEFAULT_INVESTMENT_SETTINGS: InvestmentSettings = {
-  birthYear: null,
-  residentSince: null,
-  rrspEarnedIncome: {},
-  rrspPensionAdjustment: {},
-  rrspDeductionLimit: null,
   cashAdjustment: 0,
   trackingStartMonth: null,
 };
@@ -437,42 +401,33 @@ const num = (v: unknown): number | null => {
   const n = typeof v === "string" ? Number(v) : v;
   return typeof n === "number" && Number.isFinite(n) ? n : null;
 };
-const yearNum = (v: unknown): number | null => {
-  const n = num(v);
-  return n != null && n >= 1900 && n <= 2200 ? Math.trunc(n) : null;
-};
-const byYear = (v: unknown): Record<string, number> => {
-  const out: Record<string, number> = {};
-  if (v && typeof v === "object")
-    for (const [k, x] of Object.entries(v as Record<string, unknown>)) {
-      const n = num(x);
-      if (/^\d{4}$/.test(k) && n != null && n >= 0) out[k] = n;
-    }
-  return out;
-};
 
-/** Validate the profile's jsonb; anything malformed falls back to defaults. */
+/** Validate the profile's jsonb; anything malformed falls back to defaults
+ *  and keys from older versions (RRSP, birth year, residency) are ignored. */
 export function parseInvestmentSettings(raw: unknown): InvestmentSettings {
   if (!raw || typeof raw !== "object") return { ...DEFAULT_INVESTMENT_SETTINGS };
   const r = raw as Record<string, unknown>;
-  const lim = r.rrspDeductionLimit as Record<string, unknown> | null | undefined;
-  const limYear = lim ? yearNum(lim.year) : null;
-  const limAmount = lim ? num(lim.amount) : null;
   const start = typeof r.trackingStartMonth === "string" && /^\d{4}-\d{2}$/.test(r.trackingStartMonth)
     ? r.trackingStartMonth
     : null;
   return {
-    birthYear: yearNum(r.birthYear),
-    residentSince: yearNum(r.residentSince),
-    rrspEarnedIncome: byYear(r.rrspEarnedIncome),
-    rrspPensionAdjustment: byYear(r.rrspPensionAdjustment),
-    rrspDeductionLimit:
-      limYear != null && limAmount != null && limAmount >= 0
-        ? { year: limYear, amount: limAmount }
-        : null,
     cashAdjustment: num(r.cashAdjustment) ?? 0,
     trackingStartMonth: start,
   };
+}
+
+/** "1995-04-12" → 1995; null for anything that isn't a plausible date. */
+export function birthYearOf(birthday: string | null | undefined): number | null {
+  if (!birthday || !/^\d{4}-\d{2}-\d{2}/.test(birthday)) return null;
+  const y = Number(birthday.slice(0, 4));
+  return y >= 1900 && y <= 2200 ? y : null;
+}
+
+/** An account's name when the user gives no nickname: "Wealthsimple TFSA". */
+export function defaultAccountName(institution: string | null | undefined, kind: InvestmentKind): string {
+  const inst = (institution ?? "").trim();
+  const label = INVESTMENT_KIND_INFO[kind].label;
+  return inst ? `${inst} ${label}` : label;
 }
 
 export interface RoomStatus {
@@ -554,14 +509,17 @@ function finish(
   };
 }
 
+/** Shown in place of TFSA room until the profile has a birthday. */
+export const TFSA_NEEDS_BIRTHDAY = "Add your birthday on your Profile to estimate TFSA room.";
+
 /**
  * TFSA room for `year`: every year's limit since the user became eligible
- * (18, resident, and 2009 or later), less contributions made before the year,
+ * (the year they turn 18, and 2009 or later), less contributions made before the year,
  * plus withdrawals made before the year (CRA adds those back the following
  * January 1st). Prior (untracked) contributions count as made before.
  */
 export function tfsaRoom(
-  settings: Pick<InvestmentSettings, "birthYear" | "residentSince">,
+  birthYear: number | null,
   accounts: InvestmentAccount[],
   txns: InvestmentTxn[],
   year: number,
@@ -569,9 +527,9 @@ export function tfsaRoom(
   limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS,
 ): RoomStatus {
   const { flows, prior, count } = flowsFor("tfsa", accounts, txns);
-  if (settings.birthYear == null)
-    return finish("tfsa", year, null, flows, asOf, ["Add your birth year to estimate TFSA room."], count === 0);
-  const from = Math.max(TFSA_FIRST_YEAR, settings.birthYear + 18, settings.residentSince ?? 0);
+  if (birthYear == null)
+    return finish("tfsa", year, null, flows, asOf, [TFSA_NEEDS_BIRTHDAY], count === 0);
+  const from = Math.max(TFSA_FIRST_YEAR, birthYear + 18);
   let cumulative = 0;
   for (let y = from; y <= year; y++) cumulative += tfsaLimitFor(y, limits);
   const before = (x: Flow) => yearOf(x.date) < year;
@@ -629,48 +587,9 @@ export function fhsaRoom(
   };
 }
 
-/**
- * RRSP room for `year`, built forward from a notice-of-assessment deduction
- * limit: each later year adds min(18% × the previous year's earned income,
- * that year's dollar limit) − the previous year's pension adjustment, and
- * subtracts the previous year's contributions. Withdrawals never restore
- * room. A year whose earned income is missing adds no new room and says so.
- */
-export function rrspRoom(
-  settings: Pick<InvestmentSettings, "rrspEarnedIncome" | "rrspPensionAdjustment" | "rrspDeductionLimit">,
-  accounts: InvestmentAccount[],
-  txns: InvestmentTxn[],
-  year: number,
-  asOf: string,
-  limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS,
-): RoomStatus {
-  const { flows, count } = flowsFor("rrsp", accounts, txns);
-  const base = settings.rrspDeductionLimit;
-  if (!base)
-    return finish("rrsp", year, null, flows, asOf,
-      ["Add your RRSP deduction limit from your latest notice of assessment."], count === 0);
-  if (year < base.year)
-    return finish("rrsp", year, null, flows, asOf,
-      [`Your notice of assessment is for ${base.year}; room before then isn't estimated.`], count === 0);
-  const missing: string[] = [];
-  let room = base.amount;
-  for (let y = base.year + 1; y <= year; y++) {
-    const contributedPrev = sumWhere(flows, (x) => yearOf(x.date) === y - 1 && x.direction === "contribution");
-    room -= contributedPrev;
-    const earned = settings.rrspEarnedIncome[String(y - 1)];
-    if (earned == null) {
-      missing.push(`Add your ${y - 1} earned income to add ${y}'s new RRSP room.`);
-      continue;
-    }
-    const pa = settings.rrspPensionAdjustment[String(y - 1)] ?? 0;
-    room += Math.max(0, Math.min(RRSP_EARNED_INCOME_RATE * earned, rrspDollarLimitFor(y, limits)) - pa);
-  }
-  return finish("rrsp", year, room, flows, asOf, missing, count === 0);
-}
-
-/** All three registered kinds for `year`. */
+/** Room for each registered kind (TFSA, FHSA) for `year`. */
 export function roomStatus(
-  settings: InvestmentSettings,
+  birthYear: number | null,
   accounts: InvestmentAccount[],
   txns: InvestmentTxn[],
   year: number,
@@ -679,9 +598,8 @@ export function roomStatus(
 ): RoomStatus[] {
   // Archived accounts stay in: what they took still used up room.
   return [
-    tfsaRoom(settings, accounts, txns, year, asOf, limits),
+    tfsaRoom(birthYear, accounts, txns, year, asOf, limits),
     fhsaRoom(accounts, txns, year, asOf, limits),
-    rrspRoom(settings, accounts, txns, year, asOf, limits),
   ];
 }
 
@@ -786,6 +704,25 @@ export function unusedMoney(input: {
   };
 }
 
+/** Years that have completed months in Unused Money, oldest first. */
+export function unusedYears(unused: UnusedMoney): number[] {
+  return [...new Set(unused.months.map((m) => Number(m.month.slice(0, 4))))].sort((a, b) => a - b);
+}
+
+/** One year's completed months (year to date) and their subtotal. */
+export function unusedMonthsForYear(
+  unused: UnusedMoney,
+  year: number,
+): { months: UnusedMonth[]; subtotal: Omit<UnusedMonth, "month"> } {
+  const months = unused.months.filter((m) => m.month.startsWith(`${year}-`));
+  const sum = (k: "saved" | "assigned" | "withdrawn" | "unused") =>
+    round2(months.reduce((s, m) => s + m[k], 0));
+  return {
+    months,
+    subtotal: { saved: sum("saved"), assigned: sum("assigned"), withdrawn: sum("withdrawn"), unused: sum("unused") },
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Overview: everything the Investments screen shows, in one call      */
 /* ------------------------------------------------------------------ */
@@ -817,10 +754,7 @@ export function roomAlerts(room: RoomStatus[], fmt: (n: number) => string): Inve
   for (const r of room) {
     const label = INVESTMENT_KIND_INFO[r.kind].label;
     if (r.overBy > 0) {
-      const penalty =
-        r.kind === "rrsp"
-          ? `CRA allows a ${fmt(RRSP_OVERCONTRIBUTION_CUSHION)} cushion, then charges 1% a month on the excess.`
-          : "CRA charges 1% a month on the excess until it's withdrawn.";
+      const penalty = "CRA charges 1% a month on the excess until it's withdrawn.";
       out.push({
         kind: r.kind,
         level: "over",
@@ -847,6 +781,8 @@ export function investmentOverview(input: {
   txns: InvestmentTxn[];
   recurring: RecurringContribution[];
   settings: InvestmentSettings;
+  /** The profile's birthday (YYYY-MM-DD); TFSA room needs it. */
+  birthday: string | null;
   /** The year being viewed (room is shown for it). */
   year: number;
   /** Today, YYYY-MM-DD. */
@@ -858,6 +794,7 @@ export function investmentOverview(input: {
   limits?: ContributionLimits;
 }): InvestmentOverview {
   const limits = input.limits ?? DEFAULT_CONTRIBUTION_LIMITS;
+  const birthYear = birthYearOf(input.birthday);
   const todayYear = yearOf(input.today);
   const currentMonth = input.today.slice(0, 7);
   const lastYear = Math.max(input.year, todayYear);
@@ -874,11 +811,11 @@ export function investmentOverview(input: {
       months.push({ month: mk, saved: input.monthSavings(mk).actual });
   const now = input.monthSavings(currentMonth);
 
-  const room = roomStatus(input.settings, input.accounts, txns, input.year, input.today, limits);
+  const room = roomStatus(birthYear, input.accounts, txns, input.year, input.today, limits);
   const currentRoom =
     input.year === todayYear
       ? room
-      : roomStatus(input.settings, input.accounts, txns, todayYear, input.today, limits);
+      : roomStatus(birthYear, input.accounts, txns, todayYear, input.today, limits);
 
   return {
     txns,

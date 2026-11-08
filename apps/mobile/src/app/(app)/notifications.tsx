@@ -94,7 +94,7 @@ function SavingsAdviceCard() {
         onPress={() => {
           store.applySavingsCatchUp();
           showToast({
-            message: `Savings plan applied — ${advice.suggestedPercent}% for the rest of the year.`,
+            message: `Savings plan applied - ${advice.suggestedPercent}% for the rest of the year.`,
           });
         }}
         accessibilityRole="button"

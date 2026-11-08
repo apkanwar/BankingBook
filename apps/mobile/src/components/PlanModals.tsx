@@ -44,12 +44,12 @@ export function PlanFormModal({
       <View className="flex-row gap-3">
         <View className="flex-1">
           <Field label="Trip start (optional)">
-            <DateField value={startDate} onChange={setStartDate} clearable placeholder="—" />
+            <DateField value={startDate} onChange={setStartDate} clearable placeholder="-" />
           </Field>
         </View>
         <View className="flex-1">
           <Field label="Trip end (optional)">
-            <DateField value={endDate} onChange={setEndDate} clearable placeholder="—" />
+            <DateField value={endDate} onChange={setEndDate} clearable placeholder="-" />
           </Field>
         </View>
       </View>

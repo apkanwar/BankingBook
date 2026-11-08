@@ -4,6 +4,8 @@ import { useState } from "react";
 import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
+  defaultAccountName,
+  isRegisteredKind,
   type InvestmentAccount,
   type InvestmentKind,
 } from "@bankingbook/core";
@@ -22,25 +24,31 @@ export function InvestmentAccountModal({
 }) {
   const inv = useInvestments();
   const [kind, setKind] = useState<InvestmentKind>(edit?.kind ?? "tfsa");
-  const [name, setName] = useState(edit?.name ?? "");
   const [institution, setInstitution] = useState(edit?.institution ?? "");
   const [openedOn, setOpenedOn] = useState(edit?.openedOn ?? "");
-  const [opening, setOpening] = useState(edit?.openingBalance ? String(edit.openingBalance) : "");
   const [prior, setPrior] = useState(edit?.priorContributions ? String(edit.priorContributions) : "");
+  // An existing account keeps its name; it only counts as a nickname when it
+  // differs from the name the app would give it.
+  const [nickname, setNickname] = useState(
+    edit && edit.name !== defaultAccountName(edit.institution, edit.kind) ? edit.name : "",
+  );
   const [archived, setArchived] = useState(edit?.archived ?? false);
+  const [tried, setTried] = useState(false);
 
   const info = INVESTMENT_KIND_INFO[kind];
-  const countsPrior = kind === "tfsa" || kind === "fhsa";
+  const isFhsa = kind === "fhsa";
+  const missingInstitution = !institution.trim();
+  const missingOpened = isFhsa && !openedOn;
 
   function save() {
-    const label = name.trim() || `${institution.trim() ? `${institution.trim()} ` : ""}${info.label}`;
+    setTried(true);
+    if (missingInstitution || missingOpened) return;
     const data: Omit<InvestmentAccount, "id"> = {
-      name: label,
+      name: nickname.trim() || defaultAccountName(institution, kind),
       kind,
-      institution: institution.trim() || null,
-      openedOn: openedOn || (kind === "fhsa" && !edit ? todayKey() : null),
-      openingBalance: Math.max(0, parseFloat(opening) || 0),
-      priorContributions: countsPrior ? Math.max(0, parseFloat(prior) || 0) : 0,
+      institution: institution.trim(),
+      openedOn: isFhsa ? openedOn : null,
+      priorContributions: Math.max(0, parseFloat(prior) || 0),
       archived,
     };
     if (edit) inv.updateAccount(edit.id, data);
@@ -67,68 +75,69 @@ export function InvestmentAccountModal({
           </select>
         </Field>
         <p className="-mt-2 text-xs text-gray-400">{info.hint}</p>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label="Name">
+
+        <div>
+          <Field label="Institution">
             <input
               className={inputClass}
-              placeholder={`e.g. ${info.label}`}
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-            />
-          </Field>
-          <Field label="Institution (Optional)">
-            <input
-              className={inputClass}
-              placeholder="e.g. Wealthsimple"
+              placeholder="e.g. Wealthsimple, TD, EQ Bank"
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
+              autoFocus={!edit}
             />
           </Field>
+          {missingInstitution && <p className="mt-1.5 text-xs text-gray-400">Institution is required.</p>}
         </div>
-        <div className="grid grid-cols-2 gap-3">
-          <Field label={kind === "fhsa" ? "Opened On" : "Opened On (Optional)"}>
-            <input className={inputClass} type="date" value={openedOn} onChange={(e) => setOpenedOn(e.target.value)} />
-          </Field>
-          <Field label="Balance Today (Optional)">
+
+        {isFhsa && (
+          <div>
+            <Field label="Opened On">
+              <input
+                className={inputClass}
+                type="date"
+                value={openedOn}
+                max={todayKey()}
+                onChange={(e) => setOpenedOn(e.target.value)}
+              />
+            </Field>
+            <p className={`mt-1.5 text-xs ${tried && missingOpened ? "text-red-600" : "text-gray-400"}`}>
+              {tried && missingOpened
+                ? "Opened On is required for an FHSA."
+                : "Your FHSA room starts the year your first FHSA was opened."}
+            </p>
+          </div>
+        )}
+
+        <div>
+          <Field label="Contributed in Past Years">
             <input
               className={inputClass}
               type="number"
               step="0.01"
               min="0"
               placeholder="0.00"
-              value={opening}
-              onChange={(e) => setOpening(e.target.value)}
+              value={prior}
+              onChange={(e) => setPrior(e.target.value)}
+            />
+          </Field>
+          <p className="mt-1.5 text-xs text-gray-400">
+            {isRegisteredKind(kind)
+              ? "Everything from the years before you started tracking here, as one total - it counts toward your room."
+              : "Everything from the years before you started tracking here, as one total."}
+          </p>
+        </div>
+
+        <div>
+          <Field label="Nickname (Optional)">
+            <input
+              className={inputClass}
+              placeholder={defaultAccountName(institution || null, kind)}
+              value={nickname}
+              onChange={(e) => setNickname(e.target.value)}
             />
           </Field>
         </div>
-        {kind === "fhsa" && (
-          <p className="-mt-2 text-xs text-gray-400">Your FHSA room starts the year the first one was opened.</p>
-        )}
-        {countsPrior && (
-          <div>
-            <Field label="Contributed in Past Years">
-              <input
-                className={inputClass}
-                type="number"
-                step="0.01"
-                min="0"
-                placeholder="0.00"
-                value={prior}
-                onChange={(e) => setPrior(e.target.value)}
-              />
-            </Field>
-            <p className="mt-1.5 text-xs text-gray-400">
-              {kind === "tfsa"
-                ? "Everything from the years before you started tracking here, as one total (minus what you took out in those years). Track this year's contributions in the app."
-                : "Everything from the years before you started tracking here, as one total. Track this year's contributions in the app."}
-            </p>
-          </div>
-        )}
-        {kind === "rrsp" && (
-          <p className="text-xs text-gray-400">
-            RRSP room comes from your notice of assessment — set it up under Room Details on the Investments page.
-          </p>
-        )}
+
         {edit && (
           <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-100 p-3">
             <div>
@@ -142,7 +151,7 @@ export function InvestmentAccountModal({
           <button type="button" onClick={onClose} className={btnGhost}>
             Cancel
           </button>
-          <button type="submit" className={btnPrimary}>
+          <button type="submit" disabled={missingInstitution} className={btnPrimary}>
             {edit ? "Save Changes" : "Add Account"}
           </button>
         </div>

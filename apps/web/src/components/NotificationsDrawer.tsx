@@ -92,7 +92,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           )}
           {!advice && applied !== null && (
             <p className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-              Savings plan applied — {applied}% for the rest of the year.
+              Savings plan applied - {applied}% for the rest of the year.
             </p>
           )}
           {/* Room warnings are computed, not stored: they stay until the

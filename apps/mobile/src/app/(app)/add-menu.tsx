@@ -10,11 +10,10 @@ import { ExpenseFormModal } from '@/components/ExpenseFormModal';
 import { IncomeFormModal } from '@/components/IncomeFormModal';
 import { PlanFormModal } from '@/components/PlanModals';
 import { ImportSheet } from '@/components/ImportSheet';
-import { ContributionSheet, InvestmentAccountSheet } from '@/components/InvestmentForms';
 import { useLayout } from '@/lib/layout';
 
 type IconName = keyof typeof Ionicons.glyphMap;
-type Kind = 'expense' | 'income' | 'plan' | 'import' | 'contribution' | 'account' | null;
+type Kind = 'expense' | 'income' | 'plan' | 'import' | null;
 
 function MenuRow({ icon, label, onPress }: { icon: IconName; label: string; onPress: () => void }) {
   return (
@@ -38,8 +37,7 @@ export default function AddModal() {
     params.kind === 'expense' ||
       params.kind === 'income' ||
       params.kind === 'plan' ||
-      params.kind === 'import' ||
-      params.kind === 'contribution'
+      params.kind === 'import'
       ? params.kind
       : null,
   );
@@ -49,9 +47,6 @@ export default function AddModal() {
   if (kind === 'income') return <IncomeFormModal visible onClose={close} />;
   if (kind === 'plan') return <PlanFormModal visible onClose={close} />;
   if (kind === 'import') return <ImportSheet visible onClose={close} />;
-  if (kind === 'contribution')
-    return <ContributionSheet visible onClose={close} onAddAccount={() => setKind('account')} />;
-  if (kind === 'account') return <InvestmentAccountSheet visible onClose={close} />;
 
   // The options menu, anchored above the + (search) tab at the bottom-right,
   // or on the iPhone Duo beside its + on the side, bottoms aligned.
@@ -67,7 +62,6 @@ export default function AddModal() {
               <MenuRow icon="receipt-outline" label="Add Expense" onPress={() => setKind('expense')} />
               <MenuRow icon="wallet-outline" label="Add Income" onPress={() => setKind('income')} />
               <MenuRow icon="flag-outline" label="Create Plan" onPress={() => setKind('plan')} />
-              <MenuRow icon="trending-up-outline" label="Add Contribution" onPress={() => setKind('contribution')} />
               <MenuRow icon="cloud-upload-outline" label="Import Transactions" onPress={() => setKind('import')} />
             </View>
           </GlassSurface>

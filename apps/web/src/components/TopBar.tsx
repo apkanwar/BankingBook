@@ -1,14 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, FileUp, PiggyBank, type LucideIcon } from "lucide-react";
+import { Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, FileUp, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useInvestments } from "@/lib/investments";
 import { ExpenseModal } from "./ExpenseModal";
 import { IncomeModal } from "./IncomeModal";
 import { PlanModal } from "./PlanModal";
-import { ContributionModal } from "./ContributionModal";
-import { InvestmentAccountModal } from "./InvestmentAccountModal";
 import { ImportExpensesModal } from "./ImportExpensesModal";
 import { NotificationsDrawer } from "./NotificationsDrawer";
 import { SavingsAdvicePopup } from "./SavingsAdvice";
@@ -18,7 +16,7 @@ const MONTHS = [
   "July", "August", "September", "October", "November", "December",
 ];
 
-type AddModal = "expense" | "income" | "plan" | "contribution" | "account";
+type AddModal = "expense" | "income" | "plan";
 
 export function TopBar() {
   const store = useStore();
@@ -163,7 +161,6 @@ export function TopBar() {
                 <MenuItem icon={Receipt} label="Expense" shortcut={`${modKey}⇧E`} onClick={() => open("expense")} />
                 <MenuItem icon={Wallet} label="Income" shortcut={`${modKey}⇧I`} onClick={() => open("income")} />
                 <MenuItem icon={Target} label="Payment Plan" shortcut={`${modKey}⇧P`} onClick={() => open("plan")} />
-                <MenuItem icon={PiggyBank} label="Investment Contribution" onClick={() => open("contribution")} />
                 <MenuItem
                   icon={FileUp}
                   label="Import Transactions"
@@ -184,10 +181,6 @@ export function TopBar() {
       )}
       {modal === "income" && <IncomeModal onClose={() => setModal(null)} />}
       {modal === "plan" && <PlanModal onClose={() => setModal(null)} />}
-      {modal === "contribution" && (
-        <ContributionModal onClose={() => setModal(null)} onAddAccount={() => setModal("account")} />
-      )}
-      {modal === "account" && <InvestmentAccountModal onClose={() => setModal(null)} />}
       {showUpload && <ImportExpensesModal onClose={() => setShowUpload(false)} />}
       {showNotifs && <NotificationsDrawer onClose={() => setShowNotifs(false)} />}
       {!store.loading &&
@@ -214,7 +207,7 @@ function MenuItem({
 }: {
   icon: LucideIcon;
   label: string;
-  shortcut?: string;
+  shortcut: string;
   onClick: () => void;
 }) {
   return (

@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
+import { router, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
-  RRSP_OVERCONTRIBUTION_CUSHION,
   latestLimitYear,
+  unusedMonthsForYear,
+  unusedYears,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
@@ -19,7 +20,6 @@ import {
   ContributionSheet,
   InvestmentAccountSheet,
   RecurringContributionSheet,
-  RoomSettingsSheet,
   UnusedSettingsSheet,
   monthName,
 } from '@/components/InvestmentForms';
@@ -32,7 +32,6 @@ type SheetState =
   | { kind: 'account'; edit?: InvestmentAccount }
   | { kind: 'contribution'; edit?: InvestmentTxn; defaults?: { amount?: number; accountId?: string } }
   | { kind: 'recurring'; series: RecurringContribution }
-  | { kind: 'room' }
   | { kind: 'unused' };
 
 const shortDate = (d: string) =>
@@ -97,9 +96,8 @@ export default function Investments() {
           <RecurringCard onEdit={(s) => setSheet({ kind: 'recurring', series: s })} />
         </Column>
         <Column>
-          <RoomCard year={store.year} onDetails={() => setSheet({ kind: 'room' })} />
+          <RoomCard year={store.year} />
           <AccountsCard
-            onAdd={() => setSheet({ kind: 'account' })}
             onEdit={(a) => setSheet({ kind: 'account', edit: a })}
           />
         </Column>
@@ -114,11 +112,9 @@ export default function Investments() {
           onClose={close}
           edit={sheet.edit}
           defaults={sheet.defaults}
-          onAddAccount={() => setSheet({ kind: 'account' })}
         />
       ) : null}
       {sheet?.kind === 'recurring' ? <RecurringContributionSheet visible onClose={close} series={sheet.series} /> : null}
-      {sheet?.kind === 'room' ? <RoomSettingsSheet visible onClose={close} /> : null}
       {sheet?.kind === 'unused' ? <UnusedSettingsSheet visible onClose={close} /> : null}
     </Screen>
   );
@@ -156,7 +152,7 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
       <Text className="mt-1 text-sm text-gray-500">
         {short
           ? "You've moved more out of income into accounts than your budget saved."
-          : "Savings your budget recorded that haven't gone into an account — usually sitting in chequing."}
+          : "Savings your budget recorded that haven't gone into an account - usually sitting in chequing."}
       </Text>
       <Text className="mt-1 text-xs text-gray-400">
         {start ? `Counting completed months since ${monthName(start)}.` : 'Starts counting when you add your first account.'}
@@ -182,24 +178,125 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
           <Button title="Move to an Account" onPress={() => onMove(u.total)} />
         </View>
       ) : null}
+      <UnusedMonths />
     </Card>
+  );
+}
+
+function YearStep({ dir, disabled, onPress }: { dir: -1 | 1; disabled: boolean; onPress: () => void }) {
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={dir < 0 ? 'Previous year' : 'Next year'}
+      className={`rounded-full border border-gray-200 p-1 ${disabled ? 'opacity-40' : 'active:opacity-60'}`}
+    >
+      <Ionicons name={dir < 0 ? 'chevron-back' : 'chevron-forward'} size={14} color={colors.gray[700]} />
+    </Pressable>
+  );
+}
+
+function MonthRow({
+  label,
+  saved,
+  moved,
+  unused,
+  bold,
+}: {
+  label: string;
+  saved: number;
+  moved: number;
+  unused: number;
+  bold?: boolean;
+}) {
+  const weight = bold ? 'font-semibold' : '';
+  return (
+    <View className={`flex-row border-t py-1.5 ${bold ? 'border-gray-200' : 'border-gray-100'}`}>
+      <Text className={`flex-1 text-xs text-gray-800 ${weight}`}>{label}</Text>
+      <Text className={`w-20 text-right text-xs text-gray-800 ${weight}`}>{formatCAD(saved)}</Text>
+      <Text className={`w-20 text-right text-xs text-gray-800 ${weight}`}>{formatCAD(moved)}</Text>
+      <Text className={`w-20 text-right text-xs ${unused < 0 ? 'text-red-600' : 'text-gray-900'} ${bold ? 'font-semibold' : 'font-medium'}`}>
+        {formatCAD(unused)}
+      </Text>
+    </View>
+  );
+}
+
+/** Completed months, one year at a time (year to date), always shown. */
+function UnusedMonths() {
+  const inv = useInvestments();
+  const u = inv.unused;
+  const thisYear = Number(todayKey().slice(0, 4));
+  const years = [...new Set([...unusedYears(u), thisYear])].sort((a, b) => a - b);
+  const [year, setYear] = useState(thisYear);
+  const idx = years.indexOf(year);
+  const { months, subtotal } = unusedMonthsForYear(u, year);
+  return (
+    <View className="mt-4">
+      <View className="flex-row items-center justify-between">
+        <Text className="text-xs font-semibold uppercase tracking-wide text-gray-400">Months</Text>
+        <View className="flex-row items-center gap-2">
+          <YearStep dir={-1} disabled={idx <= 0} onPress={() => setYear(years[idx - 1]!)} />
+          <Text className="min-w-10 text-center text-sm font-semibold text-gray-900">{year}</Text>
+          <YearStep dir={1} disabled={idx >= years.length - 1} onPress={() => setYear(years[idx + 1]!)} />
+        </View>
+      </View>
+      {months.length === 0 ? (
+        <Text className="mt-2 text-xs text-gray-400">
+          {year === thisYear
+            ? `No completed months yet - ${monthName(u.current.month).split(' ')[0]} counts once it ends.`
+            : `No completed months in ${year}.`}
+        </Text>
+      ) : (
+        <View className="mt-2">
+          <View className="flex-row pb-1">
+            {['Month', 'Saved', 'Moved', 'Unused'].map((h, i) => (
+              <Text key={h} className={`text-xs font-medium uppercase text-gray-400 ${i === 0 ? 'flex-1' : 'w-20 text-right'}`}>
+                {h}
+              </Text>
+            ))}
+          </View>
+          {months.map((m) => (
+            <MonthRow
+              key={m.month}
+              label={monthName(m.month).split(' ')[0]!}
+              saved={m.saved}
+              moved={m.assigned - m.withdrawn}
+              unused={m.unused}
+            />
+          ))}
+          <MonthRow
+            label={year === thisYear ? `${year} to Date` : String(year)}
+            saved={subtotal.saved}
+            moved={subtotal.assigned - subtotal.withdrawn}
+            unused={subtotal.unused}
+            bold
+          />
+        </View>
+      )}
+      {u.cashAdjustment !== 0 ? (
+        <Text className="mt-2 text-xs text-gray-400">{`Includes an adjustment of ${formatCAD(u.cashAdjustment)} in the total.`}</Text>
+      ) : null}
+    </View>
   );
 }
 
 /* ------------------------------------------------------------------ */
 
-function RoomCard({ year, onDetails }: { year: number; onDetails: () => void }) {
+function RoomCard({ year }: { year: number }) {
   const inv = useInvestments();
   const shown = inv.room.filter((r) => !r.noAccounts);
   return (
     <Card>
-      <CardHeader title={`Contribution Room · ${year}`} action={{ label: 'Room Details', onPress: onDetails }} />
+      <CardHeader title={`Contribution Room · ${year}`} />
       {shown.length === 0 ? (
-        <EmptyText>Add a TFSA, FHSA or RRSP to see your room left across every account.</EmptyText>
+        <EmptyText>Add a TFSA or FHSA with Add Account above to see your room left across every account.</EmptyText>
       ) : (
         <View className="gap-4">
           {shown.map((r) => (
-            <RoomRow key={r.kind} r={r} onDetails={onDetails} />
+            <RoomRow key={r.kind} r={r} />
           ))}
         </View>
       )}
@@ -210,7 +307,7 @@ function RoomCard({ year, onDetails }: { year: number; onDetails: () => void }) 
   );
 }
 
-function RoomRow({ r, onDetails }: { r: RoomStatus; onDetails: () => void }) {
+function RoomRow({ r }: { r: RoomStatus }) {
   const info = INVESTMENT_KIND_INFO[r.kind];
   const used = r.contributed + r.scheduled;
   const details = [
@@ -249,31 +346,33 @@ function RoomRow({ r, onDetails }: { r: RoomStatus; onDetails: () => void }) {
           Scheduled contributions go {formatCAD(r.projectedOverBy)} over by December.
         </Text>
       ) : null}
-      {r.kind === 'rrsp' && r.overBy > 0 && r.overBy <= RRSP_OVERCONTRIBUTION_CUSHION ? (
-        <Text className="mt-1 text-xs text-amber-700">
-          Within CRA&apos;s {formatCAD(RRSP_OVERCONTRIBUTION_CUSHION)} over-contribution cushion.
-        </Text>
-      ) : null}
-      {r.missing.map((m) => (
-        <Pressable key={m} onPress={onDetails}>
-          <Text className="mt-1 text-xs text-brand-600">{m}</Text>
-        </Pressable>
-      ))}
+      {r.missing.map((m) =>
+        // The birthday lives on the Profile; the FHSA date on the account.
+        r.kind === 'tfsa' ? (
+          <Pressable key={m} onPress={() => router.push('/profile')}>
+            <Text className="mt-1 text-xs text-brand-600">{m}</Text>
+          </Pressable>
+        ) : (
+          <Text key={m} className="mt-1 text-xs text-brand-600">
+            {m}
+          </Text>
+        ),
+      )}
     </View>
   );
 }
 
 /* ------------------------------------------------------------------ */
 
-function AccountsCard({ onAdd, onEdit }: { onAdd: () => void; onEdit: (a: InvestmentAccount) => void }) {
+function AccountsCard({ onEdit }: { onEdit: (a: InvestmentAccount) => void }) {
   const inv = useInvestments();
-  const balance = (id: string) => inv.balances.find((b) => b.accountId === id)?.netContributed ?? 0;
+  const balance = (id: string) => inv.balances.find((b) => b.accountId === id)?.totalContributed ?? 0;
   const total = inv.accounts.reduce((s, a) => s + balance(a.id), 0);
   return (
     <Card>
-      <CardHeader title="Accounts" action={{ label: 'Add', onPress: onAdd }} />
+      <CardHeader title="Accounts" />
       {inv.accounts.length === 0 ? (
-        <EmptyText>No accounts yet. Add each TFSA, RRSP, savings account or fund you put money into.</EmptyText>
+        <EmptyText>No accounts yet. Use Add Account above for each TFSA, FHSA, savings account or fund you put money into.</EmptyText>
       ) : (
         <View>
           {INVESTMENT_KINDS.filter((k) => inv.accounts.some((a) => a.kind === k)).map((k) => (
@@ -374,7 +473,7 @@ function ActivityCard({ year, onEdit }: { year: number; onEdit: (t: InvestmentTx
               <Text className="w-14 text-xs text-gray-400">{shortDate(t.date)}</Text>
               <View className="flex-1">
                 <Text className="text-sm text-gray-800" numberOfLines={1}>
-                  {inv.accountById(t.accountId)?.name ?? '—'}
+                  {inv.accountById(t.accountId)?.name ?? '-'}
                 </Text>
                 <Text className="text-xs text-gray-400" numberOfLines={1}>
                   {[

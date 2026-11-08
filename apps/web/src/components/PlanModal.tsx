@@ -71,7 +71,7 @@ export function PlanModal({ onClose }: { onClose: () => void }) {
           </Field>
         </div>
         <p className="text-xs text-gray-400">
-          Set trip dates to auto-track what you spent during it — you can add
+          Set trip dates to auto-track what you spent during it - you can add
           these later from the plan’s page.
         </p>
         <div className="flex justify-end gap-2 pt-2">

@@ -30,7 +30,7 @@ struct AddExpenseIntent: AppIntent {
   // «today|yesterday»"; category, merchant, and the day-word are optional.
   @Parameter(
     title: "Expense",
-    requestValueDialog: "What's the expense — amount, category, and place?"
+    requestValueDialog: "What's the expense - amount, category, and place?"
   )
   var details: String
 
@@ -65,7 +65,7 @@ struct AddExpenseIntent: AppIntent {
         input = try await $details.requestValue(
           IntentDialog(
             stringLiteral:
-              "I didn't catch an amount — say something like “$5 on food at Tim Hortons”, or say no to finish."
+              "I didn't catch an amount - say something like “$5 on food at Tim Hortons”, or say no to finish."
           ))
         continue
       }
@@ -102,8 +102,8 @@ struct AddExpenseIntent: AppIntent {
 
     switch added {
     case 0: return .result(dialog: "Okay, nothing added.")
-    case 1: return .result(dialog: "Done — expense logged.")
-    default: return .result(dialog: "Done — logged \(added) expenses.")
+    case 1: return .result(dialog: "Done - expense logged.")
+    default: return .result(dialog: "Done - logged \(added) expenses.")
     }
   }
 }
@@ -231,7 +231,7 @@ struct SpendingSummaryIntent: AppIntent {
       let spent = summary["spent"] as? Double,
       let spendableLeft = summary["spendableLeft"] as? Double
     else {
-      return .result(dialog: "I don't have this month's numbers yet — open the app once to sync.")
+      return .result(dialog: "I don't have this month's numbers yet - open the app once to sync.")
     }
 
     // Fold in Siri-added expenses the app hasn't drained yet.
@@ -254,7 +254,7 @@ struct SpendingSummaryIntent: AppIntent {
       return .result(dialog: "You've spent \(spentStr) this month, with \(leftStr) left to spend.")
     }
     let overStr = (-leftNow).formatted(.currency(code: code))
-    return .result(dialog: "You've spent \(spentStr) this month — that's \(overStr) over your spending budget.")
+    return .result(dialog: "You've spent \(spentStr) this month - that's \(overStr) over your spending budget.")
   }
 }
 
@@ -345,10 +345,10 @@ struct LookupPresetIntent: AppIntent {
   func perform() async throws -> some IntentResult & ProvidesDialog {
     let thisYear = Calendar.current.component(.year, from: Date())
     guard let mirror = mirroredPresets(), mirror.year == thisYear else {
-      return .result(dialog: "I don't have this year's numbers yet — open the app once to sync.")
+      return .result(dialog: "I don't have this year's numbers yet - open the app once to sync.")
     }
     guard let match = mirror.presets.first(where: { $0.id == preset.id }) else {
-      return .result(dialog: "I couldn't find that preset — it may have been deleted.")
+      return .result(dialog: "I couldn't find that preset - it may have been deleted.")
     }
     if match.count == 0 {
       return .result(dialog: "You haven't spent anything on \(match.name) this year.")
