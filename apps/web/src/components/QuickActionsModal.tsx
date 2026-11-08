@@ -244,7 +244,8 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
             <p className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
               Applies this month&rsquo;s remaining spendable to your plans,
               next due first: each gets up to what it still owes, and anything
-              left over moves on to the next.{" "}
+              left over moves on to the next. Auto-Plan trips are skipped —
+              their payments are already scheduled.{" "}
               {nextPlan ? (
                 <>
                   Right now it starts with <strong>{nextPlan.name}</strong>.

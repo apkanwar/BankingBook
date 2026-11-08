@@ -191,6 +191,8 @@ export const floorSavingsPercent = (pct: number): number =>
   Math.max(0, Math.floor((pct + 1e-9) / SAVINGS_STEP) * SAVINGS_STEP);
 
 export interface CatchUpResult {
+  /** Completed months' income plus the remaining months' projected income. */
+  yearIncome: number;
   requiredYearSavings: number;
   /** goal% × income of COMPLETED months only — what should be saved by now.
    *  `requiredToDate − savedSoFar` is the honest "behind pace" figure; the
@@ -272,6 +274,7 @@ export function savingsCatchUp(
   }
 
   return {
+    yearIncome: round2(yearIncome),
     requiredYearSavings,
     requiredToDate,
     savedSoFar,
@@ -287,6 +290,16 @@ export function savingsCatchUp(
       atCeiling: hadShortfall && (pct.get(m.month) ?? 0) >= ceiling(m) - 1e-9,
     })),
   };
+}
+
+/**
+ * The yearly goal already met by what's been saved so far: savings to date as
+ * a share of the year's whole expected income, floored to a whole percent.
+ * Any goal at or below this holds even if every remaining month saves 0%.
+ */
+export function lockedInSavingsPercent(c: CatchUpResult): number {
+  if (c.yearIncome <= 0) return 0;
+  return Math.max(0, Math.floor((c.savedSoFar / c.yearIncome) * 100 + 1e-9));
 }
 
 /* ------------------------------------------------------------------ */

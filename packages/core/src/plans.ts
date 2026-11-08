@@ -12,6 +12,8 @@ export interface PlanLike {
   items: { amount: number }[];
   payments: { date: string; amount: number }[];
   startDate: string | null;
+  /** Auto-Plan schedules this plan's payments itself. */
+  autoPlan?: boolean;
 }
 
 export interface PlanAsOf {
@@ -104,8 +106,13 @@ export interface PlanPayoff<T> {
 /**
  * Splits this month's remaining spendable across the plans that still owe
  * something, in `activePlanOrder`: the next plan gets up to its balance, and
- * whatever's left rolls on to the one after, and so on. Plans already paid off
- * are skipped, so a finished plan can't block the plans behind it.
+ * whatever's left rolls on to the one after, and so on.
+ *
+ * "Still owes" is the cost minus EVERY payment, future-dated ones included —
+ * a payment already scheduled for a later month is covered, not owed again.
+ * Auto-Plan plans are skipped outright: their balance is already scheduled,
+ * and Auto-Plan owns (and rewrites) any payment dated today or later, so an
+ * extra one added here would silently disappear on its next rebalance.
  */
 export function planPayoffAllocation<T extends PlanLike>(
   plans: T[],
@@ -113,16 +120,20 @@ export function planPayoffAllocation<T extends PlanLike>(
   spendableLeft: number,
 ): PlanPayoff<T> {
   const owing = activePlanOrder(plans, monthKey)
+    .filter((plan) => !plan.autoPlan)
     .map((plan) => {
-      const { totalCost, paidUpTo } = planAsOf(plan, monthKey);
-      return { plan, outstanding: round2(totalCost - paidUpTo) };
+      const { totalCost } = planAsOf(plan, monthKey);
+      const paid = round2(plan.payments.reduce((s, p) => s + p.amount, 0));
+      return { plan, outstanding: round2(totalCost - paid) };
     })
     .filter((p) => p.outstanding > 0);
   const blocked =
     owing.length === 0
-      ? plans.some((p) => planAsOf(p, monthKey).totalCost > 0)
-        ? "All plans are paid off"
-        : "No plan to pay off yet"
+      ? plans.some((p) => p.autoPlan && planAsOf(p, monthKey).totalCost > 0)
+        ? "Auto-Plan has the rest scheduled"
+        : plans.some((p) => planAsOf(p, monthKey).totalCost > 0)
+          ? "All plans are paid off"
+          : "No plan to pay off yet"
       : spendableLeft <= 0
         ? "Nothing left to spend this month"
         : null;
