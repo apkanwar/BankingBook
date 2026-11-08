@@ -21,7 +21,7 @@ import { useStore, type QuickAction } from "@/lib/store";
 const UNDO_MS = 6000;
 
 export function quickActionLabel(a: QuickAction): string {
-  return a.kind === "expense" ? a.description : "Pay off next plan";
+  return a.kind === "expense" ? a.description : "Pay Off Next Plan";
 }
 
 /** What a fired action needs to reverse itself. */

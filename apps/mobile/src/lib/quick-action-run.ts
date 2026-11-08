@@ -27,7 +27,7 @@ export function payoffTarget(store: Store, spendableLeft: number, action: QuickA
 }
 
 export function quickActionLabel(a: QuickAction): string {
-  return a.kind === 'expense' ? a.description : 'Pay off next plan';
+  return a.kind === 'expense' ? a.description : 'Pay Off Next Plan';
 }
 
 /**

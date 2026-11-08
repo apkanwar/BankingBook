@@ -81,8 +81,8 @@ function newDraft(): Draft {
 }
 
 const KIND_OPTIONS: [Draft['kind'], string][] = [
-  ['expense', 'Add expense'],
-  ['plan_payoff', 'Pay off plan'],
+  ['expense', 'Add Expense'],
+  ['plan_payoff', 'Pay Off Plan'],
 ];
 
 /** Tap-to-open select, mirroring ExpenseFormModal's PlanSelect. */
