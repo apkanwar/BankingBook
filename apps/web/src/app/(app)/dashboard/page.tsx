@@ -8,7 +8,7 @@ import { colors, formatCAD, formatPercent } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { ProgressBar } from "@/components/ProgressBar";
-import { DonutChart } from "@/components/charts/DonutChart";
+import { DonutWithLegend } from "@/components/charts/DonutWithLegend";
 import { BarChart } from "@/components/charts/BarChart";
 import { ExpenseModal } from "@/components/ExpenseModal";
 import { QuickActionsCard } from "@/components/QuickActionsCard";
@@ -182,18 +182,7 @@ export default function Dashboard() {
           {donut.length === 0 ? (
             <Empty>No expenses this month.</Empty>
           ) : (
-            <div className="flex flex-col items-center gap-8">
-              <DonutChart data={donut} centerValue={formatCAD(expenses)} centerLabel="spent" />
-              <ul className="grid w-full grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 sm:gap-x-12">
-                {donut.map((slice) => (
-                  <li key={slice.label} className="flex items-center gap-1.5 text-sm">
-                    <span className="h-2.5 w-2.5 shrink-0 rounded-full" style={{ background: slice.color }} />
-                    <span className="flex-1 truncate text-gray-600">{slice.label}</span>
-                    <span className="font-medium tabular-nums">{formatCAD(slice.value)}</span>
-                  </li>
-                ))}
-              </ul>
-            </div>
+            <DonutWithLegend data={donut} centerValue={formatCAD(expenses)} centerLabel="spent" />
           )}
         </Card>
 
