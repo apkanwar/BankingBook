@@ -40,6 +40,8 @@ interface Draft {
   description: string;
   amount: string;
   category: string;
+  /** plan_payoff: also pay Auto-Plan trips early. */
+  includeAutoPlans: boolean;
 }
 
 function toDraft(a: QuickAction): Draft {
@@ -51,6 +53,7 @@ function toDraft(a: QuickAction): Draft {
     description: a.kind === "expense" ? a.description : "",
     amount: a.kind === "expense" ? String(a.amount) : "",
     category: a.kind === "expense" ? a.category : "",
+    includeAutoPlans: a.kind === "plan_payoff" && !!a.includeAutoPlans,
   };
 }
 
@@ -63,6 +66,7 @@ function newDraft(id: string): Draft {
     description: "",
     amount: "",
     category: "",
+    includeAutoPlans: false,
   };
 }
 
@@ -84,8 +88,9 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
 
   const actions = store.quickActions;
   // The first plan that still owes something — where a payoff would start.
-  const nextPlan =
-    planPayoffAllocation(store.plans, store.monthKey, Infinity).shares[0]?.plan ?? null;
+  const nextPlanFor = (includeAutoPlans: boolean) =>
+    planPayoffAllocation(store.plans, store.monthKey, Infinity, { includeAutoPlans })
+      .shares[0]?.plan ?? null;
 
   /** Drop `fromId` where `toId` currently sits, sliding the rest along. */
   function reorder(fromId: string | null, toId: string) {
@@ -132,6 +137,7 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
         kind: "plan_payoff",
         color: draft.color,
         icon: draft.icon,
+        ...(draft.includeAutoPlans ? { includeAutoPlans: true } : {}),
       };
     }
     const exists = actions.some((a) => a.id === saved.id);
@@ -241,19 +247,40 @@ export function QuickActionsModal({ onClose }: { onClose: () => void }) {
               </div>
             </>
           ) : (
-            <p className="rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
-              Applies this month&rsquo;s remaining spendable to your plans,
-              next due first: each gets up to what it still owes, and anything
-              left over moves on to the next. Auto-Plan trips are skipped —
-              their payments are already scheduled.{" "}
-              {nextPlan ? (
-                <>
-                  Right now it starts with <strong>{nextPlan.name}</strong>.
-                </>
-              ) : (
-                "You have no plans with an outstanding balance yet."
-              )}
-            </p>
+            <div className="space-y-3 rounded-xl border border-gray-200 bg-gray-50 p-3 text-xs text-gray-600">
+              <p>
+                Applies this month&rsquo;s remaining spendable to your plans,
+                next due first: each gets up to what it still owes, and
+                anything left over moves on to the next.{" "}
+                {nextPlanFor(draft.includeAutoPlans) ? (
+                  <>
+                    Right now it starts with{" "}
+                    <strong>{nextPlanFor(draft.includeAutoPlans)!.name}</strong>.
+                  </>
+                ) : (
+                  "There's nothing for it to pay right now."
+                )}
+              </p>
+              <label className="flex cursor-pointer items-start gap-2">
+                <input
+                  type="checkbox"
+                  checked={draft.includeAutoPlans}
+                  onChange={(e) =>
+                    setDraft({ ...draft, includeAutoPlans: e.target.checked })
+                  }
+                  className="mt-0.5 h-4 w-4 shrink-0 accent-brand"
+                />
+                <span>
+                  <span className="font-medium text-gray-900">
+                    Include Auto-Plan trips
+                  </span>
+                  <br />
+                  Pays them early: the months after this one are paid now, and
+                  Auto-Plan re-spreads what&rsquo;s left. Off, Auto-Plan trips
+                  are skipped since their payments are already scheduled.
+                </span>
+              </label>
+            </div>
           )}
 
           <Field label="Color">

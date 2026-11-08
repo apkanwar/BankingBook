@@ -10,7 +10,8 @@ import { round2 } from "./calc";
 export interface PlanLike {
   name: string;
   items: { amount: number }[];
-  payments: { date: string; amount: number }[];
+  /** `locked`: paid early on an Auto-Plan trip; Auto-Plan keeps it. */
+  payments: { date: string; amount: number; locked?: boolean }[];
   startDate: string | null;
   /** Auto-Plan schedules this plan's payments itself. */
   autoPlan?: boolean;
@@ -93,6 +94,9 @@ export function activePlanOrder<T extends PlanLike>(
 export interface PayoffShare<T> {
   plan: T;
   amount: number;
+  /** An Auto-Plan trip paid ahead of its schedule: the payment must be
+   *  locked, and so must the trip's scheduled payment for this month. */
+  early: boolean;
 }
 
 export interface PlanPayoff<T> {
@@ -108,28 +112,36 @@ export interface PlanPayoff<T> {
  * something, in `activePlanOrder`: the next plan gets up to its balance, and
  * whatever's left rolls on to the one after, and so on.
  *
- * "Still owes" is the cost minus EVERY payment, future-dated ones included —
- * a payment already scheduled for a later month is covered, not owed again.
- * Auto-Plan plans are skipped outright: their balance is already scheduled,
- * and Auto-Plan owns (and rewrites) any payment dated today or later, so an
- * extra one added here would silently disappear on its next rebalance.
+ * Manual plans owe their cost minus EVERY payment, future-dated ones included
+ * — a payment already scheduled for a later month is covered, not owed again.
+ *
+ * Auto-Plan trips are skipped unless `includeAutoPlans`: their balance is
+ * already scheduled, and Auto-Plan rewrites any unlocked payment dated today
+ * or later. Included, a trip can take what's scheduled AFTER this month (cost
+ * minus payments through this month and locked ones) — this month's own
+ * scheduled payment is already counted against the spendable being split.
  */
 export function planPayoffAllocation<T extends PlanLike>(
   plans: T[],
   monthKey: string,
   spendableLeft: number,
+  opts: { includeAutoPlans?: boolean } = {},
 ): PlanPayoff<T> {
-  const owing = activePlanOrder(plans, monthKey)
-    .filter((plan) => !plan.autoPlan)
+  const active = activePlanOrder(plans, monthKey);
+  const owing = active
+    .filter((plan) => opts.includeAutoPlans || !plan.autoPlan)
     .map((plan) => {
       const { totalCost } = planAsOf(plan, monthKey);
-      const paid = round2(plan.payments.reduce((s, p) => s + p.amount, 0));
+      const counted = plan.autoPlan
+        ? plan.payments.filter((p) => p.locked || p.date.slice(0, 7) <= monthKey)
+        : plan.payments;
+      const paid = round2(counted.reduce((s, p) => s + p.amount, 0));
       return { plan, outstanding: round2(totalCost - paid) };
     })
     .filter((p) => p.outstanding > 0);
   const blocked =
     owing.length === 0
-      ? plans.some((p) => p.autoPlan && planAsOf(p, monthKey).totalCost > 0)
+      ? active.some((p) => p.autoPlan)
         ? "Auto-Plan has the rest scheduled"
         : plans.some((p) => planAsOf(p, monthKey).totalCost > 0)
           ? "All plans are paid off"
@@ -144,7 +156,7 @@ export function planPayoffAllocation<T extends PlanLike>(
   for (const { plan, outstanding } of owing) {
     if (left <= 0) break;
     const amount = round2(Math.min(left, outstanding));
-    shares.push({ plan, amount });
+    shares.push({ plan, amount, early: !!plan.autoPlan });
     left = round2(left - amount);
   }
   return {

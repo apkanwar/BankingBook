@@ -7,7 +7,7 @@
 import { payoffPlanNames, planPayoffAllocation } from '@bankingbook/core';
 import { formatCAD } from '@bankingbook/ui';
 
-import { defaultEntryDate } from '@/lib/dates';
+import { defaultEntryDate, todayKey } from '@/lib/dates';
 import type { QuickAction, Store } from '@/lib/store';
 
 /** What a fired action needs to reverse itself. */
@@ -18,9 +18,11 @@ export interface FiredAction {
 
 /** How a payoff action would split this month's spendable across the plans
  *  right now — the next plan first, the rest rolling on — and a label for it,
- *  or why it can't fire. */
-export function payoffTarget(store: Store, spendableLeft: number) {
-  const payoff = planPayoffAllocation(store.plans, store.monthKey, spendableLeft);
+ *  or why it can't fire. Auto-Plan trips count only if the action says so. */
+export function payoffTarget(store: Store, spendableLeft: number, action: QuickAction) {
+  const payoff = planPayoffAllocation(store.plans, store.monthKey, spendableLeft, {
+    includeAutoPlans: action.kind === 'plan_payoff' && !!action.includeAutoPlans,
+  });
   return { ...payoff, names: payoffPlanNames(payoff.shares) };
 }
 
@@ -64,14 +66,36 @@ export function runQuickAction(
     };
   }
 
-  const { shares, total, names } = payoffTarget(store, spendableLeft);
+  const { shares, total, names } = payoffTarget(store, spendableLeft, action);
   if (shares.length === 0 || total <= 0) return null;
-  const paid = shares.map(({ plan, amount }) => ({
-    planId: plan.id,
-    id: store.addPlanPayment(plan.id, { date, amount }),
-  }));
+  // An Auto-Plan trip paid early gets a LOCKED payment, which Auto-Plan counts
+  // as paid and never reschedules, and its scheduled payment for this month
+  // is locked too — that one is already counted against the spendable being
+  // split. Auto-Plan then re-spreads the smaller balance over later months.
+  // Undo deletes the new payments and unlocks this month's; Auto-Plan puts
+  // the old schedule back.
+  const today = todayKey();
+  const added: { planId: string; id: string }[] = [];
+  const locked: { planId: string; id: string }[] = [];
+  for (const { plan, amount, early } of shares) {
+    if (early) {
+      for (const p of plan.payments) {
+        if (p.date.startsWith(store.monthKey) && p.date >= today && !p.locked) {
+          store.updatePlanPayment(plan.id, p.id, { locked: true });
+          locked.push({ planId: plan.id, id: p.id });
+        }
+      }
+    }
+    added.push({
+      planId: plan.id,
+      id: store.addPlanPayment(plan.id, { date, amount, ...(early ? { locked: true } : {}) }),
+    });
+  }
   return {
     message: `Paid ${formatCAD(total)} to ${names}`,
-    undo: () => paid.forEach(({ planId, id }) => store.deletePlanPayment(planId, id)),
+    undo: () => {
+      for (const { planId, id } of added) store.deletePlanPayment(planId, id);
+      for (const { planId, id } of locked) store.updatePlanPayment(planId, id, { locked: false });
+    },
   };
 }

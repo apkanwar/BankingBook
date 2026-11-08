@@ -46,6 +46,8 @@ interface Draft {
   description: string;
   amount: string;
   category: string;
+  /** plan_payoff: also pay Auto-Plan trips early. */
+  includeAutoPlans: boolean;
 }
 
 function toDraft(a: QuickAction): Draft {
@@ -61,6 +63,7 @@ function toDraft(a: QuickAction): Draft {
     description: isExpense ? a.description : '',
     amount: isExpense ? String(a.amount) : '',
     category: isExpense ? a.category : '',
+    includeAutoPlans: !isExpense && !!a.includeAutoPlans,
   };
 }
 
@@ -73,6 +76,7 @@ function newDraft(): Draft {
     description: '',
     amount: '',
     category: '',
+    includeAutoPlans: false,
   };
 }
 
@@ -265,8 +269,9 @@ export function QuickActionsSheet({
 
   const actions = store.quickActions;
   // The first plan that still owes something — where a payoff would start.
-  const nextPlan =
-    planPayoffAllocation(store.plans, store.monthKey, Infinity).shares[0]?.plan ?? null;
+  const nextPlanFor = (includeAutoPlans: boolean) =>
+    planPayoffAllocation(store.plans, store.monthKey, Infinity, { includeAutoPlans })
+      .shares[0]?.plan ?? null;
 
   // Drag-to-reorder. The live indices are mirrored into refs so the callbacks
   // below can stay identity-stable — a PanResponder rebuilt mid-gesture drops
@@ -347,6 +352,7 @@ export function QuickActionsSheet({
         kind: 'plan_payoff',
         color: draft.color,
         icon: draft.icon,
+        ...(draft.includeAutoPlans ? { includeAutoPlans: true } : {}),
       };
     }
     const exists = actions.some((a) => a.id === saved.id);
@@ -393,15 +399,38 @@ export function QuickActionsSheet({
             </Field>
           </>
         ) : (
-          <View className="mb-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
+          <View className="mb-3 gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3">
             <Text className="text-xs text-gray-600">
               Applies this month’s remaining spendable to your plans, next due first:
               each gets up to what it still owes, and anything left over moves on to the
-              next. Auto-Plan trips are skipped — their payments are already scheduled.
-              {nextPlan
-                ? ` Right now it starts with ${nextPlan.name}.`
-                : ' You have no plans with an outstanding balance yet.'}
+              next.
+              {(() => {
+                const next = nextPlanFor(draft.includeAutoPlans);
+                return next
+                  ? ` Right now it starts with ${next.name}.`
+                  : " There's nothing for it to pay right now.";
+              })()}
             </Text>
+            <Pressable
+              onPress={() => setDraft({ ...draft, includeAutoPlans: !draft.includeAutoPlans })}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: draft.includeAutoPlans }}
+              className="flex-row items-start gap-2"
+            >
+              <Ionicons
+                name={draft.includeAutoPlans ? 'checkbox' : 'square-outline'}
+                size={20}
+                color={draft.includeAutoPlans ? colors.brand.DEFAULT : colors.gray[400]}
+              />
+              <View className="flex-1">
+                <Text className="text-xs font-medium text-gray-900">Include Auto-Plan trips</Text>
+                <Text className="text-xs text-gray-600">
+                  Pays them early: the months after this one are paid now, and Auto-Plan
+                  re-spreads what’s left. Off, Auto-Plan trips are skipped since their payments
+                  are already scheduled.
+                </Text>
+              </View>
+            </Pressable>
           </View>
         )}
 

@@ -14,6 +14,7 @@ import { Card } from "./Card";
 import { QuickActionGlyph } from "./quick-action-icons";
 import { QuickActionsModal } from "./QuickActionsModal";
 import { defaultEntryDate } from "@/lib/dates";
+import { applyPlanPayoff } from "@/lib/plan-payoff";
 import { useStore, type QuickAction } from "@/lib/store";
 
 /** How long the "· Undo" affordance stays on screen after firing an action. */
@@ -51,13 +52,12 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
   }
 
   // What a payoff action would pay right now: the next plan up to its
-  // balance, with anything left rolling on to the plans after it.
-  const {
-    shares: payoffShares,
-    total: payoffAmount,
-    blocked: payoffBlocked,
-  } = planPayoffAllocation(store.plans, store.monthKey, spendableLeft);
-  const payoffNames = payoffPlanNames(payoffShares);
+  // balance, with anything left rolling on to the plans after it. Each tile
+  // has its own setting for Auto-Plan trips, so it's worked out per action.
+  const payoffFor = (a: QuickAction) =>
+    planPayoffAllocation(store.plans, store.monthKey, spendableLeft, {
+      includeAutoPlans: a.kind === "plan_payoff" && !!a.includeAutoPlans,
+    });
 
   function fire(a: QuickAction) {
     if (a.kind === "expense") {
@@ -85,16 +85,17 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
       });
       return;
     }
-    if (payoffShares.length === 0 || payoffAmount <= 0) return;
-    const date = defaultEntryDate(store.monthKey);
-    const paid = payoffShares.map(({ plan, amount }) => ({
-      planId: plan.id,
-      id: store.addPlanPayment(plan.id, { date, amount }),
-    }));
+    const { shares, total } = payoffFor(a);
+    if (shares.length === 0 || total <= 0) return;
+    const undo = applyPlanPayoff(
+      store,
+      shares,
+      defaultEntryDate(store.monthKey),
+      store.monthKey,
+    );
     flash({
-      message: `Paid ${formatCAD(payoffAmount)} to ${payoffNames}`,
-      undo: () =>
-        paid.forEach(({ planId, id }) => store.deletePlanPayment(planId, id)),
+      message: `Paid ${formatCAD(total)} to ${payoffPlanNames(shares)}`,
+      undo,
     });
   }
 
@@ -117,10 +118,11 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
             blow the boxes up as the card widens on a desktop. */}
         <div className="flex flex-wrap items-center gap-2.5">
           {store.quickActions.slice(0, MAX_QUICK_ACTIONS).map((a) => {
-            const blocked = a.kind === "plan_payoff" ? payoffBlocked : null;
+            const payoff = a.kind === "plan_payoff" ? payoffFor(a) : null;
+            const blocked = payoff?.blocked ?? null;
             const label =
-              a.kind === "plan_payoff" && !blocked
-                ? `Pay ${formatCAD(payoffAmount)} to ${payoffNames}`
+              payoff && !blocked
+                ? `Pay ${formatCAD(payoff.total)} to ${payoffPlanNames(payoff.shares)}`
                 : (blocked ?? quickActionLabel(a));
             return (
               <button

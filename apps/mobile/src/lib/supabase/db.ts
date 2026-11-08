@@ -74,6 +74,8 @@ export interface DbPlanPayment {
   plan_id: string;
   date: string;
   amount: number;
+  /** Kept by Auto-Plan (a payment made early), never rescheduled. */
+  locked?: boolean;
 }
 
 export interface DbMonthSettings {
@@ -107,6 +109,8 @@ export interface DbQuickAction {
   description?: string;
   amount?: number;
   category?: string;
+  /** plan_payoff only: also pay Auto-Plan trips early. */
+  includeAutoPlans?: boolean;
 }
 
 export interface DbProfile {
@@ -426,18 +430,24 @@ export function pDeletePlanOverride(s: Db, planId: string, ref: string) {
 
 export function pInsertPlanPayment(
   s: Db,
-  p: { id: string; planId: string; date: string; amount: number },
+  p: { id: string; planId: string; date: string; amount: number; locked?: boolean },
 ) {
   void s
     .from("payment_plan_payments")
-    .insert({ id: p.id, plan_id: p.planId, date: p.date, amount: p.amount })
+    .insert({
+      id: p.id,
+      plan_id: p.planId,
+      date: p.date,
+      amount: p.amount,
+      locked: p.locked ?? false,
+    })
     .then(log("planPayment.insert"));
 }
 
 export function pUpdatePlanPayment(
   s: Db,
   id: string,
-  patch: { date?: string; amount?: number },
+  patch: { date?: string; amount?: number; locked?: boolean },
 ) {
   void s.from("payment_plan_payments").update(patch).eq("id", id).then(log("planPayment.update"));
 }
