@@ -397,7 +397,7 @@ export function QuickActionsSheet({
             <Text className="text-xs text-gray-600">
               Applies this month’s remaining spendable to your plans, next due first:
               each gets up to what it still owes, and anything left over moves on to the
-              next.
+              next. Auto-Plan trips are skipped — their payments are already scheduled.
               {nextPlan
                 ? ` Right now it starts with ${nextPlan.name}.`
                 : ' You have no plans with an outstanding balance yet.'}

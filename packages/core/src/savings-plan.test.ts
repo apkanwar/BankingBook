@@ -6,6 +6,7 @@ import type { CatchUpResult } from "./planning";
 const fmt = (n: number) => `$${n.toFixed(2)}`;
 
 const plan = (over: Partial<CatchUpResult> = {}): CatchUpResult => ({
+  yearIncome: 48000,
   requiredYearSavings: 12000,
   requiredToDate: 9000,
   savedSoFar: 9000,

@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Alert, Platform, Pressable, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { AVATAR_PRESETS } from '@bankingbook/core';
+import { AVATAR_PRESETS, lockedInSavingsPercent } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
 
 import { Button, Card, Screen, Sheet } from '@/components/ui';
@@ -63,6 +63,10 @@ function YearlySavingsGoal() {
   const maxYear = Math.max(...store.availableYears, new Date().getFullYear() + 1);
   const pct = store.savingsGoalForYear(goalYear);
   const set = (p: number) => store.setSavingsGoalForYear(goalYear, Math.max(0, Math.min(90, p)));
+  // The share of this year's income already saved: any goal at or below it is
+  // met even at 0% for the rest of the year, so no adjustment will appear.
+  const lockedIn =
+    goalYear === new Date().getFullYear() ? lockedInSavingsPercent(store.catchUpPlan) : 0;
 
   return (
     <Card title="Yearly Savings Goal">
@@ -89,6 +93,13 @@ function YearlySavingsGoal() {
       <Text className="mt-2 text-xs text-gray-400">
         {`Applied to ${goalYear} months where you haven't set a custom goal, and the target for ${goalYear}'s savings catch-up.`}
       </Text>
+      {lockedIn > 0 && pct <= lockedIn ? (
+        <View className="mt-2 rounded-xl bg-emerald-50 px-3 py-2">
+          <Text className="text-xs text-emerald-800">
+            {`You've already saved ${lockedIn}% of ${goalYear}'s expected income, so any goal up to ${lockedIn}% is met even if you save nothing for the rest of the year.`}
+          </Text>
+        </View>
+      ) : null}
     </Card>
   );
 }

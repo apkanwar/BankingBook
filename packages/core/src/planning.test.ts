@@ -4,6 +4,7 @@ import {
   commitmentsForMonth,
   expectedDiscretionarySpend,
   fitInstallments,
+  lockedInSavingsPercent,
   savingsCatchUp,
   selectHistoryWindow,
   splitInstallments,
@@ -75,7 +76,10 @@ test("catch-up matches the 50%-goal / 25%-January worked example", () => {
     [{ month: "2026-01", income: 5000, actualSavings: 1250 }],
     remaining,
   );
+  assert.equal(r.yearIncome, 60000);
   assert.equal(r.requiredYearSavings, 30000);
+  // $1,250 of $60,000 → 2% of the year is already locked in.
+  assert.equal(lockedInSavingsPercent(r), 2);
   assert.equal(r.requiredToDate, 2500); // Jan only — behind pace by $1,250
   assert.equal(r.savedSoFar, 1250);
   // shortfall 28,750 over 55,000 remaining income → 52.27%, floored to the

@@ -95,6 +95,9 @@ export function TopBar() {
         <PillSelect
           label={MONTHS[store.month - 1]!}
           ariaLabel="Month"
+          // Fixed width (fits "September") so the arrows after it don't
+          // shift as the month name changes length.
+          className="w-32 justify-between"
           value={store.month}
           onChange={(v) => store.setMonth(Number(v))}
           options={store.availableMonths.map((mn) => [mn, MONTHS[mn - 1]!])}
@@ -228,7 +231,9 @@ function PillSelect({
   value,
   onChange,
   options,
+  className = "",
 }: {
+  className?: string;
   label: string;
   ariaLabel: string;
   value: number;
@@ -236,7 +241,7 @@ function PillSelect({
   options: [number, string][];
 }) {
   return (
-    <label className="relative inline-flex items-center gap-1 rounded-full border border-gray-200 py-1.5 pl-3 pr-2 text-sm font-medium hover:bg-brand-100 focus-within:ring-2 focus-within:ring-brand-200">
+    <label className={`relative inline-flex items-center gap-1 ${className} rounded-full border border-gray-200 py-1.5 pl-3 pr-2 text-sm font-medium hover:bg-brand-100 focus-within:ring-2 focus-within:ring-brand-200`}>
       {label}
       <ChevronDown className="h-4 w-4 text-gray-400" />
       <select

@@ -153,3 +153,36 @@ test("payoff stops once the money runs out, and says why it can't run", () => {
   const done = plan("Done", [100], [["2026-10-01", 100]]);
   assert.equal(planPayoffAllocation([done], "2026-11", 50).blocked, "All plans are paid off");
 });
+
+test("payoff skips Auto-Plan trips and counts scheduled payments as paid", () => {
+  // The Nov 8 case: two Auto-Plan trips with December already scheduled, and
+  // a manual Miami plan with nothing paid. Everything goes to Miami.
+  const portugal = {
+    ...plan("Portugal Trip 2026", [2286.07], [
+      ["2026-09-30", 613.76], ["2026-10-31", 773.56],
+      ["2026-11-30", 449.37], ["2026-12-31", 449.38],
+    ], "2026-08-22"),
+    autoPlan: true,
+  };
+  const japan = {
+    ...plan("Japan Trip 2026", [5770.49], [
+      ["2026-10-31", 4723.35 - 1047.14], ["2026-11-30", 1047.14], ["2026-12-31", 1047.14],
+    ], "2026-09-11"),
+    autoPlan: true,
+  };
+  const miami = plan("2027 Miami Marathon", [1968.24], [], "2027-01-29");
+  const r = planPayoffAllocation([portugal, japan, miami], "2026-11", 2056.83);
+  assert.deepEqual(r.shares.map((s) => [s.plan.name, s.amount]), [["2027 Miami Marathon", 1968.24]]);
+  assert.equal(r.total, 1968.24);
+});
+
+test("a manual plan's future-dated payments count as already covered", () => {
+  const p = plan("Couch", [1000], [["2026-11-15", 300], ["2027-01-15", 300]]);
+  const r = planPayoffAllocation([p], "2026-11", 5000);
+  assert.deepEqual(r.shares.map((s) => s.amount), [400]);
+});
+
+test("only Auto-Plan trips left → says Auto-Plan has it scheduled", () => {
+  const t = { ...plan("Trip", [500], [["2026-12-31", 500]]), autoPlan: true };
+  assert.equal(planPayoffAllocation([t], "2026-11", 100).blocked, "Auto-Plan has the rest scheduled");
+});

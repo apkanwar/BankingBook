@@ -3,7 +3,11 @@
 import { useState } from "react";
 import Image from "next/image";
 import { Trash2, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
-import { AVATAR_PRESETS, toAvatarPreset } from "@bankingbook/core";
+import {
+  AVATAR_PRESETS,
+  lockedInSavingsPercent,
+  toAvatarPreset,
+} from "@bankingbook/core";
 import { Card } from "@/components/Card";
 import { Combobox } from "@/components/Combobox";
 import { Toggle } from "@/components/Toggle";
@@ -139,6 +143,11 @@ function YearlySavingsGoal() {
   );
   const pct = store.savingsGoalForYear(goalYear);
   const overrideMonths = store.savingsOverrideMonths;
+  // The share of this year's income already saved: any goal at or below it is
+  // met even at 0% for the rest of the year, so no adjustment will appear.
+  const thisYear = new Date().getFullYear();
+  const lockedIn =
+    goalYear === thisYear ? lockedInSavingsPercent(store.catchUpPlan) : 0;
   const stepClass =
     "rounded-full border border-gray-200 p-1.5 hover:bg-brand-100 disabled:opacity-40 disabled:hover:bg-transparent";
   return (
@@ -187,6 +196,11 @@ function YearlySavingsGoal() {
           overrideMonths > 0 &&
           ` ${overrideMonths} month${overrideMonths === 1 ? "" : "s"} currently override it.`}
       </p>
+      {lockedIn > 0 && pct <= lockedIn && (
+        <p className="mt-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">
+          {`You've already saved ${lockedIn}% of ${goalYear}'s expected income, so any goal up to ${lockedIn}% is met even if you save nothing for the rest of the year.`}
+        </p>
+      )}
     </Card>
   );
 }
