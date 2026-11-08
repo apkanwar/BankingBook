@@ -26,12 +26,6 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
   const { showToast } = useToast();
   const [editing, setEditing] = useState(false);
 
-  // What a payoff action would pay right now, and to which plans.
-  const {
-    total: payoffAmount,
-    names: payoffNames,
-    blocked: payoffBlocked,
-  } = payoffTarget(store, spendableLeft);
 
   const fire = (a: QuickAction) => {
     const fired = runQuickAction(store, a, spendableLeft);
@@ -78,10 +72,14 @@ export function QuickActionsCard({ spendableLeft }: { spendableLeft: number }) {
                     </Pressable>
                   );
                 }
-                const blocked = item.kind === 'plan_payoff' ? payoffBlocked : null;
+                // What a payoff action would pay right now, and to which plans;
+                // each tile has its own Auto-Plan setting.
+                const payoff =
+                  item.kind === 'plan_payoff' ? payoffTarget(store, spendableLeft, item) : null;
+                const blocked = payoff?.blocked ?? null;
                 const label =
-                  item.kind === 'plan_payoff' && !blocked
-                    ? `Pay ${formatCAD(payoffAmount)} to ${payoffNames}`
+                  payoff && !blocked
+                    ? `Pay ${formatCAD(payoff.total)} to ${payoff.names}`
                     : (blocked ?? quickActionLabel(item));
                 return (
                   <Pressable

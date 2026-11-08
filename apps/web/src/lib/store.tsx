@@ -120,6 +120,9 @@ export interface PlanPayment {
   id: string;
   date: string;
   amount: number;
+  /** A payment made early on an Auto-Plan trip: Auto-Plan counts it as paid
+   *  and never reschedules it, whatever its date. */
+  locked?: boolean;
 }
 export interface PaymentPlan {
   id: string;
@@ -148,7 +151,7 @@ export type QuickAction = {
   icon: string;
 } & (
   | { kind: "expense"; description: string; amount: number; category: string }
-  | { kind: "plan_payoff" }
+  | { kind: "plan_payoff"; includeAutoPlans?: boolean }
 );
 
 export interface Category {
@@ -581,7 +584,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       const paysByPlan = new Map<string, PlanPayment[]>();
       for (const p of raw.planPayments) {
         const l = paysByPlan.get(p.plan_id) ?? [];
-        l.push({ id: p.id, date: p.date, amount: Number(p.amount) });
+        l.push({
+          id: p.id,
+          date: p.date,
+          amount: Number(p.amount),
+          ...(p.locked ? { locked: true } : {}),
+        });
         paysByPlan.set(p.plan_id, l);
       }
       const overridesByPlan = new Map<string, string[]>();
@@ -936,7 +944,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         const excluded = plans.find((p) => p.id === id);
         if (excluded)
           booked -= excluded.payments
-            .filter((p) => p.date.startsWith(mk) && p.date >= todayKey())
+            .filter((p) => p.date.startsWith(mk) && p.date >= todayKey() && !p.locked)
             .reduce((s, p) => s + p.amount, 0);
       }
       const headroom = round2(Math.max(0, expenseBudget - booked));
@@ -1000,8 +1008,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       const head = room.map((r) => r.headroom);
 
       return autos.map((plan) => {
+        // Past payments and ones made early (locked) are paid; everything
+        // else dated today or later is this schedule's to replace.
         const paidSoFar = plan.payments
-          .filter((p) => p.date < today)
+          .filter((p) => p.date < today || p.locked)
           .reduce((s, p) => s + p.amount, 0);
         const balance = round2(
           plan.items.reduce((s, i) => s + i.amount, 0) - paidSoFar,
@@ -1618,6 +1628,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           planId,
           date: payment.date,
           amount: payment.amount,
+          locked: payment.locked,
         });
         return id;
       },
@@ -1630,14 +1641,15 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         // is removed rather than left behind as history. Turning ON only sets
         // the flag — rebalanceAutoPlans (driven by the effect below) does the
         // scheduling, so there is exactly one code path for it.
-        const dropped = plan.payments.filter((p) => p.date >= today);
+        // Payments made early (locked) are real payments and always stay.
+        const dropped = plan.payments.filter((p) => p.date >= today && !p.locked);
         setPlans((prev) =>
           prev.map((pl) =>
             pl.id === planId
               ? {
                   ...pl,
                   autoPlan: on,
-                  payments: pl.payments.filter((p) => p.date < today),
+                  payments: pl.payments.filter((p) => p.date < today || p.locked),
                 }
               : pl,
           ),
@@ -1653,7 +1665,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         // what keeps the effect below from looping on its own writes.
         const unchanged = schedules.every(({ planId, rows }) => {
           const cur = (plans.find((p) => p.id === planId)?.payments ?? [])
-            .filter((p) => p.date >= today)
+            .filter((p) => p.date >= today && !p.locked)
             .sort((a, b) => a.date.localeCompare(b.date));
           return (
             cur.length === rows.length &&
@@ -1670,14 +1682,17 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         const dropped: string[] = [];
         for (const { planId } of schedules)
           for (const p of plans.find((x) => x.id === planId)?.payments ?? [])
-            if (p.date >= today) dropped.push(p.id);
+            if (p.date >= today && !p.locked) dropped.push(p.id);
         setPlans((prev) =>
           prev.map((pl) => {
             const rows = byPlan.get(pl.id);
             if (!rows) return pl;
             return {
               ...pl,
-              payments: [...pl.payments.filter((p) => p.date < today), ...rows],
+              payments: [
+                ...pl.payments.filter((p) => p.date < today || p.locked),
+                ...rows,
+              ],
             };
           }),
         );
@@ -1838,11 +1853,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         p.autoPlan,
         p.category,
         p.items.map((i) => [i.amount, i.category]),
-        // history always; scheduled rows only for manually-managed plans, so
-        // Auto-Plan's own writes can never change the fingerprint
+        // history and early (locked) payments always; scheduled rows only for
+        // manually-managed plans, so Auto-Plan's own writes can never change
+        // the fingerprint
         p.payments
-          .filter((x) => x.date < today || !p.autoPlan)
-          .map((x) => [x.date, x.amount]),
+          .filter((x) => x.date < today || !p.autoPlan || x.locked)
+          .map((x) => [x.date, x.amount, x.locked ?? false]),
       ]),
     ]);
     if (autoPlanFp.current === fp) return;

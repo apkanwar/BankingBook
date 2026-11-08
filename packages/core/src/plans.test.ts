@@ -186,3 +186,51 @@ test("only Auto-Plan trips left → says Auto-Plan has it scheduled", () => {
   const t = { ...plan("Trip", [500], [["2026-12-31", 500]]), autoPlan: true };
   assert.equal(planPayoffAllocation([t], "2026-11", 100).blocked, "Auto-Plan has the rest scheduled");
 });
+
+test("with Auto-Plan trips included, they're paid what's scheduled after this month", () => {
+  // Same Nov 8 data: December's scheduled payments are what can move up.
+  const portugal = {
+    ...plan("Portugal Trip 2026", [2286.07], [
+      ["2026-09-30", 613.76], ["2026-10-31", 773.56],
+      ["2026-11-30", 449.37], ["2026-12-31", 449.38],
+    ], "2026-08-22"),
+    autoPlan: true,
+  };
+  const japan = {
+    ...plan("Japan Trip 2026", [5770.49], [
+      ["2026-10-31", 4723.35 - 1047.14], ["2026-11-30", 1047.14], ["2026-12-31", 1047.14],
+    ], "2026-09-11"),
+    autoPlan: true,
+  };
+  const miami = plan("2027 Miami Marathon", [1968.24], [], "2027-01-29");
+  const r = planPayoffAllocation([miami, japan, portugal], "2026-11", 2056.83, {
+    includeAutoPlans: true,
+  });
+  assert.deepEqual(
+    r.shares.map((s) => [s.plan.name, s.amount, s.early]),
+    [
+      ["Portugal Trip 2026", 449.38, true],
+      ["Japan Trip 2026", 1047.14, true],
+      ["2027 Miami Marathon", 560.31, false],
+    ],
+  );
+});
+
+test("a locked early payment counts as paid for an Auto-Plan trip", () => {
+  const t = {
+    ...plan("Trip", [1000], [["2026-11-30", 300], ["2026-12-31", 400]]),
+    autoPlan: true,
+  };
+  t.payments.push({ date: "2026-11-08", amount: 300, locked: true });
+  // 1000 − (300 this month + 300 locked) = 400 left to move up.
+  const r = planPayoffAllocation([t], "2026-11", 1000, { includeAutoPlans: true });
+  assert.deepEqual(r.shares.map((s) => s.amount), [400]);
+});
+
+test("only Auto-Plan trips with nothing after this month → still blocked", () => {
+  const t = { ...plan("Trip", [500], [["2026-11-30", 500]]), autoPlan: true };
+  assert.equal(
+    planPayoffAllocation([t], "2026-11", 100, { includeAutoPlans: true }).blocked,
+    "Auto-Plan has the rest scheduled",
+  );
+});
