@@ -65,6 +65,7 @@ export default function Budget() {
         <MenuCard icon="receipt-outline" label="Expenses" onPress={go('/budget/expenses')} />
         <MenuCard icon="wallet-outline" label="Income" onPress={go('/budget/income')} />
         <MenuCard icon="flag-outline" label="Plans" onPress={go('/budget/plans')} />
+        <MenuCard icon="trending-up-outline" label="Investments" onPress={go('/budget/investments')} />
         <MenuCard icon="calendar-outline" label="Year" onPress={go('/budget/year')} />
       </View>
     </Screen>

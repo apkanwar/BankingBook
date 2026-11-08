@@ -7,11 +7,15 @@ import { Avatar } from './Avatar';
 import { GlassSurface, DARK_TINT } from './glass';
 import { useLayout } from '@/lib/layout';
 import { useStore } from '@/lib/store';
+import { useInvestments } from '@/lib/investments';
 
 const PILL = 44; // shared size for the profile + bell circles
 
 export function AppHeader({ title }: { title?: string }) {
   const store = useStore();
+  const inv = useInvestments();
+  // Over-contribution warnings count in the badge while they hold.
+  const badge = store.unreadCount + inv.alerts.length;
   const user = store.user;
   // The open-screen sidebar has its own Profile and Notifications rows; folded,
   // native buttons in the vertical bar replace both circles (see
@@ -52,9 +56,9 @@ export function AppHeader({ title }: { title?: string }) {
                 </View>
               </GlassSurface>
             </Pressable>
-            {store.unreadCount > 0 ? (
+            {badge > 0 ? (
               <View className="absolute -right-0.5 -top-0.5 h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1">
-                <Text className="text-3xs font-bold text-white">{store.unreadCount}</Text>
+                <Text className="text-3xs font-bold text-white">{badge}</Text>
               </View>
             ) : null}
           </View>

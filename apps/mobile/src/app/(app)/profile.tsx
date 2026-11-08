@@ -9,6 +9,7 @@ import { Button, Card, Screen, Sheet } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { MerchantRulesCard } from '@/components/MerchantRulesCard';
+import { RoomSettingsForm } from '@/components/InvestmentForms';
 import { NotificationSettingsList } from '@/components/NotificationSettingsList';
 import { SwipeTabs } from '@/components/SwipeTabs';
 import { useAuth } from '@/lib/auth';
@@ -199,6 +200,12 @@ export default function Profile() {
 
         <View className="gap-4">
           <YearlySavingsGoal />
+          <Card title="Registered Accounts">
+            <Text className="mb-3 text-sm text-gray-500">
+              Used to estimate your TFSA, FHSA and RRSP contribution room on the Investments screen.
+            </Text>
+            <RoomSettingsForm />
+          </Card>
           <MerchantRulesCard />
         </View>
 

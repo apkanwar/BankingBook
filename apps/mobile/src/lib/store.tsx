@@ -326,6 +326,10 @@ export interface Store {
   monthIncomes: Income[];
   monthExpenseRows: ExpenseRow[];
   yearSummary: YearSummary;
+  /** A month's (YYYY-MM) budget savings: the target (savings % × income) and
+   *  what it actually saved (see monthSummary). Investments compares these
+   *  with what was moved into accounts. */
+  monthSavings: (mk: string) => { planned: number; actual: number };
   /** Real current calendar month's totals (not the selected month) — mirrored
    *  to Siri so "how much did I spend" answers without waking the app. */
   currentMonthPulse: { monthKey: string; spent: number; spendableLeft: number };
@@ -870,6 +874,19 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       monthly,
     };
 
+    const monthSavings = (mk: string) => {
+      const inc = incomeForMonth(mk);
+      const exp = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
+      const pct = pctForMonth(mk);
+      const s = monthSummary({
+        income: inc,
+        expenses: exp,
+        explicitSavings: (inc * pct) / 100,
+        savingsPercent: pct,
+      });
+      return { planned: s.targetSavings, actual: s.actualSavings };
+    };
+
     /* ---- learned categories: description → most-used category ---- */
     const catVotes = new Map<string, Map<string, number>>();
     const vote = (desc: string, cat: string) => {
@@ -1210,6 +1227,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       monthIncomes,
       monthExpenseRows,
       yearSummary,
+      monthSavings,
       currentMonthPulse,
       refresh: hydrate,
       categoryFor,
