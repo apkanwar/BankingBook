@@ -4,7 +4,7 @@ import { DonutChart, type DonutSlice } from "./DonutChart";
 
 /**
  * Expenses by Category: the donut centred on top, its legend underneath in
- * two columns (one on phones). Shared by the Dashboard and Yearly pages so the
+ * two columns once the card has room (one on a narrow card). Shared by the Dashboard and Yearly pages so the
  * two cards always look the same.
  */
 export function DonutWithLegend({
@@ -17,9 +17,13 @@ export function DonutWithLegend({
   centerLabel: string;
 }) {
   return (
-    <div className="flex flex-col items-center gap-8">
+    // Container queries: the legend goes two-column by the CARD's width, so a
+    // narrow card on a wide screen doesn't truncate category names.
+    <div className="@container flex flex-col items-center gap-8">
       <DonutChart data={data} centerValue={centerValue} centerLabel={centerLabel} />
-      <ul className="grid w-full grid-cols-1 gap-x-6 gap-y-1.5 sm:grid-cols-2 sm:gap-x-12">
+      {/* Capped and centred so on a wide card (a large monitor) each amount
+          stays close to its name instead of drifting to the far edge. */}
+      <ul className="mx-auto grid w-full max-w-2xl grid-cols-1 gap-x-6 gap-y-1.5 @lg:grid-cols-2 @lg:gap-x-12">
         {data.map((slice) => (
           <li key={slice.label} className="flex items-center gap-1.5 text-sm">
             <span
