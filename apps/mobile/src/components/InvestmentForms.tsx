@@ -529,10 +529,10 @@ export function UnusedSettingsSheet({ visible, onClose }: { visible: boolean; on
         <DateField value={start} onChange={setStart} mode="month" />
       </Field>
       <Hint>Budget savings from this month on count toward Unused Money. Pick the month you started tracking your accounts.</Hint>
-      <Field label="Adjustment">
+      <Field label="Chequing">
         <Input value={adjust} onChangeText={setAdjust} keyboardType="numbers-and-punctuation" placeholder="0.00" />
       </Field>
-      <Hint>Add (or subtract, with a minus) to match what&apos;s really sitting in chequing.</Hint>
+      <Hint>Money that was already sitting in chequing when you started counting. It&apos;s added to Unused Money.</Hint>
       <Button
         title="Save"
         onPress={() => {

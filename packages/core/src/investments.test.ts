@@ -25,8 +25,9 @@ import {
   tfsaLimitFor,
   tfsaRoom,
   unusedMoney,
-  unusedMonthsForYear,
-  unusedYears,
+  recentActivity,
+  recentActivityLabel,
+  recentActivityMonths,
   type ContributionLimits,
   type InvestmentAccount,
   type InvestmentTxn,
@@ -524,43 +525,6 @@ test("unused money: before tracking starts only the adjustment counts", () => {
   assert.deepEqual(u.months, []);
 });
 
-const multiYear = () =>
-  unusedMoney({
-    months: [
-      { month: "2025-11", saved: 600 },
-      { month: "2025-12", saved: 400 },
-      { month: "2026-01", saved: 500 },
-      { month: "2026-02", saved: 700 },
-    ],
-    txns: [txn("a", "2025-12-15", 300), txn("a", "2026-02-15", 500), txn("a", "2026-02-20", 50, "withdrawal")],
-    currentMonth: "2026-03",
-    asOf: "2026-03-05",
-    current: { planned: 500, savedSoFar: 500 },
-    trackingStartMonth: "2025-11",
-    cashAdjustment: 0,
-  });
-
-test("unused money: the years with completed months, oldest first", () => {
-  assert.deepEqual(unusedYears(multiYear()), [2025, 2026]);
-  assert.deepEqual(unusedYears(unusedMoney({
-    months: [], txns: [], currentMonth: "2026-03", asOf: "2026-03-05",
-    current: { planned: 0, savedSoFar: 0 }, trackingStartMonth: "2026-03", cashAdjustment: 0,
-  })), []);
-});
-
-test("unused money: one year's months and their subtotal", () => {
-  const u = multiYear();
-  const y2025 = unusedMonthsForYear(u, 2025);
-  assert.deepEqual(y2025.months.map((m) => m.month), ["2025-11", "2025-12"]);
-  assert.deepEqual(y2025.subtotal, { saved: 1000, assigned: 300, withdrawn: 0, unused: 700 });
-  const y2026 = unusedMonthsForYear(u, 2026);
-  assert.deepEqual(y2026.subtotal, { saved: 1200, assigned: 500, withdrawn: 50, unused: 750 });
-  assert.equal(y2025.subtotal.unused + y2026.subtotal.unused, u.total);
-  const empty = unusedMonthsForYear(u, 2024);
-  assert.deepEqual(empty.months, []);
-  assert.deepEqual(empty.subtotal, { saved: 0, assigned: 0, withdrawn: 0, unused: 0 });
-});
-
 /* ================================================================== */
 /* Overview and alerts                                                 */
 /* ================================================================== */
@@ -635,7 +599,8 @@ test("overview: the limits it's given are used", () => {
 
 const roomOf = (kind: RoomStatus["kind"], extra: Partial<RoomStatus>): RoomStatus => ({
   kind, year: 2026, available: 1000, contributed: 0, scheduled: 0, left: 1000, projectedLeft: 1000,
-  overBy: 0, projectedOverBy: 0, withdrawnThisYear: 0, missing: [], noAccounts: false, ...extra,
+  overBy: 0, projectedOverBy: 0, withdrawnThisYear: 0, missing: [], noAccounts: false,
+  totalRoom: 1000, totalContributed: 0, since: 2009, ...extra,
 });
 
 test("alerts: over vs projected, with the CRA penalty on an over-contribution", () => {
@@ -651,4 +616,100 @@ test("alerts: over vs projected, with the CRA penalty on an over-contribution", 
 
 test("alerts: nothing when every kind is within room", () => {
   assert.deepEqual(roomAlerts([roomOf("tfsa", {}), roomOf("fhsa", {})], String), []);
+});
+
+/* ================================================================== */
+/* All-years totals (room shown the way the accounts are)              */
+/* ================================================================== */
+
+/** The user's real setup: born 1998, three TFSAs and an FHSA. */
+const realAccounts = () => [
+  acct("bmo-t", "tfsa", { priorContributions: 15000 }),
+  acct("ia-t", "tfsa", { priorContributions: 5000 }),
+  acct("ws-t", "tfsa", { priorContributions: 14005.01 }),
+  acct("bmo-f", "fhsa", { openedOn: "2023-12-21", priorContributions: 24000 }),
+];
+const realRecurring = expandRecurring(
+  [{ id: "ia", accountId: "ia-t", amount: 600, day: 5, startMonth: "2026-01", endMonth: null, source: "income" }],
+  "2026-01",
+  "2026-12",
+);
+
+test("totals: TFSA room matches the account totals (born 1998)", () => {
+  const r = tfsaRoom(1998, realAccounts(), realRecurring, 2026, "2026-11-08");
+  assert.equal(r.since, 2016);
+  assert.equal(r.totalRoom, 68000);
+  assert.equal(r.totalContributed, 40605.01); // 15,000 + 11,600 + 14,005.01
+  assert.equal(r.left, 27394.99);
+  assert.equal(r.contributed, 6600); // this year so far
+  assert.equal(r.scheduled, 600);
+  const accountTotals = accountBalances(realAccounts().filter((a) => a.kind === "tfsa"), realRecurring, "2026-11-08")
+    .reduce((s, b) => s + b.totalContributed, 0);
+  assert.equal(Math.round(accountTotals * 100) / 100, r.totalContributed);
+});
+
+test("totals: FHSA opened 2023 with $24,000 in has $32,000 of room and $8,000 left", () => {
+  const r = fhsaRoom(realAccounts(), realRecurring, 2026, "2026-11-08");
+  assert.equal(r.since, 2023);
+  assert.equal(r.totalRoom, 32000);
+  assert.equal(r.totalContributed, 24000);
+  assert.equal(r.left, 8000);
+  assert.equal(r.lifetimeLimit, 40000);
+});
+
+test("totals: FHSA gap years only carry $8,000 forward", () => {
+  const r = fhsaRoom([acct("f", "fhsa", { openedOn: "2023-03-01" })], [], 2026, "2026-05-01");
+  assert.equal(r.totalRoom, 16000); // not 32,000: unused room carries at most $8,000
+  assert.equal(r.totalContributed, 0);
+  assert.equal(r.left, 16000);
+});
+
+test("totals: a TFSA withdrawal last year is given back", () => {
+  const txns = [txn("a", "2025-03-01", 10000), txn("a", "2025-09-01", 4000, "withdrawal"), txn("a", "2026-02-01", 1000)];
+  const r = tfsaRoom(2006, [acct("a", "tfsa")], txns, 2026, "2026-06-01"); // 21,000 of room
+  assert.equal(r.totalRoom, 21000);
+  assert.equal(r.totalContributed, 7000); // 10,000 − 4,000 + 1,000
+  assert.equal(r.left, 14000);
+});
+
+test("totals: room − contributed is always what's left", () => {
+  const cases = [
+    tfsaRoom(1998, realAccounts(), realRecurring, 2026, "2026-11-08"),
+    fhsaRoom(realAccounts(), realRecurring, 2026, "2026-11-08"),
+    tfsaRoom(1990, [acct("a", "tfsa", { priorContributions: 50000 })], [txn("a", "2026-03-01", 2500)], 2026, "2026-06-01"),
+    fhsaRoom([acct("f", "fhsa", { openedOn: "2023-01-10", priorContributions: 35000 })], [], 2026, "2026-06-01"),
+  ];
+  for (const r of cases) assert.equal(Math.round((r.totalRoom! - r.totalContributed) * 100) / 100, r.left);
+});
+
+test("totals: without a birthday the TFSA still reports all-years contributions", () => {
+  const r = tfsaRoom(null, realAccounts(), realRecurring, 2026, "2026-11-08");
+  assert.equal(r.totalRoom, null);
+  assert.equal(r.since, null);
+  assert.equal(r.totalContributed, 40605.01);
+});
+
+/* ================================================================== */
+/* Recent activity                                                     */
+/* ================================================================== */
+
+test("recent activity: last month and all of this month, newest first", () => {
+  const txns = [
+    txn("a", "2026-09-30", 1), // too old
+    txn("a", "2026-10-01", 2),
+    txn("a", "2026-11-05", 3),
+    txn("a", "2026-11-28", 4), // scheduled this month: shown
+    txn("a", "2026-12-05", 5), // next month: hidden
+  ];
+  assert.deepEqual(recentActivity(txns, "2026-11-08").map((t) => t.amount), [4, 3, 2]);
+});
+
+test("recent activity: crosses the year end in January", () => {
+  assert.deepEqual(recentActivityMonths("2027-01-03"), ["2026-12", "2027-01"]);
+  assert.equal(recentActivityLabel("2027-01-03"), "December - January");
+  assert.equal(recentActivityLabel("2026-11-08"), "October - November");
+  assert.deepEqual(
+    recentActivity([txn("a", "2026-12-20", 1), txn("a", "2026-11-20", 2)], "2027-01-03").map((t) => t.amount),
+    [1],
+  );
 });

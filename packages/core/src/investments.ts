@@ -450,6 +450,19 @@ export interface RoomStatus {
   projectedOverBy: number;
   /** FHSA only: lifetime room left after this year's projection. */
   lifetimeLeft?: number;
+  /** FHSA only: the lifetime limit for `year` ($40,000). */
+  lifetimeLimit?: number;
+  /** All room since `since`, in the same all-years terms as the account
+   *  totals: this year's room plus everything already used before this
+   *  year. totalRoom − totalContributed = left. Null until `available` is. */
+  totalRoom: number | null;
+  /** All-years contributions: past-years totals + tracked contributions
+   *  before this year (a TFSA nets out past withdrawals, which CRA gives
+   *  back) + this year's so far. */
+  totalContributed: number;
+  /** First year of room (TFSA: the year they turn 18 or 2009; FHSA: the
+   *  year the first one opened), or null when unknown. */
+  since: number | null;
   /** Withdrawals this year (TFSA: room comes back next January). */
   withdrawnThisYear: number;
   /** Plain-language reasons the estimate is incomplete. */
@@ -505,7 +518,21 @@ function finish(
     withdrawnThisYear,
     missing,
     noAccounts,
+    totalRoom: null,
+    totalContributed: contributed,
+    since: null,
     ...extra,
+  };
+}
+
+/** Restate a year's room in all-years terms: `usedBefore` is the room
+ *  already used before `year` (net), so it adds to both sides. */
+function withTotals(r: RoomStatus, usedBefore: number, since: number | null): RoomStatus {
+  return {
+    ...r,
+    totalRoom: r.available == null ? null : round2(r.available + usedBefore),
+    totalContributed: round2(usedBefore + r.contributed),
+    since,
   };
 }
 
@@ -527,16 +554,18 @@ export function tfsaRoom(
   limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS,
 ): RoomStatus {
   const { flows, prior, count } = flowsFor("tfsa", accounts, txns);
-  if (birthYear == null)
-    return finish("tfsa", year, null, flows, asOf, [TFSA_NEEDS_BIRTHDAY], count === 0);
-  const from = Math.max(TFSA_FIRST_YEAR, birthYear + 18);
-  let cumulative = 0;
-  for (let y = from; y <= year; y++) cumulative += tfsaLimitFor(y, limits);
   const before = (x: Flow) => yearOf(x.date) < year;
   const contributedBefore = sumWhere(flows, (x) => before(x) && x.direction === "contribution");
   const withdrawnBefore = sumWhere(flows, (x) => before(x) && x.direction === "withdrawal");
-  const available = cumulative - prior - contributedBefore + withdrawnBefore;
-  return finish("tfsa", year, available, flows, asOf, [], count === 0);
+  // Withdrawals from past years were given back, so they don't count as used.
+  const usedBefore = prior + contributedBefore - withdrawnBefore;
+  if (birthYear == null)
+    return withTotals(finish("tfsa", year, null, flows, asOf, [TFSA_NEEDS_BIRTHDAY], count === 0), usedBefore, null);
+  const from = Math.max(TFSA_FIRST_YEAR, birthYear + 18);
+  let cumulative = 0;
+  for (let y = from; y <= year; y++) cumulative += tfsaLimitFor(y, limits);
+  const available = cumulative - usedBefore;
+  return withTotals(finish("tfsa", year, available, flows, asOf, [], count === 0), usedBefore, from);
 }
 
 /**
@@ -561,15 +590,23 @@ export function fhsaRoom(
     .concat(flows.filter((f) => f.direction === "contribution").map((f) => f.date))
     .filter((d): d is string => !!d)
     .sort()[0];
-  if (count === 0 || !opened)
-    return finish("fhsa", year, count === 0 ? null : 0, flows, asOf,
-      count === 0 ? [] : ["Add the date your FHSA was opened."], count === 0);
-  const openYear = Math.max(FHSA_FIRST_YEAR, yearOf(opened));
-  if (year < openYear)
-    return finish("fhsa", year, 0, flows, asOf, [], false, { lifetimeLeft: lifetime });
-
   const contributedBefore =
     prior + sumWhere(flows, (x) => yearOf(x.date) < year && x.direction === "contribution");
+  if (count === 0 || !opened)
+    return withTotals(
+      finish("fhsa", year, count === 0 ? null : 0, flows, asOf,
+        count === 0 ? [] : ["Add the date your FHSA was opened."], count === 0, { lifetimeLimit: lifetime }),
+      contributedBefore,
+      null,
+    );
+  const openYear = Math.max(FHSA_FIRST_YEAR, yearOf(opened));
+  if (year < openYear)
+    return withTotals(
+      finish("fhsa", year, 0, flows, asOf, [], false, { lifetimeLeft: lifetime, lifetimeLimit: lifetime }),
+      contributedBefore,
+      openYear,
+    );
+
   // Participation room accrued in the years before `year`, and what of it is
   // still unused — at most the carry-forward cap of that comes in.
   let accruedBefore = 0;
@@ -580,10 +617,11 @@ export function fhsaRoom(
   );
   const lifetimeRemaining = Math.max(0, lifetime - contributedBefore);
   const available = Math.min(limitFor(limits.fhsaAnnual, year) + carry, lifetimeRemaining);
-  const status = finish("fhsa", year, available, flows, asOf, [], false);
+  const status = withTotals(finish("fhsa", year, available, flows, asOf, [], false), contributedBefore, openYear);
   return {
     ...status,
     lifetimeLeft: round2(Math.max(0, lifetimeRemaining - status.contributed - status.scheduled)),
+    lifetimeLimit: lifetime,
   };
 }
 
@@ -704,23 +742,35 @@ export function unusedMoney(input: {
   };
 }
 
-/** Years that have completed months in Unused Money, oldest first. */
-export function unusedYears(unused: UnusedMoney): number[] {
-  return [...new Set(unused.months.map((m) => Number(m.month.slice(0, 4))))].sort((a, b) => a - b);
+/* ------------------------------------------------------------------ */
+/* Recent activity                                                     */
+/* ------------------------------------------------------------------ */
+
+const MONTH_NAMES = [
+  "January", "February", "March", "April", "May", "June",
+  "July", "August", "September", "October", "November", "December",
+];
+
+/** Last month and this month (YYYY-MM), for `today` (YYYY-MM-DD). */
+export function recentActivityMonths(today: string): [string, string] {
+  const current = today.slice(0, 7);
+  return [prevMonthKey(current), current];
 }
 
-/** One year's completed months (year to date) and their subtotal. */
-export function unusedMonthsForYear(
-  unused: UnusedMoney,
-  year: number,
-): { months: UnusedMonth[]; subtotal: Omit<UnusedMonth, "month"> } {
-  const months = unused.months.filter((m) => m.month.startsWith(`${year}-`));
-  const sum = (k: "saved" | "assigned" | "withdrawn" | "unused") =>
-    round2(months.reduce((s, m) => s + m[k], 0));
-  return {
-    months,
-    subtotal: { saved: sum("saved"), assigned: sum("assigned"), withdrawn: sum("withdrawn"), unused: sum("unused") },
-  };
+/** "October - November" (or "December - January" across a year end). */
+export function recentActivityLabel(today: string): string {
+  return recentActivityMonths(today)
+    .map((mk) => MONTH_NAMES[Number(mk.slice(5)) - 1])
+    .join(" - ");
+}
+
+/** Last month's and this month's rows (this month's scheduled ones too),
+ *  newest first. Later months' scheduled rows are left out. */
+export function recentActivity(txns: InvestmentTxn[], today: string): InvestmentTxn[] {
+  const [last, current] = recentActivityMonths(today);
+  return txns
+    .filter((t) => t.date.startsWith(last) || t.date.startsWith(current))
+    .sort((a, b) => b.date.localeCompare(a.date));
 }
 
 /* ------------------------------------------------------------------ */

@@ -6,8 +6,8 @@ import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
   latestLimitYear,
-  unusedMonthsForYear,
-  unusedYears,
+  recentActivity,
+  recentActivityLabel,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
@@ -103,7 +103,7 @@ export default function Investments() {
         </Column>
       </Columns>
 
-      <ActivityCard year={store.year} onEdit={(t) => setSheet({ kind: 'contribution', edit: t })} />
+      <ActivityCard onEdit={(t) => setSheet({ kind: 'contribution', edit: t })} />
 
       {sheet?.kind === 'account' ? <InvestmentAccountSheet visible onClose={close} edit={sheet.edit} /> : null}
       {sheet?.kind === 'contribution' ? (
@@ -178,108 +178,10 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
           <Button title="Move to an Account" onPress={() => onMove(u.total)} />
         </View>
       ) : null}
-      <UnusedMonths />
-    </Card>
-  );
-}
-
-function YearStep({ dir, disabled, onPress }: { dir: -1 | 1; disabled: boolean; onPress: () => void }) {
-  return (
-    <Pressable
-      onPress={onPress}
-      disabled={disabled}
-      hitSlop={8}
-      accessibilityRole="button"
-      accessibilityLabel={dir < 0 ? 'Previous year' : 'Next year'}
-      className={`rounded-full border border-gray-200 p-1 ${disabled ? 'opacity-40' : 'active:opacity-60'}`}
-    >
-      <Ionicons name={dir < 0 ? 'chevron-back' : 'chevron-forward'} size={14} color={colors.gray[700]} />
-    </Pressable>
-  );
-}
-
-function MonthRow({
-  label,
-  saved,
-  moved,
-  unused,
-  bold,
-}: {
-  label: string;
-  saved: number;
-  moved: number;
-  unused: number;
-  bold?: boolean;
-}) {
-  const weight = bold ? 'font-semibold' : '';
-  return (
-    <View className={`flex-row border-t py-1.5 ${bold ? 'border-gray-200' : 'border-gray-100'}`}>
-      <Text className={`flex-1 text-xs text-gray-800 ${weight}`}>{label}</Text>
-      <Text className={`w-20 text-right text-xs text-gray-800 ${weight}`}>{formatCAD(saved)}</Text>
-      <Text className={`w-20 text-right text-xs text-gray-800 ${weight}`}>{formatCAD(moved)}</Text>
-      <Text className={`w-20 text-right text-xs ${unused < 0 ? 'text-red-600' : 'text-gray-900'} ${bold ? 'font-semibold' : 'font-medium'}`}>
-        {formatCAD(unused)}
-      </Text>
-    </View>
-  );
-}
-
-/** Completed months, one year at a time (year to date), always shown. */
-function UnusedMonths() {
-  const inv = useInvestments();
-  const u = inv.unused;
-  const thisYear = Number(todayKey().slice(0, 4));
-  const years = [...new Set([...unusedYears(u), thisYear])].sort((a, b) => a - b);
-  const [year, setYear] = useState(thisYear);
-  const idx = years.indexOf(year);
-  const { months, subtotal } = unusedMonthsForYear(u, year);
-  return (
-    <View className="mt-4">
-      <View className="flex-row items-center justify-between">
-        <Text className="text-xs font-semibold uppercase tracking-wide text-gray-400">Months</Text>
-        <View className="flex-row items-center gap-2">
-          <YearStep dir={-1} disabled={idx <= 0} onPress={() => setYear(years[idx - 1]!)} />
-          <Text className="min-w-10 text-center text-sm font-semibold text-gray-900">{year}</Text>
-          <YearStep dir={1} disabled={idx >= years.length - 1} onPress={() => setYear(years[idx + 1]!)} />
-        </View>
-      </View>
-      {months.length === 0 ? (
-        <Text className="mt-2 text-xs text-gray-400">
-          {year === thisYear
-            ? `No completed months yet - ${monthName(u.current.month).split(' ')[0]} counts once it ends.`
-            : `No completed months in ${year}.`}
-        </Text>
-      ) : (
-        <View className="mt-2">
-          <View className="flex-row pb-1">
-            {['Month', 'Saved', 'Moved', 'Unused'].map((h, i) => (
-              <Text key={h} className={`text-xs font-medium uppercase text-gray-400 ${i === 0 ? 'flex-1' : 'w-20 text-right'}`}>
-                {h}
-              </Text>
-            ))}
-          </View>
-          {months.map((m) => (
-            <MonthRow
-              key={m.month}
-              label={monthName(m.month).split(' ')[0]!}
-              saved={m.saved}
-              moved={m.assigned - m.withdrawn}
-              unused={m.unused}
-            />
-          ))}
-          <MonthRow
-            label={year === thisYear ? `${year} to Date` : String(year)}
-            saved={subtotal.saved}
-            moved={subtotal.assigned - subtotal.withdrawn}
-            unused={subtotal.unused}
-            bold
-          />
-        </View>
-      )}
       {u.cashAdjustment !== 0 ? (
-        <Text className="mt-2 text-xs text-gray-400">{`Includes an adjustment of ${formatCAD(u.cashAdjustment)} in the total.`}</Text>
+        <Text className="mt-3 text-xs text-gray-400">{`Includes ${formatCAD(u.cashAdjustment)} already in chequing.`}</Text>
       ) : null}
-    </View>
+    </Card>
   );
 }
 
@@ -309,15 +211,19 @@ function RoomCard({ year }: { year: number }) {
 
 function RoomRow({ r }: { r: RoomStatus }) {
   const info = INVESTMENT_KIND_INFO[r.kind];
-  const used = r.contributed + r.scheduled;
+  // All-years terms, the same as the account totals.
+  const used = r.totalContributed + r.scheduled;
   const details = [
-    r.available != null ? `Room ${formatCAD(r.available)}` : null,
-    `Contributed ${formatCAD(r.contributed)}`,
+    r.totalRoom != null ? `Room ${formatCAD(r.totalRoom)}${r.since != null ? ` since ${r.since}` : ''}` : null,
+    `Contributed ${formatCAD(r.totalContributed)}`,
     r.scheduled > 0 ? `Scheduled ${formatCAD(r.scheduled)}` : null,
-    r.lifetimeLeft != null ? `Lifetime left ${formatCAD(r.lifetimeLeft)}` : null,
+  ].filter(Boolean);
+  const notes = [
+    r.contributed > 0 ? `+${formatCAD(r.contributed)} this year` : null,
     r.kind === 'tfsa' && r.withdrawnThisYear > 0
       ? `${formatCAD(r.withdrawnThisYear)} withdrawn comes back in ${r.year + 1}`
       : null,
+    r.lifetimeLimit != null ? `Lifetime limit ${formatCAD(r.lifetimeLimit)}` : null,
   ].filter(Boolean);
   return (
     <View>
@@ -332,15 +238,16 @@ function RoomRow({ r }: { r: RoomStatus }) {
           </Text>
         ) : null}
       </View>
-      {r.available != null ? (
+      {r.totalRoom != null ? (
         <View className="mt-2">
           <ProgressBar
-            pct={Math.min(1, used / Math.max(r.available, used, 1))}
+            pct={Math.min(1, used / Math.max(r.totalRoom, used, 1))}
             color={r.projectedOverBy > 0 ? colors.spent : info.color}
           />
         </View>
       ) : null}
       <Text className="mt-1.5 text-xs text-gray-500">{details.join(' · ')}</Text>
+      {notes.length > 0 ? <Text className="mt-0.5 text-xs text-gray-400">{notes.join(' · ')}</Text> : null}
       {r.projectedOverBy > 0 && r.overBy === 0 ? (
         <Text className="mt-1 text-xs text-amber-700">
           Scheduled contributions go {formatCAD(r.projectedOverBy)} over by December.
@@ -456,14 +363,15 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
 
 /* ------------------------------------------------------------------ */
 
-function ActivityCard({ year, onEdit }: { year: number; onEdit: (t: InvestmentTxn) => void }) {
+/** Last month's and this month's activity (this month's scheduled rows too). */
+function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
   const inv = useInvestments();
   const today = todayKey();
-  const rows = inv.txns.filter((t) => t.date.startsWith(String(year))).reverse();
+  const rows = recentActivity(inv.txns, today);
   return (
-    <Card title={`Activity · ${year}`}>
+    <Card title={`Activity · ${recentActivityLabel(today)}`}>
       {rows.length === 0 ? (
-        <EmptyText>No contributions or withdrawals in {year}.</EmptyText>
+        <EmptyText>No contributions or withdrawals last month or this month.</EmptyText>
       ) : (
         rows.map((t) => {
           const out = t.direction === 'withdrawal';
