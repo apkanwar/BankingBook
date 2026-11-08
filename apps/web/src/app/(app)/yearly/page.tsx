@@ -3,7 +3,7 @@
 import { colors, formatCAD, formatPercent } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
-import { DonutChart } from "@/components/charts/DonutChart";
+import { DonutWithLegend } from "@/components/charts/DonutWithLegend";
 import { BarChart } from "@/components/charts/BarChart";
 import { CategoryTrendChart } from "@/components/charts/CategoryTrendChart";
 import { Toggle } from "@/components/Toggle";
@@ -95,31 +95,11 @@ export default function Yearly() {
                   No expenses this year.
                 </p>
               ) : (
-                // Donut (fixed 220px) + legend don't fit side by side in a
-                // phone-width card — stack them below sm.
-                <div className="flex flex-col items-center gap-6 sm:flex-row">
-                  <DonutChart
-                    data={donut}
-                    centerValue={formatCAD(totalExpenses)}
-                    centerLabel="spent"
-                  />
-                  <ul className="w-full space-y-1 text-sm sm:w-auto sm:flex-1">
-                    {donut.map((slice) => (
-                      <li key={slice.label} className="flex items-center gap-2">
-                        <span
-                          className="h-2.5 w-2.5 rounded-full"
-                          style={{ background: slice.color }}
-                        />
-                        <span className="flex-1 truncate text-gray-600">
-                          {slice.label}
-                        </span>
-                        <span className="w-20 text-right font-medium tabular-nums">
-                          {formatCAD(slice.value)}
-                        </span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
+                <DonutWithLegend
+                  data={donut}
+                  centerValue={formatCAD(totalExpenses)}
+                  centerLabel="spent"
+                />
               )}
             </Card>
 
