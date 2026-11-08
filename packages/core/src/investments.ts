@@ -133,16 +133,88 @@ export const RRSP_EARNED_INCOME_RATE = 0.18;
 /** CRA only charges the RRSP over-contribution tax past this cushion. */
 export const RRSP_OVERCONTRIBUTION_CUSHION = 2000;
 
-/** A year's limit from a table; years past the table carry its last value. */
-function limitFor(table: Record<number, number>, year: number): number {
-  if (table[year] != null) return table[year]!;
-  const years = Object.keys(table).map(Number).sort((a, b) => a - b);
-  if (year < years[0]!) return 0;
-  return table[years[years.length - 1]!]!;
+/**
+ * Every limit the room estimates use, by year. The apps load these from the
+ * `contribution_limits` table (see parseContributionLimits) so a new year's
+ * limit is a row in Supabase, not an app release; the constants above are the
+ * fallback when the table can't be read.
+ */
+export interface ContributionLimits {
+  tfsa: Record<number, number>;
+  rrspDollar: Record<number, number>;
+  fhsaAnnual: Record<number, number>;
+  fhsaLifetime: Record<number, number>;
+  fhsaCarryForward: Record<number, number>;
 }
-export const tfsaLimitFor = (year: number) =>
-  year < TFSA_FIRST_YEAR ? 0 : limitFor(TFSA_LIMITS, year);
-export const rrspDollarLimitFor = (year: number) => limitFor(RRSP_DOLLAR_LIMITS, year);
+
+export const DEFAULT_CONTRIBUTION_LIMITS: ContributionLimits = {
+  tfsa: TFSA_LIMITS,
+  rrspDollar: RRSP_DOLLAR_LIMITS,
+  fhsaAnnual: { [FHSA_FIRST_YEAR]: FHSA_ANNUAL_LIMIT },
+  fhsaLifetime: { [FHSA_FIRST_YEAR]: FHSA_LIFETIME_LIMIT },
+  fhsaCarryForward: { [FHSA_FIRST_YEAR]: FHSA_CARRY_FORWARD_MAX },
+};
+
+/** The `contribution_limits.kind` value for each table. */
+export const CONTRIBUTION_LIMIT_KINDS = {
+  tfsa: "tfsa",
+  rrsp_dollar: "rrspDollar",
+  fhsa_annual: "fhsaAnnual",
+  fhsa_lifetime: "fhsaLifetime",
+  fhsa_carry_forward: "fhsaCarryForward",
+} as const satisfies Record<string, keyof ContributionLimits>;
+
+/**
+ * Rows from `contribution_limits` ({ kind, year, amount }) merged over the
+ * built-in defaults: a row always wins for its year, and anything the table
+ * doesn't have keeps its default. Unknown kinds, impossible years and
+ * negative or non-numeric amounts are dropped.
+ */
+export function parseContributionLimits(rows: unknown): ContributionLimits {
+  const out: ContributionLimits = {
+    tfsa: { ...DEFAULT_CONTRIBUTION_LIMITS.tfsa },
+    rrspDollar: { ...DEFAULT_CONTRIBUTION_LIMITS.rrspDollar },
+    fhsaAnnual: { ...DEFAULT_CONTRIBUTION_LIMITS.fhsaAnnual },
+    fhsaLifetime: { ...DEFAULT_CONTRIBUTION_LIMITS.fhsaLifetime },
+    fhsaCarryForward: { ...DEFAULT_CONTRIBUTION_LIMITS.fhsaCarryForward },
+  };
+  if (!Array.isArray(rows)) return out;
+  for (const row of rows) {
+    if (!row || typeof row !== "object") continue;
+    const r = row as Record<string, unknown>;
+    const key = CONTRIBUTION_LIMIT_KINDS[r.kind as keyof typeof CONTRIBUTION_LIMIT_KINDS];
+    const year = typeof r.year === "string" ? Number(r.year) : r.year;
+    const amount = typeof r.amount === "string" ? Number(r.amount) : r.amount;
+    if (!key || typeof year !== "number" || !Number.isInteger(year) || year < 2009 || year > 2200) continue;
+    if (typeof amount !== "number" || !Number.isFinite(amount) || amount < 0) continue;
+    out[key][year] = amount;
+  }
+  return out;
+}
+
+/** The latest year a limits table has a value for (e.g. to show how current
+ *  the TFSA table is). */
+export const latestLimitYear = (table: Record<number, number>): number | null => {
+  const years = Object.keys(table).map(Number);
+  return years.length ? Math.max(...years) : null;
+};
+
+/** A year's limit: its own row, else the latest year before it (a new year
+ *  carries the last published limit until its row is added); 0 before the
+ *  table starts. */
+export function limitFor(table: Record<number, number>, year: number): number {
+  if (table[year] != null) return table[year]!;
+  let best: number | null = null;
+  for (const k of Object.keys(table)) {
+    const y = Number(k);
+    if (y <= year && (best === null || y > best)) best = y;
+  }
+  return best === null ? 0 : table[best]!;
+}
+export const tfsaLimitFor = (year: number, limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS) =>
+  year < TFSA_FIRST_YEAR ? 0 : limitFor(limits.tfsa, year);
+export const rrspDollarLimitFor = (year: number, limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS) =>
+  limitFor(limits.rrspDollar, year);
 
 /* ------------------------------------------------------------------ */
 /* Records                                                             */
@@ -494,13 +566,14 @@ export function tfsaRoom(
   txns: InvestmentTxn[],
   year: number,
   asOf: string,
+  limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS,
 ): RoomStatus {
   const { flows, prior, count } = flowsFor("tfsa", accounts, txns);
   if (settings.birthYear == null)
     return finish("tfsa", year, null, flows, asOf, ["Add your birth year to estimate TFSA room."], count === 0);
   const from = Math.max(TFSA_FIRST_YEAR, settings.birthYear + 18, settings.residentSince ?? 0);
   let cumulative = 0;
-  for (let y = from; y <= year; y++) cumulative += tfsaLimitFor(y);
+  for (let y = from; y <= year; y++) cumulative += tfsaLimitFor(y, limits);
   const before = (x: Flow) => yearOf(x.date) < year;
   const contributedBefore = sumWhere(flows, (x) => before(x) && x.direction === "contribution");
   const withdrawnBefore = sumWhere(flows, (x) => before(x) && x.direction === "withdrawal");
@@ -510,8 +583,9 @@ export function tfsaRoom(
 
 /**
  * FHSA room for `year`. Participation starts the year the first FHSA opens:
- * $8,000 a year, plus up to $8,000 of unused room carried forward, never past
- * the $40,000 lifetime limit. Withdrawals don't restore room. Prior (untracked)
+ * that year's annual limit ($8,000), plus unused room carried forward up to
+ * the carry-forward cap ($8,000), never past the lifetime limit ($40,000) —
+ * each read from `limits` for the year. Withdrawals don't restore room. Prior (untracked)
  * contributions count as made before `year`.
  */
 export function fhsaRoom(
@@ -519,8 +593,10 @@ export function fhsaRoom(
   txns: InvestmentTxn[],
   year: number,
   asOf: string,
+  limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS,
 ): RoomStatus {
   const { flows, prior, count } = flowsFor("fhsa", accounts, txns);
+  const lifetime = limitFor(limits.fhsaLifetime, year);
   const opened = accounts
     .filter((a) => a.kind === "fhsa")
     .map((a) => a.openedOn ?? null)
@@ -532,16 +608,20 @@ export function fhsaRoom(
       count === 0 ? [] : ["Add the date your FHSA was opened."], count === 0);
   const openYear = Math.max(FHSA_FIRST_YEAR, yearOf(opened));
   if (year < openYear)
-    return finish("fhsa", year, 0, flows, asOf, [], false, { lifetimeLeft: FHSA_LIFETIME_LIMIT });
+    return finish("fhsa", year, 0, flows, asOf, [], false, { lifetimeLeft: lifetime });
 
   const contributedBefore =
     prior + sumWhere(flows, (x) => yearOf(x.date) < year && x.direction === "contribution");
   // Participation room accrued in the years before `year`, and what of it is
-  // still unused — at most $8,000 of that carries in.
-  const accruedBefore = FHSA_ANNUAL_LIMIT * (year - openYear);
-  const carry = Math.min(FHSA_CARRY_FORWARD_MAX, Math.max(0, accruedBefore - contributedBefore));
-  const lifetimeRemaining = Math.max(0, FHSA_LIFETIME_LIMIT - contributedBefore);
-  const available = Math.min(FHSA_ANNUAL_LIMIT + carry, lifetimeRemaining);
+  // still unused — at most the carry-forward cap of that comes in.
+  let accruedBefore = 0;
+  for (let y = openYear; y < year; y++) accruedBefore += limitFor(limits.fhsaAnnual, y);
+  const carry = Math.min(
+    limitFor(limits.fhsaCarryForward, year),
+    Math.max(0, accruedBefore - contributedBefore),
+  );
+  const lifetimeRemaining = Math.max(0, lifetime - contributedBefore);
+  const available = Math.min(limitFor(limits.fhsaAnnual, year) + carry, lifetimeRemaining);
   const status = finish("fhsa", year, available, flows, asOf, [], false);
   return {
     ...status,
@@ -562,6 +642,7 @@ export function rrspRoom(
   txns: InvestmentTxn[],
   year: number,
   asOf: string,
+  limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS,
 ): RoomStatus {
   const { flows, count } = flowsFor("rrsp", accounts, txns);
   const base = settings.rrspDeductionLimit;
@@ -582,7 +663,7 @@ export function rrspRoom(
       continue;
     }
     const pa = settings.rrspPensionAdjustment[String(y - 1)] ?? 0;
-    room += Math.max(0, Math.min(RRSP_EARNED_INCOME_RATE * earned, rrspDollarLimitFor(y)) - pa);
+    room += Math.max(0, Math.min(RRSP_EARNED_INCOME_RATE * earned, rrspDollarLimitFor(y, limits)) - pa);
   }
   return finish("rrsp", year, room, flows, asOf, missing, count === 0);
 }
@@ -594,12 +675,13 @@ export function roomStatus(
   txns: InvestmentTxn[],
   year: number,
   asOf: string,
+  limits: ContributionLimits = DEFAULT_CONTRIBUTION_LIMITS,
 ): RoomStatus[] {
   // Archived accounts stay in: what they took still used up room.
   return [
-    tfsaRoom(settings, accounts, txns, year, asOf),
-    fhsaRoom(accounts, txns, year, asOf),
-    rrspRoom(settings, accounts, txns, year, asOf),
+    tfsaRoom(settings, accounts, txns, year, asOf, limits),
+    fhsaRoom(accounts, txns, year, asOf, limits),
+    rrspRoom(settings, accounts, txns, year, asOf, limits),
   ];
 }
 
@@ -772,7 +854,10 @@ export function investmentOverview(input: {
   /** The budget's savings for a month (YYYY-MM). */
   monthSavings: (mk: string) => { planned: number; actual: number };
   fmt: (n: number) => string;
+  /** CRA limits (from the contribution_limits table); defaults if omitted. */
+  limits?: ContributionLimits;
 }): InvestmentOverview {
+  const limits = input.limits ?? DEFAULT_CONTRIBUTION_LIMITS;
   const todayYear = yearOf(input.today);
   const currentMonth = input.today.slice(0, 7);
   const lastYear = Math.max(input.year, todayYear);
@@ -789,11 +874,11 @@ export function investmentOverview(input: {
       months.push({ month: mk, saved: input.monthSavings(mk).actual });
   const now = input.monthSavings(currentMonth);
 
-  const room = roomStatus(input.settings, input.accounts, txns, input.year, input.today);
+  const room = roomStatus(input.settings, input.accounts, txns, input.year, input.today, limits);
   const currentRoom =
     input.year === todayYear
       ? room
-      : roomStatus(input.settings, input.accounts, txns, todayYear, input.today);
+      : roomStatus(input.settings, input.accounts, txns, todayYear, input.today, limits);
 
   return {
     txns,

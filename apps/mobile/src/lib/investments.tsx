@@ -24,8 +24,11 @@ import {
   changeRecurringFrom,
   investmentOverview,
   isInvestmentKind,
+  parseContributionLimits,
+  DEFAULT_CONTRIBUTION_LIMITS,
   parseInvestmentSettings,
   DEFAULT_INVESTMENT_SETTINGS,
+  type ContributionLimits,
   type InvestmentAccount,
   type InvestmentOverview,
   type InvestmentSettings,
@@ -57,6 +60,8 @@ export interface Investments extends InvestmentOverview {
   oneTimeTxns: InvestmentTxn[];
   recurring: RecurringContribution[];
   settings: InvestmentSettings;
+  /** CRA limits from the contribution_limits table (merged over defaults). */
+  limits: ContributionLimits;
   accountById: (id: string) => InvestmentAccount | undefined;
 
   addAccount: (a: Omit<InvestmentAccount, "id">) => string;
@@ -159,6 +164,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
   const [oneTimeTxns, setOneTimeTxns] = useState<InvestmentTxn[]>([]);
   const [recurring, setRecurring] = useState<RecurringContribution[]>([]);
   const [settings, setSettingsState] = useState<InvestmentSettings>(DEFAULT_INVESTMENT_SETTINGS);
+  const [limits, setLimits] = useState<ContributionLimits>(DEFAULT_CONTRIBUTION_LIMITS);
 
   const hydrate = useCallback(async () => {
     const raw = await fetchInvestments(supabase);
@@ -169,6 +175,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       setOneTimeTxns(raw.txns.map(toTxn));
       setRecurring(raw.recurring.map(toRecurring));
       setSettingsState(parseInvestmentSettings(raw.settings));
+      setLimits(parseContributionLimits(raw.limits));
     }
     setLoading(false);
   }, [supabase]);
@@ -191,6 +198,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       today: todayKey(),
       monthSavings,
       fmt: formatCAD,
+      limits,
     });
 
     const saveSettings = (next: InvestmentSettings) => {
@@ -206,6 +214,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       oneTimeTxns,
       recurring,
       settings,
+      limits,
       accountById: (id) => accounts.find((a) => a.id === id),
 
       addAccount: (a) => {
@@ -284,7 +293,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       setSettings: (patch) => saveSettings({ ...settings, ...patch }),
       refresh: hydrate,
     };
-  }, [accounts, oneTimeTxns, recurring, settings, year, monthSavings, loading, store.loading, available, supabase, hydrate]);
+  }, [accounts, oneTimeTxns, recurring, settings, limits, year, monthSavings, loading, store.loading, available, supabase, hydrate]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

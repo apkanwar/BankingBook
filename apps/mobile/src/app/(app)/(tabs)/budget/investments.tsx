@@ -6,6 +6,7 @@ import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
   RRSP_OVERCONTRIBUTION_CUSHION,
+  latestLimitYear,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
@@ -203,7 +204,7 @@ function RoomCard({ year, onDetails }: { year: number; onDetails: () => void }) 
         </View>
       )}
       <Text className="mt-4 text-xs text-gray-400">
-        Estimates from CRA limits and what you&apos;ve entered. Check CRA My Account for your exact room.
+        {`Estimates from CRA limits (published through ${latestLimitYear(inv.limits.tfsa)}) and what you've entered. Check CRA My Account for your exact room.`}
       </Text>
     </Card>
   );

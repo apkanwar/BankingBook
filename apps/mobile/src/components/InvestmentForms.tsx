@@ -410,8 +410,8 @@ export function InvestmentAccountSheet({
           </Field>
           <Hint>
             {kind === 'tfsa'
-              ? "Everything you've put in before this year, minus what you took out before this year. Add this year's as contributions instead."
-              : "Everything you've put in before this year. Add this year's as contributions instead."}
+              ? "Everything from the years before you started tracking here, as one total (minus what you took out in those years). Track this year's contributions in the app."
+              : "Everything from the years before you started tracking here, as one total. Track this year's contributions in the app."}
           </Hint>
         </>
       ) : null}

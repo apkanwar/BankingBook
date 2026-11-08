@@ -579,6 +579,8 @@ export interface InvestmentData {
   txns: DbInvestmentTxn[];
   recurring: DbInvestmentRecurring[];
   settings: unknown;
+  /** contribution_limits rows (validated with parseContributionLimits). */
+  limits: unknown[];
   /** False when the tables couldn't be read (e.g. migration not applied). */
   ok: boolean;
 }
@@ -589,13 +591,16 @@ export async function fetchInvestments(supabase: Db): Promise<InvestmentData | n
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
-  const [accounts, txns, recurring, profile] = await Promise.all([
+  const [accounts, txns, recurring, profile, limits] = await Promise.all([
     supabase.from("investment_accounts").select("*").order("created_at"),
     supabase.from("investment_transactions").select("*"),
     supabase.from("investment_recurring").select("*"),
     supabase.from("profiles").select("investment_settings").eq("id", user.id).maybeSingle(),
+    // CRA limits, editable in Supabase; the app falls back to its built-in
+    // limits when this can't be read.
+    supabase.from("contribution_limits").select("kind, year, amount"),
   ]);
-  for (const r of [accounts, txns, recurring, profile])
+  for (const r of [accounts, txns, recurring, profile, limits])
     if (r.error) console.error("[budget:investments.load]", r.error.message);
   return {
     userId: user.id,
@@ -603,6 +608,7 @@ export async function fetchInvestments(supabase: Db): Promise<InvestmentData | n
     txns: (txns.data as DbInvestmentTxn[]) ?? [],
     recurring: (recurring.data as DbInvestmentRecurring[]) ?? [],
     settings: (profile.data as { investment_settings?: unknown } | null)?.investment_settings ?? {},
+    limits: (limits.data as unknown[] | null) ?? [],
     ok: !accounts.error && !txns.error && !recurring.error,
   };
 }
