@@ -6,7 +6,6 @@ import { AlertTriangle, Pencil, Plus, Repeat, Settings2, Trash2 } from "lucide-r
 import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
-  latestLimitYear,
   recentActivity,
   type InvestmentAccount,
   type InvestmentTxn,
@@ -189,25 +188,26 @@ function RoomCard({ year }: { year: number }) {
           ))}
         </div>
       )}
-      <p className="mt-5 text-xs text-gray-400">
-        Estimates from CRA limits (published through {latestLimitYear(inv.limits.tfsa)}) and what you&apos;ve
-        entered. Check CRA My Account for your exact room.
-      </p>
     </Card>
   );
 }
 
 function RoomRow({ r }: { r: RoomStatus }) {
   const info = INVESTMENT_KIND_INFO[r.kind];
-  // All-years terms, the same as the account totals: room since `since`,
-  // everything put in, and what's left.
-  const used = r.totalContributed + r.scheduled;
+  // All-years terms, the same as the account totals.
+  const pct =
+    r.totalRoom != null && r.totalRoom > 0 ? Math.min(100, Math.max(0, (r.totalContributed / r.totalRoom) * 100)) : 0;
+  // Centre the marker on the fill's end, but keep it inside the card near the edges.
+  const markerAlign = pct < 12 ? "left" : pct > 88 ? "right" : "center";
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
         <span className="flex items-center gap-2 text-sm font-semibold">
           <span className="h-2.5 w-2.5 rounded-full" style={{ background: info.color }} />
-          {info.label}
+          <span className="tabular-nums">
+            {info.label}
+            {r.totalRoom != null && ` (${formatCAD(r.totalRoom)})`}
+          </span>
         </span>
         {r.left != null && (
           <span className={`text-sm font-semibold tabular-nums ${r.left < 0 ? "text-red-600" : ""}`}>
@@ -215,34 +215,26 @@ function RoomRow({ r }: { r: RoomStatus }) {
           </span>
         )}
       </div>
-      {r.totalRoom != null ? (
-        <>
-          <div className="mt-2">
-            <ProgressBar value={used} max={Math.max(r.totalRoom, used)} color={r.projectedOverBy > 0 ? "#DC2626" : info.color} />
+      {r.totalRoom != null && (
+        <div className="mt-2">
+          <ProgressBar value={r.totalContributed} max={r.totalRoom} color={r.overBy > 0 ? "#DC2626" : info.color} />
+          <div className="relative h-9">
+            <div
+              data-room-marker
+              className={`absolute top-0 flex flex-col text-xs ${
+                markerAlign === "center" ? "-translate-x-1/2 items-center" : markerAlign === "right" ? "-translate-x-full items-end" : "items-start"
+              }`}
+              style={{ left: `${pct}%` }}
+            >
+              <span aria-hidden="true" className="leading-none text-gray-400">
+                ▲
+              </span>
+              <span className="mt-0.5 whitespace-nowrap font-bold tabular-nums text-gray-900">
+                {formatCAD(r.totalContributed)}
+              </span>
+            </div>
           </div>
-          <div className="mt-1.5 flex flex-wrap gap-x-3 gap-y-0.5 text-xs text-gray-500">
-            <span>
-              Room {formatCAD(r.totalRoom)}
-              {r.since != null && ` since ${r.since}`}
-            </span>
-            <span>Contributed {formatCAD(r.totalContributed)}</span>
-            {r.scheduled > 0 && <span>Scheduled {formatCAD(r.scheduled)}</span>}
-          </div>
-          <div className="mt-0.5 flex flex-wrap gap-x-3 text-xs text-gray-400">
-            {r.contributed > 0 && <span>+{formatCAD(r.contributed)} this year</span>}
-            {r.withdrawnThisYear > 0 && r.kind === "tfsa" && (
-              <span>{formatCAD(r.withdrawnThisYear)} withdrawn comes back in {r.year + 1}</span>
-            )}
-            {r.lifetimeLimit != null && <span>Lifetime limit {formatCAD(r.lifetimeLimit)}</span>}
-          </div>
-          {r.projectedOverBy > 0 && r.overBy === 0 && (
-            <p className="mt-1 text-xs text-amber-700">
-              Scheduled contributions go {formatCAD(r.projectedOverBy)} over by December.
-            </p>
-          )}
-        </>
-      ) : (
-        <p className="mt-1 text-xs text-gray-500">Contributed {formatCAD(r.totalContributed)}.</p>
+        </div>
       )}
       {r.missing.map((m) =>
         // The birthday lives on the Profile; the FHSA date on the account.

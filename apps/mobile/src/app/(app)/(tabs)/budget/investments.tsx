@@ -5,7 +5,6 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
-  latestLimitYear,
   recentActivity,
   type InvestmentAccount,
   type InvestmentTxn,
@@ -169,35 +168,33 @@ function RoomCard({ year }: { year: number }) {
           ))}
         </View>
       )}
-      <Text className="mt-4 text-xs text-gray-400">
-        {`Estimates from CRA limits (published through ${latestLimitYear(inv.limits.tfsa)}) and what you've entered. Check CRA My Account for your exact room.`}
-      </Text>
     </Card>
   );
 }
 
+/** Wide enough for "$100,000.00" in bold; the marker is centred in it. */
+const MARKER_WIDTH = 120;
+
 function RoomRow({ r }: { r: RoomStatus }) {
   const info = INVESTMENT_KIND_INFO[r.kind];
   // All-years terms, the same as the account totals.
-  const used = r.totalContributed + r.scheduled;
-  const details = [
-    r.totalRoom != null ? `Room ${formatCAD(r.totalRoom)}${r.since != null ? ` since ${r.since}` : ''}` : null,
-    `Contributed ${formatCAD(r.totalContributed)}`,
-    r.scheduled > 0 ? `Scheduled ${formatCAD(r.scheduled)}` : null,
-  ].filter(Boolean);
-  const notes = [
-    r.contributed > 0 ? `+${formatCAD(r.contributed)} this year` : null,
-    r.kind === 'tfsa' && r.withdrawnThisYear > 0
-      ? `${formatCAD(r.withdrawnThisYear)} withdrawn comes back in ${r.year + 1}`
-      : null,
-    r.lifetimeLimit != null ? `Lifetime limit ${formatCAD(r.lifetimeLimit)}` : null,
-  ].filter(Boolean);
+  const pct =
+    r.totalRoom != null && r.totalRoom > 0 ? Math.min(100, Math.max(0, (r.totalContributed / r.totalRoom) * 100)) : 0;
+  // Centre the marker on the fill's end, but keep it inside the card near the edges.
+  const marker =
+    pct < 12
+      ? { left: 0, alignItems: 'flex-start' as const }
+      : pct > 88
+        ? { right: 0, alignItems: 'flex-end' as const }
+        : { left: `${pct}%` as const, marginLeft: -MARKER_WIDTH / 2, alignItems: 'center' as const };
   return (
     <View>
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center gap-2">
           <View className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: info.color }} />
-          <Text className="text-sm font-semibold text-gray-900">{info.label}</Text>
+          <Text className="text-sm font-semibold text-gray-900">
+            {r.totalRoom != null ? `${info.label} (${formatCAD(r.totalRoom)})` : info.label}
+          </Text>
         </View>
         {r.left != null ? (
           <Text className={`text-sm font-semibold ${r.left < 0 ? 'text-red-600' : 'text-gray-900'}`}>
@@ -207,18 +204,16 @@ function RoomRow({ r }: { r: RoomStatus }) {
       </View>
       {r.totalRoom != null ? (
         <View className="mt-2">
-          <ProgressBar
-            pct={Math.min(1, used / Math.max(r.totalRoom, used, 1))}
-            color={r.projectedOverBy > 0 ? colors.spent : info.color}
-          />
+          <ProgressBar pct={pct / 100} color={r.overBy > 0 ? colors.spent : info.color} />
+          <View style={{ height: 34 }}>
+            <View style={{ position: 'absolute', top: 0, width: MARKER_WIDTH, ...marker }}>
+              <Text className="text-xs leading-none text-gray-400">▲</Text>
+              <Text className="mt-0.5 text-xs font-bold text-gray-900" numberOfLines={1}>
+                {formatCAD(r.totalContributed)}
+              </Text>
+            </View>
+          </View>
         </View>
-      ) : null}
-      <Text className="mt-1.5 text-xs text-gray-500">{details.join(' · ')}</Text>
-      {notes.length > 0 ? <Text className="mt-0.5 text-xs text-gray-400">{notes.join(' · ')}</Text> : null}
-      {r.projectedOverBy > 0 && r.overBy === 0 ? (
-        <Text className="mt-1 text-xs text-amber-700">
-          Scheduled contributions go {formatCAD(r.projectedOverBy)} over by December.
-        </Text>
       ) : null}
       {r.missing.map((m) =>
         // The birthday lives on the Profile; the FHSA date on the account.
