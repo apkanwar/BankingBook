@@ -325,7 +325,6 @@ export function InvestmentAccountSheet({
     edit && edit.name !== defaultAccountName(edit.institution, edit.kind) ? edit.name : '',
   );
   const [archived, setArchived] = useState(edit?.archived ?? false);
-  const info = INVESTMENT_KIND_INFO[kind];
   const isFhsa = kind === 'fhsa';
   const missingInstitution = !institution.trim();
   const missingOpened = isFhsa && !openedOn;
@@ -370,11 +369,9 @@ export function InvestmentAccountSheet({
           }))}
         />
       </Field>
-      <Hint>{info.hint}</Hint>
       <Field label="Institution">
-        <Input value={institution} onChangeText={setInstitution} placeholder="e.g. Wealthsimple, TD, EQ Bank" />
+        <Input value={institution} onChangeText={setInstitution} placeholder="e.g. WealthSimple" />
       </Field>
-      {missingInstitution ? <Hint>Institution is required.</Hint> : null}
       {isFhsa ? (
         <>
           <Field label="Opened On">
@@ -383,14 +380,10 @@ export function InvestmentAccountSheet({
           <Hint>Your FHSA room starts the year your first FHSA was opened.</Hint>
         </>
       ) : null}
-      <Field label="Contributed in Past Years">
+      <Field label="Contributed Before Start Date">
         <Input value={prior} onChangeText={setPrior} keyboardType="decimal-pad" placeholder="0.00" />
       </Field>
-      <Hint>
-        {isRegisteredKind(kind)
-          ? 'Everything from the years before you started tracking here, as one total - it counts toward your room.'
-          : 'Everything from the years before you started tracking here, as one total.'}
-      </Hint>
+      <Hint>{`Everything before ${monthName(inv.settings.trackingStartMonth ?? todayKey().slice(0, 7))}, your Start Date in Chequing Settings.`}</Hint>
       <Field label="Nickname (Optional)">
         <Input
           value={nickname}
@@ -502,10 +495,10 @@ export function UnusedSettingsSheet({ visible, onClose }: { visible: boolean; on
   const [start, setStart] = useState(inv.settings.trackingStartMonth ?? todayKey().slice(0, 7));
   return (
     <Sheet visible={visible} onClose={onClose} title="Chequing Settings">
-      <Field label="Count Savings From">
+      <Field label="Start Date">
         <DateField value={start} onChange={setStart} mode="month" />
       </Field>
-      <Hint>Budget savings from this month on count toward Chequing. Pick the month you started tracking your accounts.</Hint>
+      <Hint>Budget savings from this month on count toward Chequing.</Hint>
       <Button
         title="Save"
         onPress={() => {

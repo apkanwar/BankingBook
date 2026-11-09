@@ -129,7 +129,7 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
         <Ionicons name="search" size={16} color={colors.gray[400]} />
         <TextInput
           className="flex-1 py-2.5 text-base text-gray-900"
-          placeholder="Search expenses, e.g. McDonald's"
+          placeholder="Search Expenses"
           placeholderTextColor={colors.gray[400]}
           value={query}
           onChangeText={setQuery}

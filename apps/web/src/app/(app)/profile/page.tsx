@@ -363,7 +363,7 @@ function MerchantRules() {
             className={inputClass}
             value={match}
             onChange={(e) => setMatch(e.target.value)}
-            placeholder="lansdowne"
+            placeholder="Tim's"
           />
         </label>
         <label className="block">
@@ -374,7 +374,7 @@ function MerchantRules() {
             className={inputClass}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Local Public Eatery"
+            placeholder="Tim Hortons"
           />
         </label>
         <label className="block">

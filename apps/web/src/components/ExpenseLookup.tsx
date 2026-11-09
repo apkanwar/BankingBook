@@ -133,7 +133,7 @@ export function ExpenseLookup({ rows }: { rows: LookupRow[] }) {
         <Search className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" />
         <input
           className={`${inputClass} pl-10`}
-          placeholder="Search expenses, e.g. McDonald's"
+          placeholder="Search Expenses"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />

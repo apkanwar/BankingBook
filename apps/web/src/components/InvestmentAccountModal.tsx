@@ -5,7 +5,6 @@ import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
   defaultAccountName,
-  isRegisteredKind,
   type InvestmentAccount,
   type InvestmentKind,
 } from "@bankingbook/core";
@@ -35,7 +34,11 @@ export function InvestmentAccountModal({
   const [archived, setArchived] = useState(edit?.archived ?? false);
   const [tried, setTried] = useState(false);
 
-  const info = INVESTMENT_KIND_INFO[kind];
+  // The Start Date in Chequing Settings (this month until it's set).
+  const startMonth = inv.settings.trackingStartMonth ?? todayKey().slice(0, 7);
+  const startLabel = new Intl.DateTimeFormat("en-CA", { month: "long", year: "numeric" }).format(
+    new Date(`${startMonth}-01T12:00:00`),
+  );
   const isFhsa = kind === "fhsa";
   const missingInstitution = !institution.trim();
   const missingOpened = isFhsa && !openedOn;
@@ -74,19 +77,17 @@ export function InvestmentAccountModal({
             ))}
           </select>
         </Field>
-        <p className="-mt-2 text-xs text-gray-400">{info.hint}</p>
 
         <div>
           <Field label="Institution">
             <input
               className={inputClass}
-              placeholder="e.g. Wealthsimple, TD, EQ Bank"
+              placeholder="e.g. WealthSimple"
               value={institution}
               onChange={(e) => setInstitution(e.target.value)}
               autoFocus={!edit}
             />
           </Field>
-          {missingInstitution && <p className="mt-1.5 text-xs text-gray-400">Institution is required.</p>}
         </div>
 
         {isFhsa && (
@@ -109,7 +110,7 @@ export function InvestmentAccountModal({
         )}
 
         <div>
-          <Field label="Contributed in Past Years">
+          <Field label="Contributed Before Start Date">
             <input
               className={inputClass}
               type="number"
@@ -121,9 +122,7 @@ export function InvestmentAccountModal({
             />
           </Field>
           <p className="mt-1.5 text-xs text-gray-400">
-            {isRegisteredKind(kind)
-              ? "Everything from the years before you started tracking here, as one total - it counts toward your room."
-              : "Everything from the years before you started tracking here, as one total."}
+            Everything before {startLabel}, your Start Date in Chequing Settings.
           </p>
         </div>
 

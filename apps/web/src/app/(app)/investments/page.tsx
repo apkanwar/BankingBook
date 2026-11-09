@@ -15,7 +15,6 @@ import {
 } from "@bankingbook/core";
 import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
-import { Masonry } from "@/components/Masonry";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Modal, Field, inputClass, btnPrimary, btnSecondary, btnGhost, iconEdit, iconDelete } from "@/components/Modal";
 import { useConfirm } from "@/components/Confirm";
@@ -55,15 +54,9 @@ export default function InvestmentsPage() {
             Where your savings go - TFSA, FHSA and the rest. Money in and out only, no market values.
           </p>
         </div>
-        <div className="flex gap-2">
-          <button onClick={() => setModal({ kind: "account" })} className={btnSecondary}>
-            Add Account
-          </button>
-          <button onClick={() => setModal({ kind: "contribution" })} className={`${btnPrimary} inline-flex items-center gap-1.5`}>
-            <Plus className="h-4 w-4" />
-            Contribution
-          </button>
-        </div>
+        <button onClick={() => setModal({ kind: "account" })} className={btnSecondary}>
+          Add Account
+        </button>
       </div>
 
       {!inv.loading && !inv.available && (
@@ -87,19 +80,26 @@ export default function InvestmentsPage() {
         </div>
       ))}
 
-      <Masonry>
-        <UnusedMoneyCard
-          onMove={(amount) => setModal({ kind: "contribution", defaults: { amount } })}
-          onAdjust={() => setModal({ kind: "unused" })}
-        />
-        <RoomCard year={store.year} />
+      {/* Left half: Chequing and Recurring side by side (25% each, same
+          height), then Contribution Room and Activity. Right half: Accounts.
+          Below lg everything stacks in that order. */}
+      <div className="grid items-start gap-6 lg:grid-cols-2">
+        <div className="space-y-6">
+          <div className="grid items-stretch gap-6 sm:grid-cols-2">
+            <UnusedMoneyCard
+              onMove={(amount) => setModal({ kind: "contribution", defaults: amount > 0 ? { amount } : undefined })}
+              onAdjust={() => setModal({ kind: "unused" })}
+            />
+            <RecurringCard onEdit={(s) => setModal({ kind: "recurring", series: s })} />
+          </div>
+          <RoomCard year={store.year} />
+          <ActivityCard onEdit={(t) => setModal({ kind: "contribution", edit: t })} />
+        </div>
         <AccountsCard
           onEdit={(a) => setModal({ kind: "account", edit: a })}
           onContribute={(a) => setModal({ kind: "contribution", defaults: { accountId: a.id } })}
         />
-        <RecurringCard onEdit={(s) => setModal({ kind: "recurring", series: s })} />
-        <ActivityCard onEdit={(t) => setModal({ kind: "contribution", edit: t })} />
-      </Masonry>
+      </div>
 
       {modal?.kind === "account" && <InvestmentAccountModal onClose={close} edit={modal.edit} />}
       {modal?.kind === "contribution" && (
@@ -121,6 +121,7 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
   return (
     <Card
       title="Chequing"
+      className="flex h-full flex-col"
       action={
         <button onClick={onAdjust} className={iconEdit} aria-label="Adjust Chequing" title="Adjust">
           <Settings2 className="h-4 w-4" />
@@ -130,24 +131,11 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
       <div className={`text-3xl font-bold tabular-nums ${short ? "text-red-600" : "text-saved"}`}>
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </div>
-
-
-      <div className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
-        <div className="font-medium text-gray-900">This Month</div>
-        <div className="mt-1 tabular-nums">
-          {formatCAD(u.current.recurringMoved)} / {formatCAD(u.current.recurringPlanned)} Moved Into Investments
-        </div>
-        <div className="tabular-nums">{formatCAD(u.current.manualMoved)} Moved Manually</div>
-        {u.current.withdrawn > 0 && <div className="tabular-nums">{formatCAD(u.current.withdrawn)} Withdrawn</div>}
+      <div className="mt-auto pt-4">
+        <button onClick={() => onMove(u.total)} className={btnPrimary}>
+          Move to an Account
+        </button>
       </div>
-
-      {u.total > 0 && (
-        <div className="mt-4">
-          <button onClick={() => onMove(u.total)} className={btnPrimary}>
-            Move to an Account
-          </button>
-        </div>
-      )}
     </Card>
   );
 }
@@ -167,11 +155,11 @@ function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
           onClose();
         }}
       >
-        <Field label="Count Savings From">
+        <Field label="Start Date">
           <input className={inputClass} type="month" value={start} onChange={(e) => setStart(e.target.value)} />
         </Field>
         <p className="-mt-2 text-xs text-gray-400">
-          Budget savings from this month on count toward Chequing. Pick the month you started tracking your accounts.
+          Budget savings from this month on count toward Chequing.
         </p>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className={btnGhost}>
@@ -381,7 +369,7 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
     .filter((r) => r.startMonth <= thisMonth)
     .reduce((s, r) => s + r.amount, 0);
   return (
-    <Card title="Recurring Contributions">
+    <Card title="Recurring Contributions" className="h-full">
       {live.length === 0 ? (
         <p className="py-4 text-center text-sm text-gray-400">
           None yet. Turn on Repeat Monthly when adding a contribution to automate it.

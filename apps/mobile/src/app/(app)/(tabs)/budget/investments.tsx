@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { router, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,6 +25,7 @@ import {
 import { useInvestments } from '@/lib/investments';
 import { useStore } from '@/lib/store';
 import { useSectionStack } from '@/lib/section-stack';
+import { useLayout } from '@/lib/layout';
 import { todayKey } from '@/lib/dates';
 
 type SheetState =
@@ -44,6 +45,7 @@ export default function Investments() {
   const inv = useInvestments();
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const { wide } = useLayout();
   const close = () => setSheet(null);
 
   return (
@@ -65,10 +67,12 @@ export default function Investments() {
       <Text className="text-center text-sm text-gray-500">
         Where your savings go. Money in and out only, no market values.
       </Text>
-      <View className="flex-row gap-3">
-        <Button title="Add Account" variant="secondary" className="flex-1 border border-brand-200" onPress={() => setSheet({ kind: 'account' })} />
-        <Button title="Contribution" className="flex-1" onPress={() => setSheet({ kind: 'contribution' })} />
-      </View>
+      <Button
+        title="Add Account"
+        variant="secondary"
+        className="border border-brand-200"
+        onPress={() => setSheet({ kind: 'account' })}
+      />
 
       {!inv.loading && !inv.available ? (
         <View className="rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -86,20 +90,24 @@ export default function Investments() {
         </View>
       ))}
 
+      {/* Wide: left half has Chequing + Recurring side by side (same
+          height), then Room and Activity; Accounts on the right. Compact
+          screens stack in that order. */}
       <Columns>
         <Column>
-          <UnusedMoneyCard
-            onMove={(amount) => setSheet({ kind: 'contribution', defaults: { amount } })}
-            onAdjust={() => setSheet({ kind: 'unused' })}
-          />
-          <RecurringCard onEdit={(s) => setSheet({ kind: 'recurring', series: s })} />
+          <SideBySide wide={wide}>
+            <UnusedMoneyCard
+              stretch={wide}
+              onMove={(amount) => setSheet({ kind: 'contribution', defaults: amount > 0 ? { amount } : undefined })}
+              onAdjust={() => setSheet({ kind: 'unused' })}
+            />
+            <RecurringCard stretch={wide} onEdit={(s) => setSheet({ kind: 'recurring', series: s })} />
+          </SideBySide>
+          <RoomCard year={store.year} />
           <ActivityCard onEdit={(t) => setSheet({ kind: 'contribution', edit: t })} />
         </Column>
         <Column>
-          <RoomCard year={store.year} />
-          <AccountsCard
-            onEdit={(a) => setSheet({ kind: 'account', edit: a })}
-          />
+          <AccountsCard onEdit={(a) => setSheet({ kind: 'account', edit: a })} />
         </Column>
       </Columns>
 
@@ -133,31 +141,38 @@ function CardHeader({ title, action }: { title: string; action?: { label: string
 
 /* ------------------------------------------------------------------ */
 
-function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => void; onAdjust: () => void }) {
+/** Two cards in one row of equal height on wide screens; stacked otherwise. */
+function SideBySide({ wide, children }: { wide: boolean; children: [ReactNode, ReactNode] }) {
+  if (!wide) return <>{children}</>;
+  return (
+    <View className="flex-row items-stretch gap-4">
+      <View className="min-w-0 flex-1">{children[0]}</View>
+      <View className="min-w-0 flex-1">{children[1]}</View>
+    </View>
+  );
+}
+
+function UnusedMoneyCard({
+  onMove,
+  onAdjust,
+  stretch,
+}: {
+  onMove: (amount: number) => void;
+  onAdjust: () => void;
+  stretch?: boolean;
+}) {
   const inv = useInvestments();
   const u = inv.unused;
   const short = u.total < 0;
   return (
-    <Card>
+    <Card className={stretch ? 'flex-1' : ''}>
       <CardHeader title="Chequing" action={{ label: 'Adjust', onPress: onAdjust }} />
       <Text className={`text-3xl font-bold ${short ? 'text-red-600' : 'text-saved'}`}>
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </Text>
-      <View className="mt-3 rounded-xl bg-gray-50 px-3 py-2.5">
-        <Text className="text-sm font-medium text-gray-900">This Month</Text>
-        <Text className="mt-1 text-sm text-gray-600">
-          {`${formatCAD(u.current.recurringMoved)} / ${formatCAD(u.current.recurringPlanned)} Moved Into Investments`}
-        </Text>
-        <Text className="text-sm text-gray-600">{`${formatCAD(u.current.manualMoved)} Moved Manually`}</Text>
-        {u.current.withdrawn > 0 ? (
-          <Text className="text-sm text-gray-600">{`${formatCAD(u.current.withdrawn)} Withdrawn`}</Text>
-        ) : null}
+      <View className="mt-auto pt-3">
+        <Button title="Move to an Account" onPress={() => onMove(u.total)} />
       </View>
-      {u.total > 0 ? (
-        <View className="mt-3">
-          <Button title="Move to an Account" onPress={() => onMove(u.total)} />
-        </View>
-      ) : null}
     </Card>
   );
 }
@@ -302,14 +317,14 @@ function AccountsCard({ onEdit }: { onEdit: (a: InvestmentAccount) => void }) {
 
 /* ------------------------------------------------------------------ */
 
-function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void }) {
+function RecurringCard({ onEdit, stretch }: { onEdit: (s: RecurringContribution) => void; stretch?: boolean }) {
   const inv = useInvestments();
   const thisMonth = todayKey().slice(0, 7);
   const live = inv.recurring
     .filter((r) => !r.endMonth || r.endMonth >= thisMonth)
     .sort((a, b) => a.startMonth.localeCompare(b.startMonth));
   return (
-    <Card title="Recurring Contributions">
+    <Card title="Recurring Contributions" className={stretch ? 'flex-1' : ''}>
       {live.length === 0 ? (
         <EmptyText>None yet. Turn on Repeat Monthly when adding a contribution.</EmptyText>
       ) : (
