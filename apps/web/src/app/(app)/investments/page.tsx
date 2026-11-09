@@ -80,19 +80,16 @@ export default function InvestmentsPage() {
         </div>
       ))}
 
-      {/* Left half: Chequing and Recurring side by side (25% each, same
-          height), then Contribution Room and Activity. Right half: Accounts.
-          Below lg everything stacks in that order. */}
+      {/* Left half: Chequing, Contribution Room, Recurring, Activity.
+          Right half: Accounts. Below lg everything stacks in that order. */}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
-          <div className="grid items-stretch gap-6 sm:grid-cols-2">
-            <UnusedMoneyCard
-              onMove={(amount) => setModal({ kind: "contribution", defaults: amount > 0 ? { amount } : undefined })}
-              onAdjust={() => setModal({ kind: "unused" })}
-            />
-            <RecurringCard onEdit={(s) => setModal({ kind: "recurring", series: s })} />
-          </div>
+          <UnusedMoneyCard
+            onMove={(amount) => setModal({ kind: "contribution", defaults: amount > 0 ? { amount } : undefined })}
+            onAdjust={() => setModal({ kind: "unused" })}
+          />
           <RoomCard year={store.year} />
+          <RecurringCard onEdit={(s) => setModal({ kind: "recurring", series: s })} />
           <ActivityCard onEdit={(t) => setModal({ kind: "contribution", edit: t })} />
         </div>
         <AccountsCard
@@ -121,7 +118,6 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
   return (
     <Card
       title="Chequing"
-      className="flex h-full flex-col"
       action={
         <button onClick={onAdjust} className={iconEdit} aria-label="Adjust Chequing" title="Adjust">
           <Settings2 className="h-4 w-4" />
@@ -131,7 +127,7 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
       <div className={`text-3xl font-bold tabular-nums ${short ? "text-red-600" : "text-saved"}`}>
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </div>
-      <div className="mt-auto pt-4">
+      <div className="pt-4">
         <button onClick={() => onMove(u.total)} className={btnPrimary}>
           Move to an Account
         </button>
@@ -369,7 +365,7 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
     .filter((r) => r.startMonth <= thisMonth)
     .reduce((s, r) => s + r.amount, 0);
   return (
-    <Card title="Recurring Contributions" className="h-full">
+    <Card title="Recurring Contributions">
       {live.length === 0 ? (
         <p className="py-4 text-center text-sm text-gray-400">
           None yet. Turn on Repeat Monthly when adding a contribution to automate it.

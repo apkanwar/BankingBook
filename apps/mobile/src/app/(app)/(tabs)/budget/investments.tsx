@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { router, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -25,7 +25,6 @@ import {
 import { useInvestments } from '@/lib/investments';
 import { useStore } from '@/lib/store';
 import { useSectionStack } from '@/lib/section-stack';
-import { useLayout } from '@/lib/layout';
 import { todayKey } from '@/lib/dates';
 
 type SheetState =
@@ -45,7 +44,6 @@ export default function Investments() {
   const inv = useInvestments();
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const { wide } = useLayout();
   const close = () => setSheet(null);
 
   return (
@@ -90,20 +88,16 @@ export default function Investments() {
         </View>
       ))}
 
-      {/* Wide: left half has Chequing + Recurring side by side (same
-          height), then Room and Activity; Accounts on the right. Compact
-          screens stack in that order. */}
+      {/* Wide: Chequing, Room, Recurring and Activity on the left, Accounts on
+          the right. Compact screens stack in that order. */}
       <Columns>
         <Column>
-          <SideBySide wide={wide}>
-            <UnusedMoneyCard
-              stretch={wide}
-              onMove={(amount) => setSheet({ kind: 'contribution', defaults: amount > 0 ? { amount } : undefined })}
-              onAdjust={() => setSheet({ kind: 'unused' })}
-            />
-            <RecurringCard stretch={wide} onEdit={(s) => setSheet({ kind: 'recurring', series: s })} />
-          </SideBySide>
+          <UnusedMoneyCard
+            onMove={(amount) => setSheet({ kind: 'contribution', defaults: amount > 0 ? { amount } : undefined })}
+            onAdjust={() => setSheet({ kind: 'unused' })}
+          />
           <RoomCard year={store.year} />
+          <RecurringCard onEdit={(s) => setSheet({ kind: 'recurring', series: s })} />
           <ActivityCard onEdit={(t) => setSheet({ kind: 'contribution', edit: t })} />
         </Column>
         <Column>
@@ -141,36 +135,17 @@ function CardHeader({ title, action }: { title: string; action?: { label: string
 
 /* ------------------------------------------------------------------ */
 
-/** Two cards in one row of equal height on wide screens; stacked otherwise. */
-function SideBySide({ wide, children }: { wide: boolean; children: [ReactNode, ReactNode] }) {
-  if (!wide) return <>{children}</>;
-  return (
-    <View className="flex-row items-stretch gap-4">
-      <View className="min-w-0 flex-1">{children[0]}</View>
-      <View className="min-w-0 flex-1">{children[1]}</View>
-    </View>
-  );
-}
-
-function UnusedMoneyCard({
-  onMove,
-  onAdjust,
-  stretch,
-}: {
-  onMove: (amount: number) => void;
-  onAdjust: () => void;
-  stretch?: boolean;
-}) {
+function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => void; onAdjust: () => void }) {
   const inv = useInvestments();
   const u = inv.unused;
   const short = u.total < 0;
   return (
-    <Card className={stretch ? 'flex-1' : ''}>
+    <Card>
       <CardHeader title="Chequing" action={{ label: 'Adjust', onPress: onAdjust }} />
       <Text className={`text-3xl font-bold ${short ? 'text-red-600' : 'text-saved'}`}>
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </Text>
-      <View className="mt-auto pt-3">
+      <View className="pt-3">
         <Button title="Move to an Account" onPress={() => onMove(u.total)} />
       </View>
     </Card>
@@ -317,14 +292,14 @@ function AccountsCard({ onEdit }: { onEdit: (a: InvestmentAccount) => void }) {
 
 /* ------------------------------------------------------------------ */
 
-function RecurringCard({ onEdit, stretch }: { onEdit: (s: RecurringContribution) => void; stretch?: boolean }) {
+function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void }) {
   const inv = useInvestments();
   const thisMonth = todayKey().slice(0, 7);
   const live = inv.recurring
     .filter((r) => !r.endMonth || r.endMonth >= thisMonth)
     .sort((a, b) => a.startMonth.localeCompare(b.startMonth));
   return (
-    <Card title="Recurring Contributions" className={stretch ? 'flex-1' : ''}>
+    <Card title="Recurring Contributions">
       {live.length === 0 ? (
         <EmptyText>None yet. Turn on Repeat Monthly when adding a contribution.</EmptyText>
       ) : (
