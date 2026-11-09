@@ -14,3 +14,18 @@ export function formatPercent(value: number, locale = "en-CA"): string {
     maximumFractionDigits: 1,
   }).format(value / 100);
 }
+
+const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * How dates read across the app: "2026-11-17" → "Nov 17, 2026" and a month
+ * "2026-11" → "Nov 2026". Built by hand (not Intl) so every platform and
+ * locale shows exactly this. Anything else is returned unchanged.
+ */
+export function formatDateLabel(value: string): string {
+  const m = /^(\d{4})-(\d{2})(?:-(\d{2}))?$/.exec(value ?? "");
+  if (!m) return value;
+  const month = MONTHS_SHORT[Number(m[2]) - 1];
+  if (!month) return value;
+  return m[3] ? `${month} ${Number(m[3])}, ${m[1]}` : `${month} ${m[1]}`;
+}

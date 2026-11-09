@@ -16,7 +16,7 @@ import {
 import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { ProgressBar } from "@/components/ProgressBar";
-import { Modal, Field, inputClass, btnPrimary, btnSecondary, btnGhost, iconEdit, iconDelete } from "@/components/Modal";
+import { Modal, Field, btnPrimary, btnSecondary, btnGhost, iconEdit, iconDelete } from "@/components/Modal";
 import { useConfirm } from "@/components/Confirm";
 import { ContributionModal } from "@/components/ContributionModal";
 import { InvestmentAccountModal } from "@/components/InvestmentAccountModal";
@@ -24,6 +24,7 @@ import { RecurringContributionModal } from "@/components/RecurringContributionMo
 import { useInvestments } from "@/lib/investments";
 import { useStore } from "@/lib/store";
 import { todayKey } from "@/lib/dates";
+import { DateInput } from "@/components/DateInput";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -152,7 +153,7 @@ function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
         }}
       >
         <Field label="Start Date">
-          <input className={inputClass} type="month" value={start} onChange={(e) => setStart(e.target.value)} />
+          <DateInput type="month" value={start} onChange={setStart} />
         </Field>
         <p className="-mt-2 text-xs text-gray-400">
           Budget savings from this month on count toward Chequing.

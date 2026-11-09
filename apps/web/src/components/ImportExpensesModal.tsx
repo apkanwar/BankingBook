@@ -20,6 +20,7 @@ import {
 } from "@/lib/import-transactions";
 import { readScreenshot } from "@/lib/screenshot-ocr";
 import { todayKey } from "@/lib/dates";
+import { DateInput } from "./DateInput";
 
 interface ReviewRow {
   id: string;
@@ -434,12 +435,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                           />
                         </td>
                         <td className="py-2 pr-2">
-                          <input
-                            type="date"
-                            className={inputClass}
-                            value={r.date}
-                            onChange={(e) => patch(r.id, { date: e.target.value })}
-                          />
+                          <DateInput value={r.date} onChange={(v) => patch(r.id, { date: v })} />
                         </td>
                         <td className="py-2 pr-2">
                           <input

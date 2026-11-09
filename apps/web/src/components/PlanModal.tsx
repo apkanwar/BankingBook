@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Modal, Field, inputClass, btnPrimary, btnGhost } from "./Modal";
 import { Combobox } from "./Combobox";
 import { useStore, categoryColor } from "@/lib/store";
+import { DateInput } from "./DateInput";
 
 export function PlanModal({ onClose }: { onClose: () => void }) {
   const store = useStore();
@@ -52,22 +53,10 @@ export function PlanModal({ onClose }: { onClose: () => void }) {
         </Field>
         <div className="grid grid-cols-2 gap-3">
           <Field label="Trip start (optional)">
-            <input
-              className={inputClass}
-              type="date"
-              value={startDate}
-              max={endDate || undefined}
-              onChange={(e) => setStartDate(e.target.value)}
-            />
+            <DateInput value={startDate} max={endDate || undefined} onChange={setStartDate} placeholder="Not set" clearable />
           </Field>
           <Field label="Trip end (optional)">
-            <input
-              className={inputClass}
-              type="date"
-              value={endDate}
-              min={startDate || undefined}
-              onChange={(e) => setEndDate(e.target.value)}
-            />
+            <DateInput value={endDate} min={startDate || undefined} onChange={setEndDate} placeholder="Not set" clearable />
           </Field>
         </div>
         <p className="text-xs text-gray-400">

@@ -262,7 +262,7 @@ export function ContributionSheet({
       </Field>
       {half(
         <Field label="Amount">
-          <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="0.00" />
+          <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
         </Field>,
         <Field label={repeat ? 'First Date' : 'Date'}>
           <DateField value={date} onChange={setDate} />

@@ -14,6 +14,7 @@ import { Segmented } from "./Segmented";
 import { Toggle } from "./Toggle";
 import { useInvestments } from "@/lib/investments";
 import { todayKey } from "@/lib/dates";
+import { DateInput } from "./DateInput";
 
 const DIRECTIONS = [
   ["contribution", "Contribution"],
@@ -128,14 +129,13 @@ export function ContributionModal({
               type="number"
               step="0.01"
               min="0"
-              placeholder="0.00"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
               autoFocus
             />
           </Field>
           <Field label={repeat ? "First Date" : "Date"}>
-            <input className={inputClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            <DateInput value={date} onChange={setDate} />
           </Field>
         </div>
         {room && roomLeft != null && after != null && isContribution && (
@@ -155,7 +155,7 @@ export function ContributionModal({
             </div>
             {repeat && (
               <Field label="Until (Optional)">
-                <input className={inputClass} type="month" value={until} onChange={(e) => setUntil(e.target.value)} />
+                <DateInput type="month" value={until} onChange={setUntil} placeholder="Ongoing" clearable />
               </Field>
             )}
           </div>

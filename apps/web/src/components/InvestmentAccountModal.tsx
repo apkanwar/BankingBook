@@ -12,6 +12,7 @@ import { Modal, Field, inputClass, btnPrimary, btnGhost } from "./Modal";
 import { Toggle } from "./Toggle";
 import { useInvestments } from "@/lib/investments";
 import { todayKey } from "@/lib/dates";
+import { DateInput } from "./DateInput";
 
 /** Add or edit a savings / investment account. */
 export function InvestmentAccountModal({
@@ -93,13 +94,7 @@ export function InvestmentAccountModal({
         {isFhsa && (
           <div>
             <Field label="Opened On">
-              <input
-                className={inputClass}
-                type="date"
-                value={openedOn}
-                max={todayKey()}
-                onChange={(e) => setOpenedOn(e.target.value)}
-              />
+              <DateInput value={openedOn} max={todayKey()} onChange={setOpenedOn} />
             </Field>
             <p className={`mt-1.5 text-xs ${tried && missingOpened ? "text-red-600" : "text-gray-400"}`}>
               {tried && missingOpened

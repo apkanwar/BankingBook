@@ -13,6 +13,7 @@ import { Combobox } from "@/components/Combobox";
 import { Toggle } from "@/components/Toggle";
 import { inputClass, iconDelete } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
+import { DateInput } from "@/components/DateInput";
 
 const TABS = ["About", "Settings", "Notifications"] as const;
 type Tab = (typeof TABS)[number];
@@ -132,28 +133,19 @@ function BirthdayCard() {
   const today = new Date().toISOString().slice(0, 10);
   return (
     <Card title="Birthday">
-      <div className="flex flex-wrap items-center gap-3">
-        <input
-          type="date"
-          className={`${inputClass} max-w-56`}
+      <div className="max-w-xs">
+        <DateInput
           value={user?.birthday ?? ""}
           min="1900-01-01"
           max={today}
-          onChange={(e) => {
-            const v = e.target.value;
+          placeholder="Add Birthday"
+          clearable
+          ariaLabel="Birthday"
+          onChange={(v) => {
             if (v === "") setBirthday(null);
             else if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v <= today) setBirthday(v);
           }}
-          aria-label="Birthday"
         />
-        {user?.birthday && (
-          <button
-            onClick={() => setBirthday(null)}
-            className="text-xs font-medium text-gray-500 hover:text-red-600"
-          >
-            Clear
-          </button>
-        )}
       </div>
       <p className="mt-2 text-xs text-gray-400">Used to estimate your TFSA contribution room on the Investments page.</p>
     </Card>

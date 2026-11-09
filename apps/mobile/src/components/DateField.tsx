@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Modal, Platform, Pressable, Text, View } from 'react-native';
 import DateTimePicker from '@react-native-community/datetimepicker';
-import { colors } from '@bankingbook/ui';
+import { colors, formatDateLabel } from '@bankingbook/ui';
 
 import { SUPPORTED_ORIENTATIONS } from '@/lib/layout';
 
@@ -27,6 +27,10 @@ type Props = {
   mode?: Mode;
   placeholder?: string;
   clearable?: boolean;
+  /** How the value reads in the text field (Android). Defaults to the app's
+   *  date style, "Nov 17, 1998" / "Nov 2026". iOS's native picker uses the
+   *  phone's own date style. */
+  format?: (value: string) => string;
 };
 
 function ClearButton({ onPress }: { onPress: () => void }) {
@@ -58,7 +62,14 @@ function IOSDateField({ value, onChange, mode = 'date', clearable }: Props) {
 }
 
 /** Android (and @expo/ui-less builds): community datetime picker. */
-function LegacyDateField({ value, onChange, mode = 'date', placeholder = 'Select', clearable }: Props) {
+function LegacyDateField({
+  value,
+  onChange,
+  mode = 'date',
+  placeholder = 'Select',
+  clearable,
+  format = formatDateLabel,
+}: Props) {
   const [show, setShow] = useState(false);
   const [temp, setTemp] = useState(() => toDate(value));
   const open = () => {
@@ -72,7 +83,7 @@ function LegacyDateField({ value, onChange, mode = 'date', placeholder = 'Select
           className={value ? 'text-base text-gray-900' : 'text-base text-gray-400'}
           style={{ lineHeight: 16 }}
         >
-          {value || placeholder}
+          {value ? format(value) : placeholder}
         </Text>
       </Pressable>
       {clearable && value ? <ClearButton onPress={() => onChange('')} /> : null}

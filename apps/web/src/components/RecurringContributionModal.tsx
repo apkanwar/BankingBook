@@ -5,6 +5,7 @@ import { INVESTMENT_KIND_INFO, type RecurringContribution } from "@bankingbook/c
 import { Modal, Field, inputClass, btnPrimary, btnGhost, btnDanger } from "./Modal";
 import { useInvestments } from "@/lib/investments";
 import { todayKey } from "@/lib/dates";
+import { DateInput } from "./DateInput";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -87,7 +88,7 @@ export function RecurringContributionModal({
           </Field>
         </div>
         <Field label="Until (Optional)">
-          <input className={inputClass} type="month" value={until} onChange={(e) => setUntil(e.target.value)} />
+          <DateInput type="month" value={until} onChange={setUntil} placeholder="Ongoing" clearable />
         </Field>
         <p className="text-xs text-gray-400">
           Changes apply from {monthName(from)} onward. Earlier months keep the old amount.
