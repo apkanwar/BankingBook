@@ -15,7 +15,6 @@ import {
 } from "@bankingbook/core";
 import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
-import { StatCard } from "@/components/StatCard";
 import { Masonry } from "@/components/Masonry";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Modal, Field, inputClass, btnPrimary, btnSecondary, btnGhost, iconEdit, iconDelete } from "@/components/Modal";
@@ -132,14 +131,9 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </div>
 
-      <div className="mt-4 grid grid-cols-2 gap-3">
-        <StatCard
-          label="Saved Using Banking Book"
-          value={formatCAD(u.savedWithApp)}
-          tone={u.savedWithApp < 0 ? "bad" : "good"}
-        />
-        <StatCard label="Previously in Chequing" value={formatCAD(u.cashAdjustment)} />
-      </div>
+      {u.plansOwed > 0 && (
+        <p className="mt-1 text-xs text-gray-400">After {formatCAD(u.plansOwed)} still to pay back on payment plans.</p>
+      )}
 
       <div className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
         <div className="font-medium text-gray-900">This Month</div>
@@ -164,16 +158,14 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
 function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
   const inv = useInvestments();
   const [start, setStart] = useState(inv.settings.trackingStartMonth ?? todayKey().slice(0, 7));
-  const [adjust, setAdjust] = useState(inv.settings.cashAdjustment ? String(inv.settings.cashAdjustment) : "");
   return (
-    <Modal title="Chequing" onClose={onClose}>
+    <Modal title="Chequing Settings" onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
           inv.setSettings({
             trackingStartMonth: /^\d{4}-\d{2}$/.test(start) ? start : null,
-            cashAdjustment: parseFloat(adjust) || 0,
           });
           onClose();
         }}
@@ -183,19 +175,6 @@ function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
         </Field>
         <p className="-mt-2 text-xs text-gray-400">
           Budget savings from this month on count toward Chequing. Pick the month you started tracking your accounts.
-        </p>
-        <Field label="Already in Chequing">
-          <input
-            className={inputClass}
-            type="number"
-            step="0.01"
-            placeholder="0.00"
-            value={adjust}
-            onChange={(e) => setAdjust(e.target.value)}
-          />
-        </Field>
-        <p className="-mt-2 text-xs text-gray-400">
-          Money that was already sitting in chequing when you started counting. It&apos;s added to your Chequing total.
         </p>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className={btnGhost}>

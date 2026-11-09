@@ -19,6 +19,7 @@ import {
   latestLimitYear,
   limitFor,
   parseContributionLimits,
+  plansOwed,
   parseInvestmentSettings,
   roomAlerts,
   roomStatus,
@@ -452,7 +453,6 @@ const unusedFor = (spent: number, recurring: boolean) =>
     asOf: "2026-11-08",
     current: { planned: 500, savedSoFar: 0 }, // nothing saved in November yet
     trackingStartMonth: "2026-10",
-    cashAdjustment: 0,
   }).total;
 
 test("unused money: the worked example", () => {
@@ -476,10 +476,9 @@ test("unused money: every contribution counts, whatever the source; withdrawals 
     asOf: "2026-11-08",
     current: { planned: 500, savedSoFar: 700 },
     trackingStartMonth: "2026-09",
-    cashAdjustment: 50,
   });
   // September: 1,500 saved − 1,200 − 500 (an old "other" row counts too).
-  assert.equal(u.total, -200 + 1100 + 700 + 50); // November's 700 so far counts too
+  assert.equal(u.total, -200 + 1100 + 700); // November's 700 so far counts too
   assert.deepEqual(u.months.map((m) => m.unused), [-200, 1100]);
 });
 
@@ -491,7 +490,6 @@ test("unused money: the current month counts as it happens, contributions by dat
     asOf: "2026-11-08",
     current: { planned: 500, savedSoFar: 650 },
     trackingStartMonth: "2026-09",
-    cashAdjustment: 0,
   });
   assert.equal(u.total, 400 + (650 - 500)); // Nov 30's 500 hasn't happened yet
   assert.equal(u.current.assigned, 500);
@@ -506,13 +504,12 @@ test("unused money: a withdrawal today adds back right away", () => {
     asOf: "2026-11-08",
     current: { planned: 500, savedSoFar: 500 },
     trackingStartMonth: "2026-11",
-    cashAdjustment: 0,
   });
   assert.equal(u.total, 500 + 200);
   assert.equal(u.current.withdrawn, 200);
 });
 
-test("unused money: before tracking starts only the adjustment counts", () => {
+test("unused money: before tracking starts nothing counts", () => {
   const u = unusedMoney({
     months: [{ month: "2026-09", saved: 900 }],
     txns: [txn("a", "2026-10-02", 100)],
@@ -520,9 +517,8 @@ test("unused money: before tracking starts only the adjustment counts", () => {
     asOf: "2026-11-08",
     current: { planned: 0, savedSoFar: 0 },
     trackingStartMonth: null,
-    cashAdjustment: 75,
   });
-  assert.equal(u.total, 75);
+  assert.equal(u.total, 0);
   assert.deepEqual(u.months, []);
 });
 
@@ -735,7 +731,6 @@ test("this month: planned is the contributions going in, even with a 0% savings 
     asOf: "2026-11-09",
     current: { planned: 0, savedSoFar: 0 }, // November's savings goal is 0%
     trackingStartMonth: "2026-01",
-    cashAdjustment: 0,
   });
   assert.equal(u.current.assigned, 600);
   assert.equal(u.current.scheduled, 100);
@@ -755,14 +750,13 @@ test("this month: next month's contributions aren't planned; withdrawals count o
     asOf: "2026-11-09",
     current: { planned: 300, savedSoFar: 300 },
     trackingStartMonth: "2026-11",
-    cashAdjustment: 0,
   });
   assert.equal(u.current.scheduled, 300); // Nov 20 and Nov 28, not Dec 1
   assert.equal(u.current.plannedContributions, 300);
   assert.equal(u.current.withdrawn, 0); // not made yet
 });
 
-test("chequing: previously in chequing + saved with the app = total, short included", () => {
+test("chequing: the total is what the budget saved and didn't invest, short included", () => {
   const base = {
     txns: [txn("a", "2026-10-02", 900)],
     currentMonth: "2026-11",
@@ -770,13 +764,11 @@ test("chequing: previously in chequing + saved with the app = total, short inclu
     current: { planned: 0, savedSoFar: 0 },
     trackingStartMonth: "2026-10",
   };
-  const u = unusedMoney({ ...base, months: [{ month: "2026-10", saved: 1500 }], cashAdjustment: 14532.15 });
+  const u = unusedMoney({ ...base, months: [{ month: "2026-10", saved: 1500 }] });
+  assert.equal(u.total, 600);
   assert.equal(u.savedWithApp, 600);
-  assert.equal(u.total, 15132.15);
-  assert.equal(Math.round((u.cashAdjustment + u.savedWithApp) * 100) / 100, u.total);
-  const short = unusedMoney({ ...base, months: [{ month: "2026-10", saved: 400 }], cashAdjustment: 100 });
-  assert.equal(short.savedWithApp, -500);
-  assert.equal(short.total, -400);
+  const short = unusedMoney({ ...base, months: [{ month: "2026-10", saved: 400 }] });
+  assert.equal(short.total, -500);
 });
 
 /* ================================================================== */
@@ -799,12 +791,11 @@ const liveChequing = (asOf: string, extra: InvestmentTxn[] = [], savedSoFar = 15
     asOf,
     current: { planned: 0, savedSoFar },
     trackingStartMonth: "2026-11",
-    cashAdjustment: 1000,
   });
 
 test("live: this month's savings and contributions count right away", () => {
   const u = liveChequing("2026-11-09");
-  assert.equal(u.total, 1000 + 1500 - 600);
+  assert.equal(u.total, 1500 - 600);
   assert.equal(u.savedWithApp, 900);
 });
 
@@ -825,7 +816,7 @@ test("live: manual contributions count once made, whatever the source", () => {
   ]);
   assert.equal(u.current.manualMoved, 250 + 400); // today's and the 8th's; not the 25th's
   assert.equal(u.current.recurringMoved, 600);
-  assert.equal(u.total, 1000 + 1500 - 600 - 650);
+  assert.equal(u.total, 1500 - 600 - 650);
 });
 
 test("live: spending more this month lowers Chequing immediately", () => {
@@ -834,9 +825,82 @@ test("live: spending more this month lowers Chequing immediately", () => {
   assert.equal(before.total - after.total, 200);
 });
 
-test("live: previously in chequing + saved with the app = total", () => {
-  for (const asOf of ["2026-11-01", "2026-11-09", "2026-11-30"]) {
-    const u = liveChequing(asOf, [{ ...txn("eq", "2026-11-03", 75, "withdrawal"), id: "w" }]);
-    assert.equal(Math.round((u.cashAdjustment + u.savedWithApp) * 100) / 100, u.total);
-  }
+test("live: a withdrawal this month adds back on its date", () => {
+  const w = [{ ...txn("eq", "2026-11-03", 75, "withdrawal"), id: "w" }];
+  assert.equal(liveChequing("2026-11-01", w).total, 1500);
+  assert.equal(liveChequing("2026-11-09", w).total, 1500 - 600 + 75);
+});
+
+/* ================================================================== */
+/* Payment plans (paid up front) and Chequing                          */
+/* ================================================================== */
+
+const plan = (cost: number[], payments: [string, number][]) => ({
+  items: cost.map((amount) => ({ amount })),
+  payments: payments.map(([date, amount]) => ({ date, amount })),
+});
+
+test("plans owed: costs minus payoffs through this month; later months and paid plans don't count", () => {
+  // Nov 30's payoff is already in November's budget, so it counts all month.
+  assert.equal(plansOwed([plan([1000, 500], [["2026-10-31", 400], ["2026-11-30", 400], ["2026-12-31", 400]])], "2026-11-09"), 700); // 1,500 − 800
+  assert.equal(plansOwed([plan([300], [["2026-01-31", 300]])], "2026-11-09"), 0);
+  assert.equal(plansOwed([plan([300], [["2026-01-31", 500]])], "2026-11-09"), 0); // over-paid isn't negative
+  assert.equal(plansOwed([], "2026-11-09"), 0);
+});
+
+test("plans owed: the user's live plans as of Nov 9", () => {
+  const portugal = plan([2286.07], [["2026-09-30", 613.76], ["2026-10-31", 773.56], ["2026-11-30", 449.37], ["2026-12-31", 449.38]]);
+  const japan = plan([5770.49], [
+    ["2026-01-31", 69.08], ["2026-02-28", 210.29], ["2026-03-31", 15], ["2026-04-30", 70.85], ["2026-05-31", 371.67],
+    ["2026-07-31", 262.34], ["2026-08-31", 139.28], ["2026-09-30", 1158.01], ["2026-10-31", 1379.69],
+    ["2026-11-30", 1047.14], ["2026-12-31", 1047.14],
+  ]);
+  const miami = plan([1968.24], []);
+  const vnl = plan([676.57], [["2026-05-01", 357], ["2026-06-16", 319.57]]);
+  // Portugal 449.38 + Japan 1,047.14 left after November, + Miami 1,968.24.
+  assert.equal(plansOwed([portugal, japan, miami, vnl], "2026-11-09"), 3464.76);
+});
+
+const chequingWith = (asOf: string, plans: ReturnType<typeof plan>[], savedSoFar: number) =>
+  unusedMoney({
+    months: [],
+    txns: [],
+    currentMonth: "2026-11",
+    asOf,
+    current: { planned: 0, savedSoFar },
+    trackingStartMonth: "2026-11",
+    plansOwed: plansOwed(plans, asOf),
+  });
+
+test("plans: a payoff nets to zero in Chequing", () => {
+  // Same month, with and without a $500 payoff scheduled: the payoff lowers
+  // the budget's savings by 500 and what's owed by 500.
+  const withoutPayoff = chequingWith("2026-11-09", [plan([2000], [])], 1500);
+  const withPayoff = chequingWith("2026-11-09", [plan([2000], [["2026-11-30", 500]])], 1000);
+  assert.equal(withoutPayoff.total, -500);
+  assert.equal(withPayoff.total, withoutPayoff.total);
+});
+
+test("plans: adding a plan's cost takes it out of Chequing right away", () => {
+  const without = chequingWith("2026-11-09", [], 1500);
+  const withTrip = chequingWith("2026-11-09", [plan([1200, 300], [])], 1500);
+  assert.equal(without.total - withTrip.total, 1500);
+  assert.equal(withTrip.plansOwed, 1500);
+});
+
+test("plans: the overview takes plans into account and ignores the old chequing amount", () => {
+  const o = investmentOverview({
+    accounts: [],
+    txns: [],
+    recurring: [],
+    settings: { trackingStartMonth: "2026-11", cashAdjustment: 14532.15 },
+    birthday: null,
+    year: 2026,
+    today: "2026-11-09",
+    monthSavings: () => ({ planned: 0, actual: 1000 }),
+    fmt: String,
+    plans: [plan([700], [["2026-10-31", 200]])],
+  });
+  assert.equal(o.unused.plansOwed, 500);
+  assert.equal(o.unused.total, 500); // 1,000 saved − 500 owed; the 14,532.15 isn't added
 });

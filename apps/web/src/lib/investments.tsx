@@ -186,7 +186,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
     };
   }, [supabase]);
 
-  const { monthSavings, year } = store;
+  const { monthSavings, year, plans } = store;
   const birthday = store.user?.birthday ?? null;
   const value = useMemo<Investments>(() => {
     const uoid = userId.current;
@@ -201,6 +201,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       monthSavings,
       fmt: formatCAD,
       limits,
+      plans,
     });
 
     const saveSettings = (next: InvestmentSettings) => {
@@ -294,7 +295,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
 
       setSettings: (patch) => saveSettings({ ...settings, ...patch }),
     };
-  }, [accounts, oneTimeTxns, recurring, settings, limits, birthday, year, monthSavings, loading, store.loading, available, supabase]);
+  }, [accounts, oneTimeTxns, recurring, settings, limits, birthday, plans, year, monthSavings, loading, store.loading, available, supabase]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }
