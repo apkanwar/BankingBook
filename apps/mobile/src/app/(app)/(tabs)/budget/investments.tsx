@@ -14,7 +14,7 @@ import {
 } from '@bankingbook/core';
 import { colors, formatCAD } from '@bankingbook/ui';
 
-import { Button, Card, Column, Columns, DetailHeader, EmptyText, ProgressBar, Screen } from '@/components/ui';
+import { Button, Card, Column, Columns, DetailHeader, EmptyText, ProgressBar, Screen, StatCard } from '@/components/ui';
 import {
   ContributionSheet,
   InvestmentAccountSheet,
@@ -144,15 +144,19 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </Text>
       <View className="mt-3 flex-row gap-3">
-        <MiniStat label="Previously in Chequing" value={u.cashAdjustment} />
-        <MiniStat label="Saved Using Banking Book" value={u.savedWithApp} />
+        <StatCard label="Previously in Chequing" value={formatCAD(u.cashAdjustment)} />
+        <StatCard
+          label="Saved Using Banking Book"
+          value={formatCAD(u.savedWithApp)}
+          tone={u.savedWithApp < 0 ? 'bad' : 'good'}
+        />
       </View>
       <View className="mt-3 rounded-xl bg-gray-50 px-3 py-2.5">
         <Text className="text-sm text-gray-600">
           <Text className="font-medium text-gray-900">This Month</Text>
-          {` · ${formatCAD(u.current.plannedContributions)} planned · ${formatCAD(u.current.assigned)} moved${
-            u.current.withdrawn > 0 ? ` · ${formatCAD(u.current.withdrawn)} withdrawn` : ''
-          }`}
+          {` · ${formatCAD(u.current.recurringMoved)}/${formatCAD(u.current.recurringPlanned)} moved into investments · ${formatCAD(
+            u.current.manualMoved,
+          )} moved manually${u.current.withdrawn > 0 ? ` · ${formatCAD(u.current.withdrawn)} withdrawn` : ''}`}
         </Text>
       </View>
       {u.total > 0 ? (
@@ -161,17 +165,6 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
         </View>
       ) : null}
     </Card>
-  );
-}
-
-function MiniStat({ label, value }: { label: string; value: number }) {
-  return (
-    <View className="flex-1 rounded-xl bg-gray-50 px-3 py-2.5">
-      <Text className="text-xs text-gray-500">{label}</Text>
-      <Text className={`mt-0.5 text-base font-semibold ${value < 0 ? 'text-red-600' : 'text-gray-900'}`}>
-        {formatCAD(value)}
-      </Text>
-    </View>
   );
 }
 

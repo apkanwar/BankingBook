@@ -15,6 +15,7 @@ import {
 } from "@bankingbook/core";
 import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
+import { StatCard } from "@/components/StatCard";
 import { Masonry } from "@/components/Masonry";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Modal, Field, inputClass, btnPrimary, btnSecondary, btnGhost, iconEdit, iconDelete } from "@/components/Modal";
@@ -131,14 +132,19 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </div>
 
-      <div className="mt-3 grid grid-cols-2 gap-3">
-        <MiniStat label="Previously in Chequing" value={u.cashAdjustment} />
-        <MiniStat label="Saved Using Banking Book" value={u.savedWithApp} />
+      <div className="mt-4 grid grid-cols-2 gap-3">
+        <StatCard label="Previously in Chequing" value={formatCAD(u.cashAdjustment)} />
+        <StatCard
+          label="Saved Using Banking Book"
+          value={formatCAD(u.savedWithApp)}
+          tone={u.savedWithApp < 0 ? "bad" : "good"}
+        />
       </div>
 
       <div className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
-        <span className="font-medium text-gray-900">This Month</span> · {formatCAD(u.current.plannedContributions)} planned ·{" "}
-        {formatCAD(u.current.assigned)} moved to accounts
+        <span className="font-medium text-gray-900">This Month</span> ·{" "}
+        {formatCAD(u.current.recurringMoved)}/{formatCAD(u.current.recurringPlanned)} moved into investments ·{" "}
+        {formatCAD(u.current.manualMoved)} moved manually
         {u.current.withdrawn > 0 && ` · ${formatCAD(u.current.withdrawn)} withdrawn`}
       </div>
 
@@ -150,17 +156,6 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
         </div>
       )}
     </Card>
-  );
-}
-
-function MiniStat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-xl bg-gray-50 px-3 py-2.5">
-      <div className="text-xs text-gray-500">{label}</div>
-      <div className={`mt-0.5 text-base font-semibold tabular-nums ${value < 0 ? "text-red-600" : "text-gray-900"}`}>
-        {formatCAD(value)}
-      </div>
-    </div>
   );
 }
 

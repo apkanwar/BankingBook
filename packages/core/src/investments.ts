@@ -664,15 +664,15 @@ export interface UnusedMonth {
 }
 
 export interface UnusedMoney {
-  /** Σ unused over completed months + cashAdjustment. Negative = short. */
+  /** Σ unused over completed months + this month so far + cashAdjustment.
+   *  Negative = short. Updates as the month happens. */
   total: number;
-  /** The completed months' share of `total` (total − cashAdjustment): what
-   *  budgeting here has added to chequing. */
+  /** What budgeting here has added to chequing (total − cashAdjustment). */
   savedWithApp: number;
   /** Completed months from the tracking start, oldest first. */
   months: UnusedMonth[];
   cashAdjustment: number;
-  /** The in-progress month, not yet in `total`. */
+  /** The in-progress month (already included in `total`). */
   current: {
     month: string;
     /** The month's target savings (savings % × income). */
@@ -684,8 +684,16 @@ export interface UnusedMoney {
     /** Contributions from income dated later this month (scheduled). */
     scheduled: number;
     /** assigned + scheduled: everything going into accounts from income
-     *  this month. This is what the app calls "planned". */
+     *  this month. */
     plannedContributions: number;
+    /** Recurring contributions from income dated this month (all of them). */
+    recurringPlanned: number;
+    /** …of which their date has come. */
+    recurringMoved: number;
+    /** One-time contributions from income made this month so far. */
+    manualMoved: number;
+    /** This month's share of `total` so far: savedSoFar − assigned + withdrawn. */
+    unused: number;
     withdrawn: number;
     /** planned − assigned: what's still to move once the month ends. */
     unassigned: number;
@@ -695,10 +703,10 @@ export interface UnusedMoney {
 /**
  * Savings the budget recorded but that never reached an account:
  *   Σ (month's actualSavings − contributions from income + withdrawals)
- * over COMPLETED months since `trackingStartMonth`, plus `cashAdjustment`.
- * Contributions from another source don't touch it. The current month is
- * reported separately (its savings keep moving until it ends), and a
- * contribution only counts once its date has passed.
+ * over every month since `trackingStartMonth` (the current one as it stands
+ * today, like the Yearly tab), plus `cashAdjustment`. Contributions from
+ * another source don't touch it, and a contribution (recurring included)
+ * only counts once its date has passed.
  */
 export function unusedMoney(input: {
   /** Completed months' savings; months before trackingStartMonth or not
@@ -733,15 +741,26 @@ export function unusedMoney(input: {
     if (saved === 0 && assigned === 0 && withdrawn === 0) continue;
     months.push({ month: mk, saved, assigned, withdrawn, unused: round2(saved - assigned + withdrawn) });
   }
-  const total = round2(months.reduce((s, m) => s + m.unused, 0) + input.cashAdjustment);
   const counting = start <= input.currentMonth;
   const assigned = counting ? assignedIn(input.currentMonth) : 0;
   const withdrawn = counting ? withdrawnIn(input.currentMonth) : 0;
-  const scheduled = counting
-    ? round2(input.txns
-        .filter((t) => t.direction === "contribution" && t.source === "income" && t.date > input.asOf && t.date.startsWith(input.currentMonth))
-        .reduce((s, t) => s + t.amount, 0))
-    : 0;
+  // This month's contributions from income, split by kind and by whether
+  // their date has come (recurring ones count on their day, like the bank).
+  const thisMonth = counting
+    ? input.txns.filter(
+        (t) => t.direction === "contribution" && t.source === "income" && t.date.startsWith(input.currentMonth),
+      )
+    : [];
+  const sumOf = (rows: InvestmentTxn[]) => round2(rows.reduce((s, t) => s + t.amount, 0));
+  const recurringRows = thisMonth.filter((t) => t.recurringId);
+  const recurringPlanned = sumOf(recurringRows);
+  const recurringMoved = sumOf(recurringRows.filter((t) => t.date <= input.asOf));
+  const manualMoved = sumOf(thisMonth.filter((t) => !t.recurringId && t.date <= input.asOf));
+  const scheduled = sumOf(thisMonth.filter((t) => t.date > input.asOf));
+  // The month in progress counts as it happens, like the Yearly tab: what
+  // the budget has saved so far, less what's gone into accounts so far.
+  const currentUnused = counting ? round2(input.current.savedSoFar - assigned + withdrawn) : 0;
+  const total = round2(months.reduce((s, m) => s + m.unused, 0) + currentUnused + input.cashAdjustment);
   return {
     total,
     savedWithApp: round2(total - input.cashAdjustment),
@@ -754,6 +773,10 @@ export function unusedMoney(input: {
       assigned,
       scheduled,
       plannedContributions: round2(assigned + scheduled),
+      recurringPlanned,
+      recurringMoved,
+      manualMoved,
+      unused: currentUnused,
       withdrawn,
       unassigned: round2(input.current.planned - assigned),
     },
