@@ -6,6 +6,7 @@ import { colors } from '@bankingbook/ui';
 
 import { Button, Field, Input, Sheet, confirmDelete } from './ui';
 import { CategoryPicker } from './CategoryPicker';
+import { DescriptionPicker } from './DescriptionPicker';
 import { DateField } from './DateField';
 import { useStore, type ExpenseRow, type ExpenseType } from '@/lib/store';
 
@@ -183,11 +184,7 @@ export function ExpenseFormModal({
       ) : (
         <>
           <Field label="Description">
-            <Input
-              value={description}
-              onChangeText={setDescription}
-              placeholder="e.g. Freshco"
-            />
+            <DescriptionPicker value={description} onChange={setDescription} placeholder="e.g. Freshco" />
           </Field>
           <Field label="Category">
             <CategoryPicker value={category} onChange={setCategory} />

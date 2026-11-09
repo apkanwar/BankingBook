@@ -4,6 +4,7 @@ import { useState } from "react";
 import { Modal, Field, inputClass } from "./Modal";
 import { useStore, type Income } from "@/lib/store";
 import { defaultEntryDate } from "@/lib/dates";
+import { DateInput } from "./DateInput";
 
 export function IncomeModal({
   onClose,
@@ -58,12 +59,7 @@ export function IncomeModal({
             />
           </Field>
           <Field label="Date">
-            <input
-              className={inputClass}
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateInput value={date} onChange={setDate} />
           </Field>
         </div>
         <p className="text-xs text-gray-400">

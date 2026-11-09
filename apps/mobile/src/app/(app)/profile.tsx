@@ -7,6 +7,7 @@ import { colors } from '@bankingbook/ui';
 
 import { Button, Card, Screen, Sheet } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
+import { DateField } from '@/components/DateField';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { MerchantRulesCard } from '@/components/MerchantRulesCard';
 import { NotificationSettingsList } from '@/components/NotificationSettingsList';
@@ -48,6 +49,27 @@ function StepButton({
     >
       <Ionicons name={icon} size={20} color={colors.gray[700]} />
     </Pressable>
+  );
+}
+
+/** The user's birthday: Investments estimates TFSA room from the year they
+ *  turn 18. Saved as soon as a date is picked. */
+function BirthdayCard() {
+  const { user, setBirthday } = useStore();
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <Card title="Birthday">
+      <DateField
+        value={user?.birthday ?? ''}
+        onChange={(v) => {
+          if (!v) setBirthday(null);
+          else if (v <= today) setBirthday(v);
+        }}
+        placeholder="Add your birthday"
+        clearable
+      />
+      <Text className="mt-2 text-xs text-gray-400">Used to estimate your TFSA contribution room on the Investments screen.</Text>
+    </Card>
   );
 }
 
@@ -144,7 +166,7 @@ export default function Profile() {
     ? new Intl.DateTimeFormat('en-CA', { month: 'long', year: 'numeric' }).format(
         new Date(user.memberSince),
       )
-    : '—';
+    : '-';
 
   return (
     <Screen modal>
@@ -178,11 +200,13 @@ export default function Profile() {
           <Card>
             <View className="items-center gap-2">
               {user ? <Avatar name={user.avatar} size={72} /> : null}
-              <Text className="text-lg font-semibold text-gray-900">{user?.name ?? '—'}</Text>
+              <Text className="text-lg font-semibold text-gray-900">{user?.name ?? '-'}</Text>
               <Text className="text-sm text-gray-500">{user?.email ?? ''}</Text>
               <Text className="text-xs text-gray-400">Member since {memberSince}</Text>
             </View>
           </Card>
+
+          <BirthdayCard />
 
           <Button title="Sign Out" variant="danger" onPress={signOut} />
 
@@ -217,7 +241,7 @@ export default function Profile() {
         title="Delete Account"
       >
         <Text className="mb-6 text-center text-base leading-6 text-gray-600">
-          This permanently deletes your account and all of your data — expenses,
+          This permanently deletes your account and all of your data - expenses,
           income, plans, categories, merchant rules, and settings.{'\n\n'}This
           cannot be undone.
         </Text>

@@ -70,7 +70,7 @@ export default function IncomePage() {
                           if (
                             await confirm({
                               title: "Delete income?",
-                              message: `“${i.source}” — ${formatCAD(i.amount)}. This applies from ${MONTH_NAMES[store.month - 1]} onward.`,
+                              message: `“${i.source}” - ${formatCAD(i.amount)}. This applies from ${MONTH_NAMES[store.month - 1]} onward.`,
                             })
                           )
                             store.deleteIncome(i.id);

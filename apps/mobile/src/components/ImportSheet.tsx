@@ -417,7 +417,7 @@ function CsvMappingEditor({
   const dataRows = mapping.hasHeader ? parsed.table.slice(1) : parsed.table;
   const header = (c: number) =>
     (mapping.hasHeader ? parsed.table[0]?.[c] : '') || `Col ${c + 1}`;
-  const sample = (c: number) => (dataRows[0]?.[c] ?? '').slice(0, 12) || '—';
+  const sample = (c: number) => (dataRows[0]?.[c] ?? '').slice(0, 12) || '-';
   const cols = (label: string, value: number, set: (c: number) => void) => (
     <MappingColRow label={label} value={value} onSet={set} columns={columns} header={header} sample={sample} />
   );

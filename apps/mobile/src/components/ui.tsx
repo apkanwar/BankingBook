@@ -172,9 +172,18 @@ export function Screen({
   );
 }
 
-export function Card({ title, children }: { title?: string; children: ReactNode }) {
+export function Card({
+  title,
+  children,
+  className = '',
+}: {
+  title?: string;
+  children: ReactNode;
+  /** Extra classes, e.g. `flex-1` to fill a row cell's height. */
+  className?: string;
+}) {
   return (
-    <View className="rounded-2xl border border-gray-200 bg-white p-4">
+    <View className={`rounded-2xl border border-gray-200 bg-white p-4 ${className}`}>
       {title ? (
         <Text className="mb-3 text-sm font-semibold text-gray-900">{title}</Text>
       ) : null}

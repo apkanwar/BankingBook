@@ -115,7 +115,7 @@ export function savingsPlanAdvice(
     title = "You're ahead on savings";
     body =
       `Saving ${suggested}% for the rest of the year still hits your ` +
-      `${goalPercent}% goal — down from the ${currentPercent}% these months ` +
+      `${goalPercent}% goal - down from the ${currentPercent}% these months ` +
       `are set to, freeing ${fmt(budgetShift)} a month to spend.`;
   } else if (capped) {
     tone = "capped";

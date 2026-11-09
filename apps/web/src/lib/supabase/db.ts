@@ -1,5 +1,11 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
-import type { LookupPreset } from "@bankingbook/core";
+import type {
+  InvestmentDirection,
+  InvestmentKind,
+  InvestmentSettings,
+  InvestmentSource,
+  LookupPreset,
+} from "@bankingbook/core";
 import { createClient } from "./client";
 
 /* ------------------------------------------------------------------ */
@@ -118,11 +124,15 @@ export interface DbProfile {
   /** Savings goal % per year ("2026" → 35). */
   yearly_savings_goals: Record<string, number>;
   avatar: string;
+  /** YYYY-MM-DD or null (migration 0005). */
+  birthday?: string | null;
   merchant_rules: DbMerchantRule[];
   quick_actions: DbQuickAction[];
   /** Expense Lookup presets (validated with parsePresets on load). */
   lookup_presets: unknown;
   notification_settings: DbNotificationSettings;
+  /** Investments room inputs (validated with parseInvestmentSettings). */
+  investment_settings?: unknown;
 }
 
 export interface DbNotification {
@@ -482,8 +492,10 @@ export function pUpdateProfile(
     quick_actions?: DbQuickAction[];
     lookup_presets?: LookupPreset[];
     avatar?: string;
+    birthday?: string | null;
     notification_settings?: DbNotificationSettings;
     yearly_savings_goals?: Record<string, number>;
+    investment_settings?: InvestmentSettings;
   },
 ) {
   void s.from("profiles").update(patch).eq("id", userId).then(log("profile.update"));
@@ -524,4 +536,94 @@ export function pMonthOverride(s: Db, userId: string, monthKey: string, percent:
       { onConflict: "user_id,month" },
     )
     .then(log("monthSetting.upsert"));
+}
+
+/* ------------------------------------------------------------------ */
+/* Investments (supabase/migrations/0003_investments.sql)              */
+/* ------------------------------------------------------------------ */
+
+export interface DbInvestmentAccount {
+  id: string;
+  user_id: string;
+  name: string;
+  kind: InvestmentKind;
+  institution: string | null;
+  opened_on: string | null;
+  opening_balance: number;
+  prior_contributions: number;
+  archived: boolean;
+}
+
+export interface DbInvestmentTxn {
+  id: string;
+  user_id: string;
+  account_id: string;
+  date: string;
+  amount: number;
+  direction: InvestmentDirection;
+  source: InvestmentSource;
+  note: string | null;
+}
+
+export interface DbInvestmentRecurring {
+  id: string;
+  user_id: string;
+  account_id: string;
+  amount: number;
+  day_of_month: number;
+  start_month: string; // YYYY-MM-01
+  end_month: string | null;
+  source: InvestmentSource;
+}
+
+export interface InvestmentData {
+  userId: string;
+  accounts: DbInvestmentAccount[];
+  txns: DbInvestmentTxn[];
+  recurring: DbInvestmentRecurring[];
+  settings: unknown;
+  /** contribution_limits rows (validated with parseContributionLimits). */
+  limits: unknown[];
+  /** False when the tables couldn't be read (e.g. migration not applied). */
+  ok: boolean;
+}
+
+/** Loads the signed-in user's investment data. Null if signed out. */
+export async function fetchInvestments(supabase: Db): Promise<InvestmentData | null> {
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+  if (!user) return null;
+  const [accounts, txns, recurring, profile, limits] = await Promise.all([
+    supabase.from("investment_accounts").select("*").order("created_at"),
+    supabase.from("investment_transactions").select("*"),
+    supabase.from("investment_recurring").select("*"),
+    supabase.from("profiles").select("investment_settings").eq("id", user.id).maybeSingle(),
+    // CRA limits, editable in Supabase; the app falls back to its built-in
+    // limits when this can't be read.
+    supabase.from("contribution_limits").select("kind, year, amount"),
+  ]);
+  for (const r of [accounts, txns, recurring, profile, limits])
+    if (r.error) console.error("[budget:investments.load]", r.error.message);
+  return {
+    userId: user.id,
+    accounts: (accounts.data as DbInvestmentAccount[]) ?? [],
+    txns: (txns.data as DbInvestmentTxn[]) ?? [],
+    recurring: (recurring.data as DbInvestmentRecurring[]) ?? [],
+    settings: (profile.data as { investment_settings?: unknown } | null)?.investment_settings ?? {},
+    limits: (limits.data as unknown[] | null) ?? [],
+    ok: !accounts.error && !txns.error && !recurring.error,
+  };
+}
+
+export function pUpsertInvestmentAccount(s: Db, row: DbInvestmentAccount) {
+  void s.from("investment_accounts").upsert(row).then(log("investmentAccount.upsert"));
+}
+
+export function pUpsertInvestmentTxn(s: Db, row: DbInvestmentTxn) {
+  void s.from("investment_transactions").upsert(row).then(log("investmentTxn.upsert"));
+}
+
+export function pUpsertInvestmentRecurring(s: Db, row: DbInvestmentRecurring) {
+  void s.from("investment_recurring").upsert(row).then(log("investmentRecurring.upsert"));
 }

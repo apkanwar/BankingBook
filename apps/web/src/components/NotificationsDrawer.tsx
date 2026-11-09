@@ -1,8 +1,10 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { CheckCheck, Trash2, X } from "lucide-react";
+import Link from "next/link";
+import { AlertTriangle, CheckCheck, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useInvestments } from "@/lib/investments";
 import { useConfirm } from "@/components/Confirm";
 import { SavingsAdviceCard, notificationBtn } from "@/components/SavingsAdvice";
 import { NotificationTitle } from "@/components/NotificationTitle";
@@ -10,7 +12,9 @@ import { NotificationTitle } from "@/components/NotificationTitle";
 export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
   const store = useStore();
   const confirm = useConfirm();
+  const inv = useInvestments();
   const advice = store.savingsAdvice;
+  const alerts = inv.alerts;
   const hasAny = store.notifications.length > 0 || advice !== null;
   // Confirmation after Apply — the advice itself clears once every month
   // matches its suggestion.
@@ -88,10 +92,35 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           )}
           {!advice && applied !== null && (
             <p className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-              Savings plan applied — {applied}% for the rest of the year.
+              Savings plan applied - {applied}% for the rest of the year.
             </p>
           )}
-          {store.notifications.length === 0 && !advice && applied === null && (
+          {/* Room warnings are computed, not stored: they stay until the
+              contributions change. */}
+          {alerts.map((a) => (
+            <div
+              key={a.kind}
+              className={`m-3 rounded-xl border p-4 text-sm ${
+                a.level === "over"
+                  ? "border-red-200 bg-red-50 text-red-800"
+                  : "border-amber-200 bg-amber-50 text-amber-800"
+              }`}
+            >
+              <div className="flex items-center gap-2 font-semibold">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                {a.title}
+              </div>
+              <p className="mt-1">{a.body}</p>
+              <Link
+                href="/investments"
+                onClick={onClose}
+                className="mt-2 inline-block text-xs font-semibold underline underline-offset-2"
+              >
+                Review Investments
+              </Link>
+            </div>
+          ))}
+          {store.notifications.length === 0 && !advice && alerts.length === 0 && applied === null && (
             <p className="p-5 text-sm text-gray-400">You&apos;re all caught up.</p>
           )}
           {store.notifications.map((n) => (

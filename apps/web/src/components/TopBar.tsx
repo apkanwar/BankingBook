@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, FileUp, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
+import { useInvestments } from "@/lib/investments";
 import { ExpenseModal } from "./ExpenseModal";
 import { IncomeModal } from "./IncomeModal";
 import { PlanModal } from "./PlanModal";
@@ -19,6 +20,9 @@ type AddModal = "expense" | "income" | "plan";
 
 export function TopBar() {
   const store = useStore();
+  const inv = useInvestments();
+  // Over-contribution warnings stay in the badge while they hold.
+  const badge = store.unreadCount + inv.alerts.length;
   const [menuOpen, setMenuOpen] = useState(false);
   const [modal, setModal] = useState<AddModal | null>(null);
   const [showUpload, setShowUpload] = useState(false);
@@ -134,9 +138,9 @@ export function TopBar() {
           aria-label="Notifications"
         >
           <Bell className="h-4 w-4" />
-          {store.unreadCount > 0 && (
+          {badge > 0 && (
             <span className="absolute -right-1 -top-1 flex h-4 min-w-4 items-center justify-center rounded-full bg-red-500 px-1 text-3xs font-semibold text-white">
-              {store.unreadCount}
+              {badge}
             </span>
           )}
         </button>

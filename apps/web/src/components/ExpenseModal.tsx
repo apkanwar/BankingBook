@@ -6,6 +6,7 @@ import { Modal, Field, inputClass } from "./Modal";
 import { Combobox } from "./Combobox";
 import { useStore, categoryColor, type ExpenseRow, type ExpenseType } from "@/lib/store";
 import { defaultEntryDate } from "@/lib/dates";
+import { DateInput } from "./DateInput";
 
 const TYPES: { value: ExpenseType; label: string }[] = [
   { value: "one_time", label: "One-time" },
@@ -103,7 +104,7 @@ export function ExpenseModal({
           </div>
           {type === "recurring" && (
             <p className="mt-1.5 text-xs text-gray-400">
-              Recurring — carries into future months.{" "}
+              Recurring - carries into future months.{" "}
               {isEdit ? "Changes apply from this month onward." : ""}
             </p>
           )}
@@ -162,21 +163,11 @@ export function ExpenseModal({
 
         <div className="grid grid-cols-2 gap-3">
           <Field label="Date">
-            <input
-              className={inputClass}
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-            />
+            <DateInput value={date} onChange={setDate} />
           </Field>
           {type === "recurring" && (
             <Field label="Ends (optional)">
-              <input
-                className={inputClass}
-                type="month"
-                value={endMonth}
-                onChange={(e) => setEndMonth(e.target.value)}
-              />
+              <DateInput type="month" value={endMonth} onChange={setEndMonth} placeholder="Ongoing" clearable />
               <p className="mt-1 text-xs text-gray-400">
                 Leave blank to keep going every month.
               </p>

@@ -3,7 +3,7 @@ import Link from "next/link";
 import Image from "next/image";
 
 export const metadata: Metadata = {
-  title: "BankingBook — Privacy Policy",
+  title: "BankingBook - Privacy Policy",
   description:
     "Read the Privacy Policy for BankingBook, a zero-based budgeting app for web and mobile.",
 };

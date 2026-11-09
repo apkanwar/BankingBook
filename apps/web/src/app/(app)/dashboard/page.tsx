@@ -70,9 +70,9 @@ export default function Dashboard() {
         </h1>
         <p className="text-sm text-gray-500">
           {expenses === 0
-            ? "No expenses yet — add one to get started."
+            ? "No expenses yet - add one to get started."
             : summary.onTrack
-              ? `On track — ${formatCAD(summary.spendableLeft)} left to spend`
+              ? `On track - ${formatCAD(summary.spendableLeft)} left to spend`
               : `Over budget by ${formatCAD(-summary.spendableLeft)}`}
         </p>
       </div>
@@ -247,8 +247,8 @@ export default function Dashboard() {
                             title: "Delete expense?",
                             message:
                               e.type === "recurring"
-                                ? `“${e.description}” is recurring — this removes it from ${MONTH_NAMES[store.month - 1]} onward.`
-                                : `“${e.description}” — ${formatCAD(e.amount)}.`,
+                                ? `“${e.description}” is recurring - this removes it from ${MONTH_NAMES[store.month - 1]} onward.`
+                                : `“${e.description}” - ${formatCAD(e.amount)}.`,
                           })
                         )
                           store.deleteExpense(e);

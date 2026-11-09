@@ -67,8 +67,8 @@ export function MerchantRulesCard() {
       ) : null}
 
       <View className="gap-2">
-        <Input value={match} onChangeText={setMatch} placeholder="If description contains… (e.g. lansdowne)" autoCapitalize="none" />
-        <Input value={name} onChangeText={setName} placeholder="Rename to (optional)" />
+        <Input value={match} onChangeText={setMatch} placeholder="If description contains (e.g. Tim's)" autoCapitalize="none" />
+        <Input value={name} onChangeText={setName} placeholder="Rename to (optional), e.g. Tim Hortons" />
         <CategoryPicker value={category} onChange={setCategory} />
         <Button title="Add Rule" onPress={add} disabled={!match.trim()} />
       </View>

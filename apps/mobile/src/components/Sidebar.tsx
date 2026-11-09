@@ -9,6 +9,7 @@ import { Avatar } from './Avatar';
 import { Badge } from './ui';
 import { useLayout } from '@/lib/layout';
 import { useStore } from '@/lib/store';
+import { useInvestments } from '@/lib/investments';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -19,6 +20,7 @@ const NAV: { href: Href & string; label: string; icon: IconName; badge?: string 
   { href: '/budget/income', label: 'Income', icon: 'wallet-outline' },
   { href: '/budget/expenses', label: 'Expenses', icon: 'receipt-outline' },
   { href: '/budget/plans', label: 'Payment Plans', icon: 'flag-outline' },
+  { href: '/budget/investments', label: 'Investments', icon: 'trending-up-outline' },
   { href: '/budget/year', label: 'Yearly', icon: 'calendar-outline' },
 ];
 
@@ -116,7 +118,9 @@ export function Sidebar() {
   }
   const store = useStore();
   const { rail, sidebarWidth } = useLayout();
-  const unread = store.unreadCount;
+  const inv = useInvestments();
+  // Over-contribution warnings count in the badge while they hold.
+  const unread = store.unreadCount + inv.alerts.length;
 
   return (
     <SafeAreaView

@@ -1,16 +1,16 @@
 import Link from "next/link";
 import Image from "next/image";
-import { Target, Upload, Smartphone } from "lucide-react";
+import { Target, Upload, Smartphone, PiggyBank } from "lucide-react";
 import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
 
 const APP_STORE_URL = "https://apps.apple.com/us/app/banking-book/id6783594825";
-// The Android APK on Google Drive — v4.0.0, build 37. Drive's download link
+// The Android APK on Google Drive — v4.0.0, build 38. Drive's download link
 // rather than its preview page; files this size still stop on Drive's "can't
 // scan for viruses" page with a Download anyway button. Swap for the Google
 // Play listing once it's published.
 const ANDROID_APK_URL =
-  "https://drive.usercontent.google.com/download?id=1MY75CRzlv928q9zbjXfISzDliWx86rVC&export=download&confirm=t";
+  "https://drive.usercontent.google.com/download?id=1I64-9td-qEnO77aRIKOjq37px34XPahH&export=download&confirm=t";
 
 /** The Android robot head (Simple Icons, CC0). */
 function AndroidMark({ className }: { className?: string }) {
@@ -25,12 +25,17 @@ const FEATURES = [
   {
     Icon: Target,
     title: "Zero-Based Budgeting",
-    body: "Every dollar gets a job. Set a savings % and BankingBook turns it into a spending cap — underspend sweeps straight into savings.",
+    body: "Every dollar gets a job. Set a savings % and BankingBook turns it into a spending cap - underspend sweeps straight into savings.",
   },
   {
     Icon: Upload,
     title: "Import from Your Bank",
     body: "No bank linking in Canada? No problem. Drop in a CSV or OFX export from Amex, TD, or BMO and BankingBook sorts the dates, amounts, and categories for you.",
+  },
+  {
+    Icon: PiggyBank,
+    title: "TFSA & FHSA Room",
+    body: "Track contributions across every account you hold - one-time or recurring - and see your room left before you over-contribute. Plus the savings still sitting idle in chequing.",
   },
   {
     Icon: Smartphone,
@@ -130,7 +135,7 @@ export default async function Landing() {
           </h1>
           <p className="mt-4 max-w-xl text-base text-gray-500 sm:mt-5 sm:text-lg">
             BankingBook brings the zero-based spreadsheet method into a seamless
-            app — plan your month, hit your savings goal, and see exactly where
+            app - plan your month, hit your savings goal, and see exactly where
             your money went.
           </p>
           <div className="mt-6 flex w-full justify-center gap-3 sm:hidden">
@@ -167,7 +172,7 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section className="grid w-full gap-6 pb-24 md:grid-cols-3">
+        <section className="grid w-full gap-6 pb-24 md:grid-cols-2 lg:grid-cols-4">
           {FEATURES.map((f) => (
             <div
               key={f.title}

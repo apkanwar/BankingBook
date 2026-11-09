@@ -13,6 +13,7 @@ import { ExpenseModal } from "@/components/ExpenseModal";
 import { PlanCosts, PlanPayoffs } from "@/components/PlanItems";
 import { iconEdit } from "@/components/Modal";
 import { useStore, categoryColor, type ExpenseRow } from "@/lib/store";
+import { DateInput } from "@/components/DateInput";
 
 export default function PlanDetail() {
   const params = useParams<{ id: string }>();
@@ -106,32 +107,30 @@ export default function PlanDetail() {
       <Card title="Trip Dates">
         <p className="mb-3 text-xs text-gray-500">
           Set a date range and the one-time expenses you logged during it count
-          toward this plan’s real cost — no need to re-enter anything. Recurring
+          toward this plan’s real cost - no need to re-enter anything. Recurring
           charges stay off by default; tick any that were part of the trip below.
         </p>
         <div className="flex flex-wrap items-end gap-3">
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-gray-500">From</span>
-            <input
-              type="date"
+            <DateInput
               value={plan.startDate ?? ""}
               max={plan.endDate ?? undefined}
-              onChange={(e) =>
-                store.setPlanDates(plan.id, e.target.value || null, plan.endDate)
-              }
-              className="rounded-full border border-gray-200 px-4 py-2 text-sm"
+              onChange={(v) => store.setPlanDates(plan.id, v || null, plan.endDate)}
+              placeholder="Not set"
+              clearable
+              className="min-w-36 rounded-full border border-gray-200 px-4 py-2 text-sm"
             />
           </label>
           <label className="block">
             <span className="mb-1 block text-xs font-medium text-gray-500">To</span>
-            <input
-              type="date"
+            <DateInput
               value={plan.endDate ?? ""}
               min={plan.startDate ?? undefined}
-              onChange={(e) =>
-                store.setPlanDates(plan.id, plan.startDate, e.target.value || null)
-              }
-              className="rounded-full border border-gray-200 px-4 py-2 text-sm"
+              onChange={(v) => store.setPlanDates(plan.id, plan.startDate, v || null)}
+              placeholder="Not set"
+              clearable
+              className="min-w-36 rounded-full border border-gray-200 px-4 py-2 text-sm"
             />
           </label>
           {hasTrip && (

@@ -22,6 +22,7 @@ import {
   type PlanItem,
   type PlanPayment,
 } from "@/lib/store";
+import { DateInput } from "./DateInput";
 
 type Variant = "card" | "subcard";
 
@@ -101,7 +102,7 @@ export function PlanCosts({
               className={iconDelete}
               aria-label="Delete cost"
               onClick={async () => {
-                if (await confirm({ title: "Delete cost?", message: `“${i.label}” — ${formatCAD(i.amount)}.` }))
+                if (await confirm({ title: "Delete cost?", message: `“${i.label}” - ${formatCAD(i.amount)}.` }))
                   store.deletePlanItem(plan.id, i.id);
               }}
             >
@@ -267,7 +268,7 @@ export function PlanPayoffs({
           add();
         }}
       >
-        <input className={inputClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+        <DateInput value={date} onChange={setDate} />
         <input className={`${inputClass} w-28`} type="number" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
         <button type="submit" disabled={!amount} className={inlineAddBtn}>Add</button>
       </form>
@@ -309,7 +310,7 @@ function PayoffModal({
         }}
       >
         <Field label="Date">
-          <input className={inputClass} type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+          <DateInput value={date} onChange={setDate} />
         </Field>
         <Field label="Amount">
           <input className={inputClass} type="number" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />

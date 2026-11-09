@@ -65,7 +65,7 @@ export function savePreset(
   if (presets.length >= MAX_LOOKUP_PRESETS)
     return {
       ok: false,
-      error: `You have ${MAX_LOOKUP_PRESETS} presets — replace one instead.`,
+      error: `You have ${MAX_LOOKUP_PRESETS} presets - replace one instead.`,
     };
   const preset = { id: input.newId, name, items };
   return { ok: true, presets: [...presets, preset], preset };

@@ -168,7 +168,7 @@ export default function PlanDetail() {
           </View>
           <Text className="mt-1 text-xs text-gray-500">
             {plan.autoPlan
-              ? `${formatCAD(scheduled)} scheduled through December — re-spread automatically as you log expenses.`
+              ? `${formatCAD(scheduled)} scheduled through December - re-spread automatically as you log expenses.`
               : 'Spread the balance over end-of-month payoffs until December, adjusting as you spend.'}
           </Text>
         </Card>
@@ -182,12 +182,12 @@ export default function PlanDetail() {
         <View className="flex-row gap-3">
           <View className="flex-1">
             <Field label="From">
-              <DateField value={startD} onChange={setStartD} placeholder="—" />
+              <DateField value={startD} onChange={setStartD} placeholder="-" />
             </Field>
           </View>
           <View className="flex-1">
             <Field label="To">
-              <DateField value={endD} onChange={setEndD} placeholder="—" />
+              <DateField value={endD} onChange={setEndD} placeholder="-" />
             </Field>
           </View>
         </View>

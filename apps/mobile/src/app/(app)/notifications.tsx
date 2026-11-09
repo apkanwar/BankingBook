@@ -10,6 +10,46 @@ import { NotificationTitle } from '@/components/NotificationTitle';
 import { GlassCloseButton } from '@/components/glass';
 import { useLayout } from '@/lib/layout';
 import { useStore } from '@/lib/store';
+import { useInvestments } from '@/lib/investments';
+
+/** Over-contribution warnings: computed from the contributions, not stored,
+ *  so they stay until the contributions change. */
+function InvestmentAlertCards() {
+  const inv = useInvestments();
+  return (
+    <>
+      {inv.alerts.map((a) => {
+        const over = a.level === 'over';
+        return (
+          <View
+            key={a.kind}
+            className={`rounded-2xl border p-4 ${over ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}
+          >
+            <View className="flex-row items-center gap-2">
+              <Ionicons name="warning-outline" size={16} color={over ? colors.spent : '#B45309'} />
+              <Text className={`flex-1 text-sm font-semibold ${over ? 'text-red-800' : 'text-amber-800'}`}>
+                {a.title}
+              </Text>
+            </View>
+            <Text className={`mt-1 text-sm ${over ? 'text-red-800' : 'text-amber-800'}`}>{a.body}</Text>
+            <Pressable
+              onPress={() => {
+                router.back();
+                router.push('/budget/investments');
+              }}
+              accessibilityRole="button"
+              className="mt-2 self-start active:opacity-60"
+            >
+              <Text className={`text-xs font-semibold underline ${over ? 'text-red-800' : 'text-amber-800'}`}>
+                Review Investments
+              </Text>
+            </Pressable>
+          </View>
+        );
+      })}
+    </>
+  );
+}
 
 /** The savings plan recommendation, pinned above the inbox until applied. */
 function SavingsAdviceCard() {
@@ -54,7 +94,7 @@ function SavingsAdviceCard() {
         onPress={() => {
           store.applySavingsCatchUp();
           showToast({
-            message: `Savings plan applied — ${advice.suggestedPercent}% for the rest of the year.`,
+            message: `Savings plan applied - ${advice.suggestedPercent}% for the rest of the year.`,
           });
         }}
         accessibilityRole="button"
@@ -113,6 +153,7 @@ export default function Notifications() {
         </Pressable>
       </View>
 
+      <InvestmentAlertCards />
       <SavingsAdviceCard />
 
       {!hasAny && !store.savingsAdvice ? (

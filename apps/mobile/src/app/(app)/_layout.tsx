@@ -11,6 +11,7 @@ import { SiriExpenseDrain, SiriLookupMirror, SiriSummaryMirror } from '@/lib/sir
 import { useLayout } from '@/lib/layout';
 import { NATIVE_CLOSE_HEADER } from '@/lib/native-header';
 import { BudgetProvider, useStore } from '@/lib/store';
+import { InvestmentsProvider } from '@/lib/investments';
 import { refreshVerticalBar } from '../../../modules/vertical-bar';
 
 /** Keep the native splash up until the budget store has hydrated. */
@@ -43,34 +44,36 @@ export default function AppLayout() {
 
   return (
     <BudgetProvider>
-      <NotificationSettingsProvider>
-        <ToastProvider>
-          <SplashHider />
-          <SiriExpenseDrain />
-          <SiriSummaryMirror />
-          <SiriLookupMirror />
-          <ReminderScheduler />
-          <SavingsAdviceToast />
-          <QuickActionShortcuts />
-          <VerticalBarSync />
-          <Stack screenOptions={{ headerShown: false }}>
-            <Stack.Screen name="(tabs)" />
-            <Stack.Screen
-              name="add-menu"
-              options={{ presentation: 'transparentModal', animation: 'fade' }}
-            />
-            <Stack.Screen
-              name="quick-action"
-              options={{ presentation: 'transparentModal', animation: 'fade' }}
-            />
-            <Stack.Screen name="profile" options={{ presentation: 'modal', ...modalHeader }} />
-            <Stack.Screen
-              name="notifications"
-              options={{ presentation: 'modal', ...modalHeader }}
-            />
-          </Stack>
-        </ToastProvider>
-      </NotificationSettingsProvider>
+      <InvestmentsProvider>
+        <NotificationSettingsProvider>
+          <ToastProvider>
+            <SplashHider />
+            <SiriExpenseDrain />
+            <SiriSummaryMirror />
+            <SiriLookupMirror />
+            <ReminderScheduler />
+            <SavingsAdviceToast />
+            <QuickActionShortcuts />
+            <VerticalBarSync />
+            <Stack screenOptions={{ headerShown: false }}>
+              <Stack.Screen name="(tabs)" />
+              <Stack.Screen
+                name="add-menu"
+                options={{ presentation: 'transparentModal', animation: 'fade' }}
+              />
+              <Stack.Screen
+                name="quick-action"
+                options={{ presentation: 'transparentModal', animation: 'fade' }}
+              />
+              <Stack.Screen name="profile" options={{ presentation: 'modal', ...modalHeader }} />
+              <Stack.Screen
+                name="notifications"
+                options={{ presentation: 'modal', ...modalHeader }}
+              />
+            </Stack>
+          </ToastProvider>
+        </NotificationSettingsProvider>
+      </InvestmentsProvider>
     </BudgetProvider>
   );
 }

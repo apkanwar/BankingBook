@@ -13,6 +13,7 @@ import { Combobox } from "@/components/Combobox";
 import { Toggle } from "@/components/Toggle";
 import { inputClass, iconDelete } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
+import { DateInput } from "@/components/DateInput";
 
 const TABS = ["About", "Settings", "Notifications"] as const;
 type Tab = (typeof TABS)[number];
@@ -25,7 +26,7 @@ export default function Profile() {
         month: "long",
         year: "numeric",
       }).format(new Date(user.memberSince))
-    : "—";
+    : "-";
 
   return (
     <div className="mx-auto max-w-3xl space-y-6">
@@ -65,12 +66,14 @@ export default function Profile() {
                 className="h-18 w-18 rounded-full"
               />
               <div>
-                <div className="text-lg font-semibold">{user?.name ?? "—"}</div>
+                <div className="text-lg font-semibold">{user?.name ?? "-"}</div>
                 <div className="text-sm text-gray-500">{user?.email ?? ""}</div>
               </div>
               <span className="text-xs text-gray-400">Member since {memberSince}</span>
             </div>
           </Card>
+
+          <BirthdayCard />
 
           <Card title="Profile Picture">
             <div className="flex flex-wrap gap-4">
@@ -120,6 +123,32 @@ export default function Profile() {
 
       {tab === "Notifications" && <NotificationSettingsCard />}
     </div>
+  );
+}
+
+/** The user's birthday: Investments estimates TFSA room from the year they
+ *  turn 18. Saved as soon as a full date is picked. */
+function BirthdayCard() {
+  const { user, setBirthday } = useStore();
+  const today = new Date().toISOString().slice(0, 10);
+  return (
+    <Card title="Birthday">
+      <div className="max-w-xs">
+        <DateInput
+          value={user?.birthday ?? ""}
+          min="1900-01-01"
+          max={today}
+          placeholder="Add Birthday"
+          clearable
+          ariaLabel="Birthday"
+          onChange={(v) => {
+            if (v === "") setBirthday(null);
+            else if (/^\d{4}-\d{2}-\d{2}$/.test(v) && v <= today) setBirthday(v);
+          }}
+        />
+      </div>
+      <p className="mt-2 text-xs text-gray-400">Used to estimate your TFSA contribution room on the Investments page.</p>
+    </Card>
   );
 }
 
@@ -268,7 +297,7 @@ function MerchantRules() {
       <p className="mb-3 text-xs text-gray-500">
         When an imported transaction&apos;s description contains your text, use
         this category (and an optional name). Rules override the automatic
-        guess — leave the name blank to keep the auto-cleaned name.
+        guess - leave the name blank to keep the auto-cleaned name.
       </p>
 
       {store.merchantRules.length > 0 && (
@@ -326,7 +355,7 @@ function MerchantRules() {
             className={inputClass}
             value={match}
             onChange={(e) => setMatch(e.target.value)}
-            placeholder="lansdowne"
+            placeholder="Tim's"
           />
         </label>
         <label className="block">
@@ -337,7 +366,7 @@ function MerchantRules() {
             className={inputClass}
             value={name}
             onChange={(e) => setName(e.target.value)}
-            placeholder="Local Public Eatery"
+            placeholder="Tim Hortons"
           />
         </label>
         <label className="block">

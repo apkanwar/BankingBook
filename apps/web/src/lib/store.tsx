@@ -173,6 +173,8 @@ export interface AppUser {
   email: string;
   avatar: string; // preset name (see AVATAR_PRESETS)
   memberSince: string; // ISO timestamp
+  /** YYYY-MM-DD, set on the Profile; TFSA room starts the year they turn 18. */
+  birthday: string | null;
 }
 
 /** View shape for income within a month. */
@@ -288,6 +290,8 @@ export interface Store {
 
   user: AppUser | null;
   setAvatar: (avatar: string) => void;
+  /** Save the profile birthday (YYYY-MM-DD, or null to clear). */
+  setBirthday: (birthday: string | null) => void;
   availableYears: number[];
   availableMonths: number[];
 
@@ -334,6 +338,10 @@ export interface Store {
   monthIncomes: Income[];
   monthExpenseRows: ExpenseRow[];
   yearSummary: YearSummary;
+  /** A month's (YYYY-MM) budget savings: the target (savings % × income) and
+   *  what it actually saved (see monthSummary). Investments compares these
+   *  with what was moved into accounts. */
+  monthSavings: (mk: string) => { planned: number; actual: number };
   /** Category the user has most often used for this description, if any. */
   categoryFor: (description: string) => string | undefined;
   /** Non-plan expense rows dated within [start, end] inclusive (trip pull). */
@@ -481,6 +489,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         email: raw.identity.email,
         avatar: toAvatarPreset(raw.profile?.avatar),
         memberSince: raw.identity.createdAt,
+        birthday: raw.profile?.birthday ?? null,
       });
 
       const idByName = new Map<string, string>();
@@ -842,6 +851,19 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       monthly,
     };
 
+    const monthSavings = (mk: string) => {
+      const inc = incomeForMonth(mk);
+      const exp = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
+      const pct = pctForMonth(mk);
+      const s = monthSummary({
+        income: inc,
+        expenses: exp,
+        explicitSavings: (inc * pct) / 100,
+        savingsPercent: pct,
+      });
+      return { planned: s.targetSavings, actual: s.actualSavings };
+    };
+
     /* ---- learned categories: description → most-used category ---- */
     const catVotes = new Map<string, Map<string, number>>();
     const vote = (desc: string, cat: string) => {
@@ -1122,6 +1144,10 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         setUser((u) => (u ? { ...u, avatar } : u));
         if (uoid) pUpdateProfile(supabase, uoid, { avatar });
       },
+      setBirthday: (birthday) => {
+        setUser((u) => (u ? { ...u, birthday } : u));
+        if (uoid) pUpdateProfile(supabase, uoid, { birthday });
+      },
       availableYears,
       availableMonths,
       yearToDate,
@@ -1186,6 +1212,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       monthIncomes,
       monthExpenseRows,
       yearSummary,
+      monthSavings,
       categoryFor,
       expenseRowsInRange,
 
