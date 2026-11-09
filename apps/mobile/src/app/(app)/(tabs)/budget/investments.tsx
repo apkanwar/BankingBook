@@ -7,7 +7,6 @@ import {
   INVESTMENT_KIND_INFO,
   latestLimitYear,
   recentActivity,
-  recentActivityLabel,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
@@ -94,6 +93,7 @@ export default function Investments() {
             onAdjust={() => setSheet({ kind: 'unused' })}
           />
           <RecurringCard onEdit={(s) => setSheet({ kind: 'recurring', series: s })} />
+          <ActivityCard onEdit={(t) => setSheet({ kind: 'contribution', edit: t })} />
         </Column>
         <Column>
           <RoomCard year={store.year} />
@@ -102,8 +102,6 @@ export default function Investments() {
           />
         </Column>
       </Columns>
-
-      <ActivityCard onEdit={(t) => setSheet({ kind: 'contribution', edit: t })} />
 
       {sheet?.kind === 'account' ? <InvestmentAccountSheet visible onClose={close} edit={sheet.edit} /> : null}
       {sheet?.kind === 'contribution' ? (
@@ -139,49 +137,41 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
   const inv = useInvestments();
   const u = inv.unused;
   const short = u.total < 0;
-  const start = inv.settings.trackingStartMonth;
-  const roomy = inv.room
-    .filter((r) => !r.noAccounts && r.year === Number(todayKey().slice(0, 4)) && (r.projectedLeft ?? 0) > 0)
-    .sort((a, b) => (a.kind === 'tfsa' ? -1 : b.kind === 'tfsa' ? 1 : 0))[0];
   return (
     <Card>
-      <CardHeader title="Unused Money" action={{ label: 'Adjust', onPress: onAdjust }} />
+      <CardHeader title="Chequing" action={{ label: 'Adjust', onPress: onAdjust }} />
       <Text className={`text-3xl font-bold ${short ? 'text-red-600' : 'text-saved'}`}>
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </Text>
-      <Text className="mt-1 text-sm text-gray-500">
-        {short
-          ? "You've moved more out of income into accounts than your budget saved."
-          : "Savings your budget recorded that haven't gone into an account - usually sitting in chequing."}
-      </Text>
-      <Text className="mt-1 text-xs text-gray-400">
-        {start ? `Counting completed months since ${monthName(start)}.` : 'Starts counting when you add your first account.'}
-      </Text>
+      <View className="mt-3 flex-row gap-3">
+        <MiniStat label="Previously in Chequing" value={u.cashAdjustment} />
+        <MiniStat label="Saved Using Banking Book" value={u.savedWithApp} />
+      </View>
       <View className="mt-3 rounded-xl bg-gray-50 px-3 py-2.5">
-        <Text className="text-sm font-medium text-gray-900">This Month</Text>
-        <Text className="mt-0.5 text-sm text-gray-600">
-          {`${formatCAD(u.current.planned)} planned · ${formatCAD(u.current.assigned)} moved${
+        <Text className="text-sm text-gray-600">
+          <Text className="font-medium text-gray-900">This Month</Text>
+          {` · ${formatCAD(u.current.plannedContributions)} planned · ${formatCAD(u.current.assigned)} moved${
             u.current.withdrawn > 0 ? ` · ${formatCAD(u.current.withdrawn)} withdrawn` : ''
           }`}
         </Text>
-        <Text className="mt-0.5 text-xs text-gray-400">Adds to the total when the month ends.</Text>
       </View>
       {u.total > 0 ? (
-        <View className="mt-3 gap-2">
-          <Text className="text-sm text-gray-600">
-            {roomy && roomy.projectedLeft != null
-              ? `You have ${formatCAD(roomy.projectedLeft)} of ${INVESTMENT_KIND_INFO[roomy.kind].label} room left this year${
-                  roomy.scheduled > 0 ? ', after scheduled contributions' : ''
-                }.`
-              : 'Put it to work in a savings or investment account.'}
-          </Text>
+        <View className="mt-3">
           <Button title="Move to an Account" onPress={() => onMove(u.total)} />
         </View>
       ) : null}
-      {u.cashAdjustment !== 0 ? (
-        <Text className="mt-3 text-xs text-gray-400">{`Includes ${formatCAD(u.cashAdjustment)} already in chequing.`}</Text>
-      ) : null}
     </Card>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: number }) {
+  return (
+    <View className="flex-1 rounded-xl bg-gray-50 px-3 py-2.5">
+      <Text className="text-xs text-gray-500">{label}</Text>
+      <Text className={`mt-0.5 text-base font-semibold ${value < 0 ? 'text-red-600' : 'text-gray-900'}`}>
+        {formatCAD(value)}
+      </Text>
+    </View>
   );
 }
 
@@ -316,7 +306,7 @@ function AccountsCard({ onEdit }: { onEdit: (a: InvestmentAccount) => void }) {
             <Text className="text-sm font-medium text-gray-900">Total Put Away</Text>
             <Text className="text-sm font-semibold text-gray-900">{formatCAD(total)}</Text>
           </View>
-          <Text className="mt-1 text-xs text-gray-400">Balance today plus contributions, minus withdrawals.</Text>
+          <Text className="mt-1 text-xs text-gray-400">Market growth isn&apos;t tracked.</Text>
         </View>
       )}
     </Card>
@@ -369,7 +359,7 @@ function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
   const today = todayKey();
   const rows = recentActivity(inv.txns, today);
   return (
-    <Card title={`Activity · ${recentActivityLabel(today)}`}>
+    <Card title="Activity">
       {rows.length === 0 ? (
         <EmptyText>No contributions or withdrawals last month or this month.</EmptyText>
       ) : (
@@ -383,16 +373,11 @@ function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
                 <Text className="text-sm text-gray-800" numberOfLines={1}>
                   {inv.accountById(t.accountId)?.name ?? '-'}
                 </Text>
-                <Text className="text-xs text-gray-400" numberOfLines={1}>
-                  {[
-                    out ? 'Withdrawal' : t.recurringId ? 'Recurring' : 'Contribution',
-                    scheduled ? 'scheduled' : null,
-                    out ? null : t.source === 'income' ? 'from income' : 'other source',
-                    t.note,
-                  ]
-                    .filter(Boolean)
-                    .join(' · ')}
-                </Text>
+                {scheduled || t.note ? (
+                  <Text className="text-xs text-gray-400" numberOfLines={1}>
+                    {[scheduled ? 'Scheduled' : null, t.note].filter(Boolean).join(' · ')}
+                  </Text>
+                ) : null}
               </View>
               <Text className={`text-sm font-medium ${out ? 'text-red-600' : 'text-gray-900'}`}>
                 {`${out ? '−' : '+'}${formatCAD(t.amount)}`}

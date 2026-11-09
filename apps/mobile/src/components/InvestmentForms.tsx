@@ -524,15 +524,15 @@ export function UnusedSettingsSheet({ visible, onClose }: { visible: boolean; on
   const [start, setStart] = useState(inv.settings.trackingStartMonth ?? todayKey().slice(0, 7));
   const [adjust, setAdjust] = useState(inv.settings.cashAdjustment ? String(inv.settings.cashAdjustment) : '');
   return (
-    <Sheet visible={visible} onClose={onClose} title="Unused Money">
+    <Sheet visible={visible} onClose={onClose} title="Chequing">
       <Field label="Count Savings From">
         <DateField value={start} onChange={setStart} mode="month" />
       </Field>
-      <Hint>Budget savings from this month on count toward Unused Money. Pick the month you started tracking your accounts.</Hint>
-      <Field label="Chequing">
+      <Hint>Budget savings from this month on count toward Chequing. Pick the month you started tracking your accounts.</Hint>
+      <Field label="Already in Chequing">
         <Input value={adjust} onChangeText={setAdjust} keyboardType="numbers-and-punctuation" placeholder="0.00" />
       </Field>
-      <Hint>Money that was already sitting in chequing when you started counting. It&apos;s added to Unused Money.</Hint>
+      <Hint>Money that was already sitting in chequing when you started counting. It&apos;s added to your Chequing total.</Hint>
       <Button
         title="Save"
         onPress={() => {

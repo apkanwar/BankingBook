@@ -666,6 +666,9 @@ export interface UnusedMonth {
 export interface UnusedMoney {
   /** Σ unused over completed months + cashAdjustment. Negative = short. */
   total: number;
+  /** The completed months' share of `total` (total − cashAdjustment): what
+   *  budgeting here has added to chequing. */
+  savedWithApp: number;
   /** Completed months from the tracking start, oldest first. */
   months: UnusedMonth[];
   cashAdjustment: number;
@@ -676,7 +679,13 @@ export interface UnusedMoney {
     planned: number;
     /** What the budget has saved so far (drops as the month spends). */
     savedSoFar: number;
+    /** Contributions from income made so far this month. */
     assigned: number;
+    /** Contributions from income dated later this month (scheduled). */
+    scheduled: number;
+    /** assigned + scheduled: everything going into accounts from income
+     *  this month. This is what the app calls "planned". */
+    plannedContributions: number;
     withdrawn: number;
     /** planned − assigned: what's still to move once the month ends. */
     unassigned: number;
@@ -725,10 +734,17 @@ export function unusedMoney(input: {
     months.push({ month: mk, saved, assigned, withdrawn, unused: round2(saved - assigned + withdrawn) });
   }
   const total = round2(months.reduce((s, m) => s + m.unused, 0) + input.cashAdjustment);
-  const assigned = start <= input.currentMonth ? assignedIn(input.currentMonth) : 0;
-  const withdrawn = start <= input.currentMonth ? withdrawnIn(input.currentMonth) : 0;
+  const counting = start <= input.currentMonth;
+  const assigned = counting ? assignedIn(input.currentMonth) : 0;
+  const withdrawn = counting ? withdrawnIn(input.currentMonth) : 0;
+  const scheduled = counting
+    ? round2(input.txns
+        .filter((t) => t.direction === "contribution" && t.source === "income" && t.date > input.asOf && t.date.startsWith(input.currentMonth))
+        .reduce((s, t) => s + t.amount, 0))
+    : 0;
   return {
     total,
+    savedWithApp: round2(total - input.cashAdjustment),
     months,
     cashAdjustment: input.cashAdjustment,
     current: {
@@ -736,6 +752,8 @@ export function unusedMoney(input: {
       planned: round2(input.current.planned),
       savedSoFar: round2(input.current.savedSoFar),
       assigned,
+      scheduled,
+      plannedContributions: round2(assigned + scheduled),
       withdrawn,
       unassigned: round2(input.current.planned - assigned),
     },

@@ -8,7 +8,6 @@ import {
   INVESTMENT_KIND_INFO,
   latestLimitYear,
   recentActivity,
-  recentActivityLabel,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
@@ -99,9 +98,8 @@ export default function InvestmentsPage() {
           onContribute={(a) => setModal({ kind: "contribution", defaults: { accountId: a.id } })}
         />
         <RecurringCard onEdit={(s) => setModal({ kind: "recurring", series: s })} />
+        <ActivityCard onEdit={(t) => setModal({ kind: "contribution", edit: t })} />
       </Masonry>
-
-      <ActivityCard onEdit={(t) => setModal({ kind: "contribution", edit: t })} />
 
       {modal?.kind === "account" && <InvestmentAccountModal onClose={close} edit={modal.edit} />}
       {modal?.kind === "contribution" && (
@@ -119,17 +117,12 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
   const inv = useInvestments();
   const u = inv.unused;
   const short = u.total < 0;
-  const start = inv.settings.trackingStartMonth;
-  // Point at the registered room with space left, TFSA first.
-  const roomy = inv.room
-    .filter((r) => !r.noAccounts && r.year === Number(todayKey().slice(0, 4)) && (r.projectedLeft ?? 0) > 0)
-    .sort((a, b) => (a.kind === "tfsa" ? -1 : b.kind === "tfsa" ? 1 : 0))[0];
 
   return (
     <Card
-      title="Unused Money"
+      title="Chequing"
       action={
-        <button onClick={onAdjust} className={iconEdit} aria-label="Adjust Unused Money" title="Adjust">
+        <button onClick={onAdjust} className={iconEdit} aria-label="Adjust Chequing" title="Adjust">
           <Settings2 className="h-4 w-4" />
         </button>
       }
@@ -137,52 +130,37 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
       <div className={`text-3xl font-bold tabular-nums ${short ? "text-red-600" : "text-saved"}`}>
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </div>
-      <p className="mt-1 text-sm text-gray-500">
-        {short
-          ? "You've moved more out of income into accounts than your budget saved. It likely came from money you already had."
-          : "Savings your budget recorded that haven't gone into an account - usually sitting in chequing, not earning anything."}
-      </p>
-      {start ? (
-        <p className="mt-1 text-xs text-gray-400">Counting completed months since {monthName(start)}.</p>
-      ) : (
-        <p className="mt-1 text-xs text-gray-400">Starts counting when you add your first account.</p>
-      )}
 
-      <div className="mt-4 rounded-xl bg-gray-50 px-4 py-3 text-sm">
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-          <span className="whitespace-nowrap font-medium">This Month</span>
-          <span className="text-xs text-gray-400">Adds to the total when {MONTHS[Number(u.current.month.slice(5)) - 1]} ends</span>
-        </div>
-        <div className="mt-1 text-gray-600">
-          {formatCAD(u.current.planned)} planned · {formatCAD(u.current.assigned)} moved to accounts
-          {u.current.withdrawn > 0 && ` · ${formatCAD(u.current.withdrawn)} withdrawn`}
-        </div>
-        {u.current.planned > 0 && u.current.unassigned > 0 && (
-          <div className="mt-0.5 text-xs text-gray-400">
-            {formatCAD(u.current.unassigned)} will be unused unless it goes into an account (or more if you spend less).
-          </div>
-        )}
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <MiniStat label="Previously in Chequing" value={u.cashAdjustment} />
+        <MiniStat label="Saved Using Banking Book" value={u.savedWithApp} />
+      </div>
+
+      <div className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
+        <span className="font-medium text-gray-900">This Month</span> · {formatCAD(u.current.plannedContributions)} planned ·{" "}
+        {formatCAD(u.current.assigned)} moved to accounts
+        {u.current.withdrawn > 0 && ` · ${formatCAD(u.current.withdrawn)} withdrawn`}
       </div>
 
       {u.total > 0 && (
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-gray-600">
-            {roomy && roomy.projectedLeft != null
-              ? `You have ${formatCAD(roomy.projectedLeft)} of ${INVESTMENT_KIND_INFO[roomy.kind].label} room left this year${
-                  roomy.scheduled > 0 ? ", after your scheduled contributions" : ""
-                }.`
-              : "Put it to work in a savings or investment account."}
-          </p>
+        <div className="mt-4">
           <button onClick={() => onMove(u.total)} className={btnPrimary}>
             Move to an Account
           </button>
         </div>
       )}
-
-      {u.cashAdjustment !== 0 && (
-        <p className="mt-4 text-xs text-gray-400">Includes {formatCAD(u.cashAdjustment)} already in chequing.</p>
-      )}
     </Card>
+  );
+}
+
+function MiniStat({ label, value }: { label: string; value: number }) {
+  return (
+    <div className="rounded-xl bg-gray-50 px-3 py-2.5">
+      <div className="text-xs text-gray-500">{label}</div>
+      <div className={`mt-0.5 text-base font-semibold tabular-nums ${value < 0 ? "text-red-600" : "text-gray-900"}`}>
+        {formatCAD(value)}
+      </div>
+    </div>
   );
 }
 
@@ -191,7 +169,7 @@ function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
   const [start, setStart] = useState(inv.settings.trackingStartMonth ?? todayKey().slice(0, 7));
   const [adjust, setAdjust] = useState(inv.settings.cashAdjustment ? String(inv.settings.cashAdjustment) : "");
   return (
-    <Modal title="Unused Money" onClose={onClose}>
+    <Modal title="Chequing" onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
@@ -207,9 +185,9 @@ function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
           <input className={inputClass} type="month" value={start} onChange={(e) => setStart(e.target.value)} />
         </Field>
         <p className="-mt-2 text-xs text-gray-400">
-          Budget savings from this month on count toward Unused Money. Pick the month you started tracking your accounts.
+          Budget savings from this month on count toward Chequing. Pick the month you started tracking your accounts.
         </p>
-        <Field label="Chequing">
+        <Field label="Already in Chequing">
           <input
             className={inputClass}
             type="number"
@@ -220,7 +198,7 @@ function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
           />
         </Field>
         <p className="-mt-2 text-xs text-gray-400">
-          Money that was already sitting in chequing when you started counting. It&apos;s added to Unused Money.
+          Money that was already sitting in chequing when you started counting. It&apos;s added to your Chequing total.
         </p>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className={btnGhost}>
@@ -410,7 +388,7 @@ function AccountsCard({
             <span className="font-medium">Total Put Away</span>
             <span className="font-semibold tabular-nums">{formatCAD(total)}</span>
           </div>
-          <p className="text-xs text-gray-400">Past years plus contributions, minus withdrawals. Market growth isn&apos;t tracked.</p>
+          <p className="text-xs text-gray-400">Market growth isn&apos;t tracked.</p>
         </div>
       )}
     </Card>
@@ -476,18 +454,16 @@ function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
   const today = todayKey();
   const rows = recentActivity(inv.txns, today);
   return (
-    <Card title={`Activity · ${recentActivityLabel(today)}`}>
+    <Card title="Activity">
       {rows.length === 0 ? (
         <p className="py-6 text-center text-sm text-gray-400">No contributions or withdrawals last month or this month.</p>
       ) : (
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[560px] text-sm">
+          <table className="w-full table-fixed text-sm">
             <thead>
               <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
-                <th className="w-20 pb-2 font-medium">Date</th>
+                <th className="w-24 pb-2 font-medium">Date</th>
                 <th className="pb-2 font-medium">Account</th>
-                <th className="pb-2 font-medium">Type</th>
-                <th className="pb-2 font-medium">From</th>
                 <th className="w-28 pb-2 text-right font-medium">Amount</th>
                 <th className="w-16 pb-2" />
               </tr>
@@ -499,16 +475,14 @@ function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
                 const out = t.direction === "withdrawal";
                 return (
                   <tr key={t.id} className={`border-t border-gray-100 ${scheduled ? "text-gray-400" : ""}`}>
-                    <td className="py-2 tabular-nums">{shortDate(t.date)}</td>
+                    <td className="py-2 tabular-nums">
+                      {shortDate(t.date)}
+                      {scheduled && <div className="text-xs">(scheduled)</div>}
+                    </td>
                     <td className="py-2">
                       <div className="truncate">{a?.name ?? "-"}</div>
                       {t.note && <div className="truncate text-xs text-gray-400">{t.note}</div>}
                     </td>
-                    <td className="py-2">
-                      {out ? "Withdrawal" : t.recurringId ? "Recurring" : "Contribution"}
-                      {scheduled && <span className="ml-1 text-xs">(scheduled)</span>}
-                    </td>
-                    <td className="py-2 text-gray-500">{out ? "-" : t.source === "income" ? "Income" : "Other"}</td>
                     <td className={`py-2 text-right font-medium tabular-nums ${out ? "text-red-600" : ""}`}>
                       {out ? "−" : "+"}
                       {formatCAD(t.amount)}

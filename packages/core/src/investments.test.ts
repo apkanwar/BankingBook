@@ -713,3 +713,67 @@ test("recent activity: crosses the year end in January", () => {
     [1],
   );
 });
+
+/* ================================================================== */
+/* This month's planned contributions, and where Chequing comes from   */
+/* ================================================================== */
+
+test("this month: planned is the contributions going in, even with a 0% savings target", () => {
+  const rows = expandRecurring(
+    [
+      { id: "ia", accountId: "ia", amount: 600, day: 5, startMonth: "2026-01", endMonth: null, source: "income" },
+      { id: "td", accountId: "td", amount: 100, day: 30, startMonth: "2026-01", endMonth: null, source: "income" },
+    ],
+    "2026-01",
+    "2026-12",
+  );
+  const u = unusedMoney({
+    months: [],
+    txns: rows,
+    currentMonth: "2026-11",
+    asOf: "2026-11-09",
+    current: { planned: 0, savedSoFar: 0 }, // November's savings goal is 0%
+    trackingStartMonth: "2026-01",
+    cashAdjustment: 0,
+  });
+  assert.equal(u.current.assigned, 600);
+  assert.equal(u.current.scheduled, 100);
+  assert.equal(u.current.plannedContributions, 700);
+});
+
+test("this month: other-source and next month's contributions aren't planned", () => {
+  const u = unusedMoney({
+    months: [],
+    txns: [
+      txn("a", "2026-11-20", 250, "contribution", "other"),
+      txn("a", "2026-12-01", 400),
+      txn("a", "2026-11-28", 50),
+      txn("a", "2026-11-29", 75, "withdrawal"),
+    ],
+    currentMonth: "2026-11",
+    asOf: "2026-11-09",
+    current: { planned: 300, savedSoFar: 300 },
+    trackingStartMonth: "2026-11",
+    cashAdjustment: 0,
+  });
+  assert.equal(u.current.scheduled, 50);
+  assert.equal(u.current.plannedContributions, 50);
+  assert.equal(u.current.withdrawn, 0); // not made yet
+});
+
+test("chequing: previously in chequing + saved with the app = total, short included", () => {
+  const base = {
+    txns: [txn("a", "2026-10-02", 900)],
+    currentMonth: "2026-11",
+    asOf: "2026-11-09",
+    current: { planned: 0, savedSoFar: 0 },
+    trackingStartMonth: "2026-10",
+  };
+  const u = unusedMoney({ ...base, months: [{ month: "2026-10", saved: 1500 }], cashAdjustment: 14532.15 });
+  assert.equal(u.savedWithApp, 600);
+  assert.equal(u.total, 15132.15);
+  assert.equal(Math.round((u.cashAdjustment + u.savedWithApp) * 100) / 100, u.total);
+  const short = unusedMoney({ ...base, months: [{ month: "2026-10", saved: 400 }], cashAdjustment: 100 });
+  assert.equal(short.savedWithApp, -500);
+  assert.equal(short.total, -400);
+});
