@@ -12,7 +12,7 @@ import {
   type RecurringContribution,
   type RoomStatus,
 } from "@bankingbook/core";
-import { formatCAD } from "@bankingbook/ui";
+import { formatCAD, ordinal } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Modal, Field, btnPrimary, btnSecondary, btnGhost, iconEdit, iconDelete } from "@/components/Modal";
@@ -373,8 +373,8 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{a?.name ?? "Deleted account"}</div>
                   <div className="truncate text-xs text-gray-400">
-                    {`Day ${r.day} · ${r.startMonth > thisMonth ? `from ${monthName(r.startMonth)}` : "monthly"}${
-                      r.endMonth ? ` · until ${monthName(r.endMonth)}` : ""
+                    {`${ordinal(r.day)} of Each Month${r.startMonth > thisMonth ? ` · From ${monthName(r.startMonth)}` : ""}${
+                      r.endMonth ? ` · Until ${monthName(r.endMonth)}` : ""
                     }`}
                   </div>
                 </div>

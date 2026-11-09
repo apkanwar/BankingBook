@@ -11,7 +11,7 @@ import {
   type RecurringContribution,
   type RoomStatus,
 } from '@bankingbook/core';
-import { colors, formatCAD } from '@bankingbook/ui';
+import { colors, formatCAD, ordinal } from '@bankingbook/ui';
 
 import { Button, Card, Column, Columns, DetailHeader, EmptyText, ProgressBar, Screen } from '@/components/ui';
 import {
@@ -310,8 +310,8 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
                 {inv.accountById(r.accountId)?.name ?? 'Deleted account'}
               </Text>
               <Text className="text-xs text-gray-400" numberOfLines={1}>
-                {`Day ${r.day}${r.startMonth > thisMonth ? ` · from ${monthName(r.startMonth)}` : ''}${
-                  r.endMonth ? ` · until ${monthName(r.endMonth)}` : ''
+                {`${ordinal(r.day)} of Each Month${r.startMonth > thisMonth ? ` · From ${monthName(r.startMonth)}` : ''}${
+                  r.endMonth ? ` · Until ${monthName(r.endMonth)}` : ''
                 }`}
               </Text>
             </View>
