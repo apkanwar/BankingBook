@@ -17,6 +17,7 @@ import { colors } from '@bankingbook/ui';
 
 import { Button, Field, Input, Sheet, confirmDelete } from '@/components/ui';
 import { CategoryPicker } from '@/components/CategoryPicker';
+import { DescriptionPicker } from '@/components/DescriptionPicker';
 import { QuickActionGlyph } from '@/components/quick-action-icons';
 import { quickActionLabel } from '@/lib/quick-action-run';
 import { useStore, type QuickAction } from '@/lib/store';
@@ -377,9 +378,9 @@ export function QuickActionsSheet({
         {draft.kind === 'expense' ? (
           <>
             <Field label="Description">
-              <Input
+              <DescriptionPicker
                 value={draft.description}
-                onChangeText={(v) => setDraft({ ...draft, description: v })}
+                onChange={(v) => setDraft({ ...draft, description: v })}
                 placeholder="Coffee"
               />
             </Field>
