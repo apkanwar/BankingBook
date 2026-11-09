@@ -215,8 +215,9 @@ export interface InvestmentAccount {
 }
 
 export type InvestmentDirection = "contribution" | "withdrawal";
-/** Where a contribution's money came from. Only "income" draws on the
- *  month's budgeted savings (and so on Unused Money). */
+/** Where a contribution's money came from. The apps no longer ask: every
+ *  contribution is treated as coming out of chequing, and new rows are
+ *  saved as "income". The field (and DB column) stay for older rows. */
 export type InvestmentSource = "income" | "other";
 
 export interface InvestmentTxn {
@@ -655,7 +656,7 @@ export interface MonthSaved {
 export interface UnusedMonth {
   month: string;
   saved: number;
-  /** Contributions from income dated in the month. */
+  /** Contributions dated in the month. */
   assigned: number;
   /** Withdrawals dated in the month (the money is back in chequing). */
   withdrawn: number;
@@ -679,18 +680,18 @@ export interface UnusedMoney {
     planned: number;
     /** What the budget has saved so far (drops as the month spends). */
     savedSoFar: number;
-    /** Contributions from income made so far this month. */
+    /** Contributions made so far this month. */
     assigned: number;
-    /** Contributions from income dated later this month (scheduled). */
+    /** Contributions dated later this month (scheduled). */
     scheduled: number;
-    /** assigned + scheduled: everything going into accounts from income
+    /** assigned + scheduled: everything going into accounts
      *  this month. */
     plannedContributions: number;
-    /** Recurring contributions from income dated this month (all of them). */
+    /** Recurring contributions dated this month (all of them). */
     recurringPlanned: number;
     /** …of which their date has come. */
     recurringMoved: number;
-    /** One-time contributions from income made this month so far. */
+    /** One-time contributions made this month so far. */
     manualMoved: number;
     /** This month's share of `total` so far: savedSoFar − assigned + withdrawn. */
     unused: number;
@@ -702,11 +703,11 @@ export interface UnusedMoney {
 
 /**
  * Savings the budget recorded but that never reached an account:
- *   Σ (month's actualSavings − contributions from income + withdrawals)
+ *   Σ (month's actualSavings − contributions + withdrawals)
  * over every month since `trackingStartMonth` (the current one as it stands
  * today, like the Yearly tab), plus `cashAdjustment`. Contributions from
- * another source don't touch it, and a contribution (recurring included)
- * only counts once its date has passed.
+ * Every contribution counts (they all come out of chequing), and a
+ * contribution (recurring included) only counts once its date has passed.
  */
 export function unusedMoney(input: {
   /** Completed months' savings; months before trackingStartMonth or not
@@ -724,7 +725,7 @@ export function unusedMoney(input: {
   const start = input.trackingStartMonth ?? input.currentMonth;
   const made = input.txns.filter((t) => t.date <= input.asOf);
   const assignedIn = (mk: string) =>
-    round2(made.filter((t) => t.direction === "contribution" && t.source === "income" && t.date.startsWith(mk))
+    round2(made.filter((t) => t.direction === "contribution" && t.date.startsWith(mk))
       .reduce((s, t) => s + t.amount, 0));
   const withdrawnIn = (mk: string) =>
     round2(made.filter((t) => t.direction === "withdrawal" && t.date.startsWith(mk))
@@ -744,11 +745,11 @@ export function unusedMoney(input: {
   const counting = start <= input.currentMonth;
   const assigned = counting ? assignedIn(input.currentMonth) : 0;
   const withdrawn = counting ? withdrawnIn(input.currentMonth) : 0;
-  // This month's contributions from income, split by kind and by whether
+  // This month's contributions, split by kind and by whether
   // their date has come (recurring ones count on their day, like the bank).
   const thisMonth = counting
     ? input.txns.filter(
-        (t) => t.direction === "contribution" && t.source === "income" && t.date.startsWith(input.currentMonth),
+        (t) => t.direction === "contribution" && t.date.startsWith(input.currentMonth),
       )
     : [];
   const sumOf = (rows: InvestmentTxn[]) => round2(rows.reduce((s, t) => s + t.amount, 0));

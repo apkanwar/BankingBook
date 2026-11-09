@@ -151,11 +151,6 @@ const half = (a: ReactNode, b: ReactNode) => (
   </View>
 );
 
-const SOURCES = [
-  ['income', 'From Income'],
-  ['other', 'Other Source'],
-] as const;
-
 /* ------------------------------------------------------------------ */
 /* Contribution                                                        */
 /* ------------------------------------------------------------------ */
@@ -175,7 +170,6 @@ export function ContributionSheet({
   const open = inv.accounts.filter((a) => !a.archived || a.id === edit?.accountId);
   const [accountId, setAccountId] = useState(edit?.accountId ?? defaults?.accountId ?? open[0]?.id ?? '');
   const [direction, setDirection] = useState<InvestmentDirection>(edit?.direction ?? 'contribution');
-  const [source, setSource] = useState<InvestmentSource>(edit?.source ?? 'income');
   const [amount, setAmount] = useState(
     edit ? String(edit.amount) : defaults?.amount ? String(defaults.amount) : '',
   );
@@ -201,7 +195,8 @@ export function ContributionSheet({
   function save() {
     const amt = parseFloat(amount);
     if (!account || !amt || amt <= 0 || !date) return;
-    const txnSource: InvestmentSource = isContribution ? source : 'other';
+    // Every contribution is treated as coming out of chequing.
+    const txnSource: InvestmentSource = 'income';
     if (edit) {
       inv.updateTxn(edit.id, { accountId, direction, source: txnSource, amount: amt, date, note: note.trim() || null });
     } else if (repeat && isContribution) {
@@ -279,18 +274,6 @@ export function ContributionSheet({
             after < 0 ? ' - this would go over.' : ''
           }`}
         </Hint>
-      ) : null}
-      {isContribution ? (
-        <>
-          <View className="mb-3">
-            <Choice value={source} onChange={setSource} options={SOURCES} />
-          </View>
-          <Hint>
-            {source === 'income'
-              ? "Out of this month's savings - it reduces your Unused Money."
-              : "A gift, a transfer or money saved before - your budget isn't touched."}
-          </Hint>
-        </>
       ) : null}
       {!edit && isContribution ? (
         <>
@@ -454,7 +437,6 @@ export function RecurringContributionSheet({
   const [accountId, setAccountId] = useState(series.accountId);
   const [amount, setAmount] = useState(String(series.amount));
   const [day, setDay] = useState(String(series.day));
-  const [source, setSource] = useState<InvestmentSource>(series.source);
   const [until, setUntil] = useState(series.endMonth ?? '');
   const accounts = inv.accounts.filter((a) => !a.archived || a.id === series.accountId);
 
@@ -465,7 +447,6 @@ export function RecurringContributionSheet({
       accountId,
       amount: amt,
       day: Math.min(31, Math.max(1, parseInt(day) || 1)),
-      source,
       endMonth: until && until >= from ? until : null,
     });
     onClose();
@@ -500,9 +481,6 @@ export function RecurringContributionSheet({
           <Input value={day} onChangeText={setDay} keyboardType="number-pad" />
         </Field>,
       )}
-      <View className="mb-3">
-        <Choice value={source} onChange={setSource} options={SOURCES} />
-      </View>
       <Field label="Until (Optional)">
         <DateField value={until} onChange={setUntil} mode="month" placeholder="Ongoing" clearable />
       </Field>

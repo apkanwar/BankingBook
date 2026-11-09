@@ -1,9 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { INVESTMENT_KIND_INFO, type InvestmentSource, type RecurringContribution } from "@bankingbook/core";
+import { INVESTMENT_KIND_INFO, type RecurringContribution } from "@bankingbook/core";
 import { Modal, Field, inputClass, btnPrimary, btnGhost, btnDanger } from "./Modal";
-import { Segmented } from "./Segmented";
 import { useInvestments } from "@/lib/investments";
 import { todayKey } from "@/lib/dates";
 
@@ -31,7 +30,6 @@ export function RecurringContributionModal({
   const [accountId, setAccountId] = useState(series.accountId);
   const [amount, setAmount] = useState(String(series.amount));
   const [day, setDay] = useState(String(series.day));
-  const [source, setSource] = useState<InvestmentSource>(series.source);
   const [until, setUntil] = useState(series.endMonth ?? "");
   const accounts = inv.accounts.filter((a) => !a.archived || a.id === series.accountId);
 
@@ -43,7 +41,6 @@ export function RecurringContributionModal({
       accountId,
       amount: amt,
       day: d,
-      source,
       endMonth: until && until >= from ? until : null,
     });
     onClose();
@@ -89,15 +86,6 @@ export function RecurringContributionModal({
             />
           </Field>
         </div>
-        <Segmented
-          label="Where the money comes from"
-          value={source}
-          onChange={setSource}
-          options={[
-            ["income", "From Income"],
-            ["other", "Other Source"],
-          ]}
-        />
         <Field label="Until (Optional)">
           <input className={inputClass} type="month" value={until} onChange={(e) => setUntil(e.target.value)} />
         </Field>

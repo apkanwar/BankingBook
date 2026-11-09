@@ -15,10 +15,6 @@ import { Toggle } from "./Toggle";
 import { useInvestments } from "@/lib/investments";
 import { todayKey } from "@/lib/dates";
 
-const SOURCES = [
-  ["income", "From Income"],
-  ["other", "Other Source"],
-] as const;
 const DIRECTIONS = [
   ["contribution", "Contribution"],
   ["withdrawal", "Withdrawal"],
@@ -35,13 +31,12 @@ export function ContributionModal({
 }: {
   onClose: () => void;
   edit?: InvestmentTxn;
-  defaults?: { accountId?: string; amount?: number; source?: InvestmentSource };
+  defaults?: { accountId?: string; amount?: number };
 }) {
   const inv = useInvestments();
   const open = inv.accounts.filter((a) => !a.archived || a.id === edit?.accountId);
   const [accountId, setAccountId] = useState(edit?.accountId ?? defaults?.accountId ?? open[0]?.id ?? "");
   const [direction, setDirection] = useState<InvestmentDirection>(edit?.direction ?? "contribution");
-  const [source, setSource] = useState<InvestmentSource>(edit?.source ?? defaults?.source ?? "income");
   const [amount, setAmount] = useState(
     edit ? String(edit.amount) : defaults?.amount ? String(defaults.amount) : "",
   );
@@ -69,7 +64,8 @@ export function ContributionModal({
   function save() {
     const amt = parseFloat(amount);
     if (!account || !amt || amt <= 0 || !date) return;
-    const txnSource: InvestmentSource = isContribution ? source : "other";
+    // Every contribution is treated as coming out of chequing.
+    const txnSource: InvestmentSource = "income";
     if (edit) {
       inv.updateTxn(edit.id, { accountId, direction, source: txnSource, amount: amt, date, note: note.trim() || null });
     } else if (repeat && isContribution) {
@@ -147,16 +143,6 @@ export function ContributionModal({
             {`${INVESTMENT_KIND_INFO[room.kind].label} room left in ${room.year}: ${formatCAD(Math.max(0, roomLeft))}`}
             {after < 0 && " - this would go over."}
           </p>
-        )}
-        {isContribution && (
-          <div>
-            <Segmented label="Where the money came from" value={source} onChange={setSource} options={SOURCES} />
-            <p className="mt-1.5 text-xs text-gray-400">
-              {source === "income"
-                ? "Out of this month's savings - it reduces your Unused Money."
-                : "A gift, a transfer or money saved before - your budget isn't touched."}
-            </p>
-          </div>
         )}
         {!edit && isContribution && (
           <div className="space-y-3 rounded-2xl border border-gray-100 p-3">

@@ -144,20 +144,22 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </Text>
       <View className="mt-3 flex-row gap-3">
-        <StatCard label="Previously in Chequing" value={formatCAD(u.cashAdjustment)} />
         <StatCard
           label="Saved Using Banking Book"
           value={formatCAD(u.savedWithApp)}
           tone={u.savedWithApp < 0 ? 'bad' : 'good'}
         />
+        <StatCard label="Previously in Chequing" value={formatCAD(u.cashAdjustment)} />
       </View>
       <View className="mt-3 rounded-xl bg-gray-50 px-3 py-2.5">
-        <Text className="text-sm text-gray-600">
-          <Text className="font-medium text-gray-900">This Month</Text>
-          {` · ${formatCAD(u.current.recurringMoved)}/${formatCAD(u.current.recurringPlanned)} moved into investments · ${formatCAD(
-            u.current.manualMoved,
-          )} moved manually${u.current.withdrawn > 0 ? ` · ${formatCAD(u.current.withdrawn)} withdrawn` : ''}`}
+        <Text className="text-sm font-medium text-gray-900">This Month</Text>
+        <Text className="mt-1 text-sm text-gray-600">
+          {`${formatCAD(u.current.recurringMoved)} / ${formatCAD(u.current.recurringPlanned)} Moved Into Investments`}
         </Text>
+        <Text className="text-sm text-gray-600">{`${formatCAD(u.current.manualMoved)} Moved Manually`}</Text>
+        {u.current.withdrawn > 0 ? (
+          <Text className="text-sm text-gray-600">{`${formatCAD(u.current.withdrawn)} Withdrawn`}</Text>
+        ) : null}
       </View>
       {u.total > 0 ? (
         <View className="mt-3">
@@ -333,7 +335,7 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
               <Text className="text-xs text-gray-400" numberOfLines={1}>
                 {`Day ${r.day}${r.startMonth > thisMonth ? ` · from ${monthName(r.startMonth)}` : ''}${
                   r.endMonth ? ` · until ${monthName(r.endMonth)}` : ''
-                } · ${r.source === 'income' ? 'From income' : 'Other source'}`}
+                }`}
               </Text>
             </View>
             <Text className="text-sm font-semibold text-gray-900">{formatCAD(r.amount)}</Text>

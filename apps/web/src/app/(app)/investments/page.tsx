@@ -133,19 +133,21 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
       </div>
 
       <div className="mt-4 grid grid-cols-2 gap-3">
-        <StatCard label="Previously in Chequing" value={formatCAD(u.cashAdjustment)} />
         <StatCard
           label="Saved Using Banking Book"
           value={formatCAD(u.savedWithApp)}
           tone={u.savedWithApp < 0 ? "bad" : "good"}
         />
+        <StatCard label="Previously in Chequing" value={formatCAD(u.cashAdjustment)} />
       </div>
 
       <div className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
-        <span className="font-medium text-gray-900">This Month</span> ·{" "}
-        {formatCAD(u.current.recurringMoved)}/{formatCAD(u.current.recurringPlanned)} moved into investments ·{" "}
-        {formatCAD(u.current.manualMoved)} moved manually
-        {u.current.withdrawn > 0 && ` · ${formatCAD(u.current.withdrawn)} withdrawn`}
+        <div className="font-medium text-gray-900">This Month</div>
+        <div className="mt-1 tabular-nums">
+          {formatCAD(u.current.recurringMoved)} / {formatCAD(u.current.recurringPlanned)} Moved Into Investments
+        </div>
+        <div className="tabular-nums">{formatCAD(u.current.manualMoved)} Moved Manually</div>
+        {u.current.withdrawn > 0 && <div className="tabular-nums">{formatCAD(u.current.withdrawn)} Withdrawn</div>}
       </div>
 
       {u.total > 0 && (
@@ -420,7 +422,7 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
                   <div className="truncate text-xs text-gray-400">
                     {`Day ${r.day} · ${r.startMonth > thisMonth ? `from ${monthName(r.startMonth)}` : "monthly"}${
                       r.endMonth ? ` · until ${monthName(r.endMonth)}` : ""
-                    } · ${r.source === "income" ? "From income" : "Other source"}`}
+                    }`}
                   </div>
                 </div>
                 <div className="text-sm font-semibold tabular-nums">{formatCAD(r.amount)}</div>
