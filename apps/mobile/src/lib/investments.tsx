@@ -185,7 +185,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
     void hydrate();
   }, [hydrate]);
 
-  const { monthSavings, year, plans } = store;
+  const { monthSavings, year } = store;
   const birthday = store.user?.birthday ?? null;
   const value = useMemo<Investments>(() => {
     const uoid = userId.current;
@@ -200,7 +200,6 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       monthSavings,
       fmt: formatCAD,
       limits,
-      plans,
     });
 
     const saveSettings = (next: InvestmentSettings) => {
@@ -295,7 +294,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       setSettings: (patch) => saveSettings({ ...settings, ...patch }),
       refresh: hydrate,
     };
-  }, [accounts, oneTimeTxns, recurring, settings, limits, birthday, plans, year, monthSavings, loading, store.loading, available, supabase, hydrate]);
+  }, [accounts, oneTimeTxns, recurring, settings, limits, birthday, year, monthSavings, loading, store.loading, available, supabase, hydrate]);
 
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

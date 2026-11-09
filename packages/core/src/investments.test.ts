@@ -19,7 +19,6 @@ import {
   latestLimitYear,
   limitFor,
   parseContributionLimits,
-  plansOwed,
   parseInvestmentSettings,
   roomAlerts,
   roomStatus,
@@ -831,64 +830,7 @@ test("live: a withdrawal this month adds back on its date", () => {
   assert.equal(liveChequing("2026-11-09", w).total, 1500 - 600 + 75);
 });
 
-/* ================================================================== */
-/* Payment plans (paid up front) and Chequing                          */
-/* ================================================================== */
-
-const plan = (cost: number[], payments: [string, number][]) => ({
-  items: cost.map((amount) => ({ amount })),
-  payments: payments.map(([date, amount]) => ({ date, amount })),
-});
-
-test("plans owed: costs minus payoffs through this month; later months and paid plans don't count", () => {
-  // Nov 30's payoff is already in November's budget, so it counts all month.
-  assert.equal(plansOwed([plan([1000, 500], [["2026-10-31", 400], ["2026-11-30", 400], ["2026-12-31", 400]])], "2026-11-09"), 700); // 1,500 − 800
-  assert.equal(plansOwed([plan([300], [["2026-01-31", 300]])], "2026-11-09"), 0);
-  assert.equal(plansOwed([plan([300], [["2026-01-31", 500]])], "2026-11-09"), 0); // over-paid isn't negative
-  assert.equal(plansOwed([], "2026-11-09"), 0);
-});
-
-test("plans owed: the user's live plans as of Nov 9", () => {
-  const portugal = plan([2286.07], [["2026-09-30", 613.76], ["2026-10-31", 773.56], ["2026-11-30", 449.37], ["2026-12-31", 449.38]]);
-  const japan = plan([5770.49], [
-    ["2026-01-31", 69.08], ["2026-02-28", 210.29], ["2026-03-31", 15], ["2026-04-30", 70.85], ["2026-05-31", 371.67],
-    ["2026-07-31", 262.34], ["2026-08-31", 139.28], ["2026-09-30", 1158.01], ["2026-10-31", 1379.69],
-    ["2026-11-30", 1047.14], ["2026-12-31", 1047.14],
-  ]);
-  const miami = plan([1968.24], []);
-  const vnl = plan([676.57], [["2026-05-01", 357], ["2026-06-16", 319.57]]);
-  // Portugal 449.38 + Japan 1,047.14 left after November, + Miami 1,968.24.
-  assert.equal(plansOwed([portugal, japan, miami, vnl], "2026-11-09"), 3464.76);
-});
-
-const chequingWith = (asOf: string, plans: ReturnType<typeof plan>[], savedSoFar: number) =>
-  unusedMoney({
-    months: [],
-    txns: [],
-    currentMonth: "2026-11",
-    asOf,
-    current: { planned: 0, savedSoFar },
-    trackingStartMonth: "2026-11",
-    plansOwed: plansOwed(plans, asOf),
-  });
-
-test("plans: a payoff nets to zero in Chequing", () => {
-  // Same month, with and without a $500 payoff scheduled: the payoff lowers
-  // the budget's savings by 500 and what's owed by 500.
-  const withoutPayoff = chequingWith("2026-11-09", [plan([2000], [])], 1500);
-  const withPayoff = chequingWith("2026-11-09", [plan([2000], [["2026-11-30", 500]])], 1000);
-  assert.equal(withoutPayoff.total, -500);
-  assert.equal(withPayoff.total, withoutPayoff.total);
-});
-
-test("plans: adding a plan's cost takes it out of Chequing right away", () => {
-  const without = chequingWith("2026-11-09", [], 1500);
-  const withTrip = chequingWith("2026-11-09", [plan([1200, 300], [])], 1500);
-  assert.equal(without.total - withTrip.total, 1500);
-  assert.equal(withTrip.plansOwed, 1500);
-});
-
-test("plans: the overview takes plans into account and ignores the old chequing amount", () => {
+test("chequing: the old \"Already in Chequing\" amount is ignored", () => {
   const o = investmentOverview({
     accounts: [],
     txns: [],
@@ -899,8 +841,6 @@ test("plans: the overview takes plans into account and ignores the old chequing 
     today: "2026-11-09",
     monthSavings: () => ({ planned: 0, actual: 1000 }),
     fmt: String,
-    plans: [plan([700], [["2026-10-31", 200]])],
   });
-  assert.equal(o.unused.plansOwed, 500);
-  assert.equal(o.unused.total, 500); // 1,000 saved − 500 owed; the 14,532.15 isn't added
+  assert.equal(o.unused.total, 1000); // only what Banking Book tracked
 });

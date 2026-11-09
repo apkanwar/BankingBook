@@ -143,9 +143,6 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
       <Text className={`text-3xl font-bold ${short ? 'text-red-600' : 'text-saved'}`}>
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </Text>
-      {u.plansOwed > 0 ? (
-        <Text className="mt-1 text-xs text-gray-400">{`After ${formatCAD(u.plansOwed)} still to pay back on payment plans.`}</Text>
-      ) : null}
       <View className="mt-3 rounded-xl bg-gray-50 px-3 py-2.5">
         <Text className="text-sm font-medium text-gray-900">This Month</Text>
         <Text className="mt-1 text-sm text-gray-600">

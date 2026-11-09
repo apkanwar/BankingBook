@@ -131,9 +131,6 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </div>
 
-      {u.plansOwed > 0 && (
-        <p className="mt-1 text-xs text-gray-400">After {formatCAD(u.plansOwed)} still to pay back on payment plans.</p>
-      )}
 
       <div className="mt-3 rounded-xl bg-gray-50 px-4 py-3 text-sm text-gray-600">
         <div className="font-medium text-gray-900">This Month</div>

@@ -666,15 +666,11 @@ export interface UnusedMonth {
 }
 
 export interface UnusedMoney {
-  /** Σ unused over completed months + this month so far, less what's still
-   *  owed back to payment plans. Negative = short. Updates as the month
-   *  happens. */
+  /** Σ unused over completed months + this month so far. Negative = short.
+   *  Updates as the month happens. */
   total: number;
   /** Same as total: what budgeting here has saved and not yet invested. */
   savedWithApp: number;
-  /** Payment plans' unpaid balances today (see plansOwed), already taken
-   *  out of `total`. */
-  plansOwed: number;
   /** Completed months from the tracking start, oldest first. */
   months: UnusedMonth[];
   /** The in-progress month (already included in `total`). */
@@ -709,9 +705,7 @@ export interface UnusedMoney {
  * Savings the budget recorded but that never reached an account:
  *   Σ (month's actualSavings − contributions + withdrawals)
  * over every month since `trackingStartMonth` (the current one as it stands
- * today, like the Yearly tab), less what's still owed back to payment
- * plans (plans are paid up front, so a plan's cost leaves as soon as it's
- * entered and each payoff then nets to zero). Contributions from
+ * today, like the Yearly tab). Contributions from
  * Every contribution counts (they all come out of chequing), and a
  * contribution (recurring included) only counts once its date has passed.
  */
@@ -726,8 +720,6 @@ export function unusedMoney(input: {
   asOf: string;
   current: { planned: number; savedSoFar: number };
   trackingStartMonth: string | null;
-  /** Payment plans' unpaid balances today (plansOwed). */
-  plansOwed?: number;
 }): UnusedMoney {
   const start = input.trackingStartMonth ?? input.currentMonth;
   const made = input.txns.filter((t) => t.date <= input.asOf);
@@ -768,12 +760,10 @@ export function unusedMoney(input: {
   // The month in progress counts as it happens, like the Yearly tab: what
   // the budget has saved so far, less what's gone into accounts so far.
   const currentUnused = counting ? round2(input.current.savedSoFar - assigned + withdrawn) : 0;
-  const owed = round2(input.plansOwed ?? 0);
-  const total = round2(months.reduce((s, m) => s + m.unused, 0) + currentUnused - owed);
+  const total = round2(months.reduce((s, m) => s + m.unused, 0) + currentUnused);
   return {
     total,
     savedWithApp: total,
-    plansOwed: owed,
     months,
     current: {
       month: input.currentMonth,
@@ -790,31 +780,6 @@ export function unusedMoney(input: {
       unassigned: round2(input.current.planned - assigned),
     },
   };
-}
-
-/** The slice of a payment plan plansOwed needs (both apps' plans fit). */
-export interface PlanForOwed {
-  items: { amount: number }[];
-  payments: { date: string; amount: number }[];
-}
-
-/**
- * What's still to pay back on payment plans as of `today`: each plan's costs
- * minus its payoffs up to the end of this month (never below zero). Plans are
- * paid up front, so this is money already gone from chequing that the payoff
- * schedule hasn't covered yet. A payoff counts for its whole month because
- * the budget already counts it in that month's spending from the 1st; that
- * way the two always cancel.
- */
-export function plansOwed(plans: PlanForOwed[], today: string): number {
-  const month = today.slice(0, 7);
-  return round2(
-    plans.reduce((sum, p) => {
-      const cost = p.items.reduce((s, i) => s + i.amount, 0);
-      const paid = p.payments.filter((x) => x.date.slice(0, 7) <= month).reduce((s, x) => s + x.amount, 0);
-      return sum + Math.max(0, round2(cost - paid));
-    }, 0),
-  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -917,8 +882,6 @@ export function investmentOverview(input: {
   fmt: (n: number) => string;
   /** CRA limits (from the contribution_limits table); defaults if omitted. */
   limits?: ContributionLimits;
-  /** Payment plans (paid up front); their unpaid balances come out of Chequing. */
-  plans?: PlanForOwed[];
 }): InvestmentOverview {
   const limits = input.limits ?? DEFAULT_CONTRIBUTION_LIMITS;
   const birthYear = birthYearOf(input.birthday);
@@ -955,7 +918,6 @@ export function investmentOverview(input: {
       asOf: input.today,
       current: { planned: now.planned, savedSoFar: now.actual },
       trackingStartMonth: start,
-      plansOwed: plansOwed(input.plans ?? [], input.today),
     }),
     alerts: roomAlerts(currentRoom, input.fmt),
   };
