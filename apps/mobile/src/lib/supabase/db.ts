@@ -267,20 +267,25 @@ export interface NewSeries {
   endMonth?: string | null;
 }
 
-/** Insert a recurring series (template anchor + first revision). */
+/**
+ * Insert a recurring series: its template row, THEN its first revision. The revision
+ * must wait — RLS (and the foreign key) only accept a revision whose template
+ * already exists, so firing both at once let the revision lose the race and be
+ * rejected: the new income showed until a refresh, then vanished.
+ */
 export function pNewSeries(s: Db, n: NewSeries) {
   const month = monthFirst(n.monthKey);
-  void s
-    .from("recurring_templates")
-    .insert({
+  void (async () => {
+    const res = await s.from("recurring_templates").insert({
       id: n.id,
       user_id: n.userId,
       type: n.type,
       start_date: month,
       end_date: n.endMonth ? monthFirst(n.endMonth) : null,
-    })
-    .then(log("template.insert"));
-  pRevision(s, { templateId: n.id, ...n });
+    });
+    log("template.insert")(res);
+    if (!res.error) pRevision(s, { templateId: n.id, ...n });
+  })();
 }
 
 /** Set/clear a recurring series' end date (YYYY-MM end month, or null). */
