@@ -58,17 +58,20 @@ function SavingsAdviceCard() {
   const advice = store.savingsAdvice;
   if (!advice) return null;
   const ahead = advice.tone === 'ahead';
+  const changeGoal = advice.action === 'changeGoal';
+  // Ahead reads as good news, an out-of-reach goal as a warning.
+  const box = ahead
+    ? 'border-emerald-200 bg-emerald-50'
+    : changeGoal
+      ? 'border-amber-200 bg-amber-50'
+      : 'border-brand-200 bg-brand-50';
+  const text = ahead ? 'text-emerald-800' : changeGoal ? 'text-amber-800' : 'text-brand-800';
+  const icon = ahead ? colors.positiveStrong : changeGoal ? '#d97706' : colors.brand.DEFAULT;
   return (
-    <View
-      className={`rounded-2xl border p-4 ${
-        ahead ? 'border-emerald-200 bg-emerald-50' : 'border-brand-200 bg-brand-50'
-      }`}
-    >
+    <View className={`rounded-2xl border p-4 ${box}`}>
       <View className="flex-row items-center gap-2">
-        <Ionicons name="wallet-outline" size={16} color={ahead ? colors.positiveStrong : colors.brand.DEFAULT} />
-        <Text
-          className={`flex-1 text-sm font-semibold ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}
-        >
+        <Ionicons name="wallet-outline" size={16} color={icon} />
+        <Text className={`flex-1 text-sm font-semibold ${text}`}>
           {advice.title}
         </Text>
         <Pressable
@@ -81,26 +84,35 @@ function SavingsAdviceCard() {
           <Ionicons name="close" size={18} color={colors.gray[400]} />
         </Pressable>
       </View>
-      {/* Every month left in the year, as Apply would set it. */}
-      <View className="mt-1">
-        {advice.months.map((m) => (
-          <Text key={m.month} className={`text-sm ${ahead ? 'text-emerald-800' : 'text-brand-800'}`}>
-            {m.label}: {m.currentPercent}% → {m.suggestedPercent}%
-          </Text>
-        ))}
-      </View>
+      {changeGoal ? (
+        // No monthly rate can fix this one — the ask is a lower yearly goal.
+        <Text className={`mt-1 text-sm ${text}`}>{advice.body}</Text>
+      ) : (
+        /* Every month left in the year, as Apply would set it. */
+        <View className="mt-1">
+          {advice.months.map((m) => (
+            <Text key={m.month} className={`text-sm ${text}`}>
+              {m.label}: {m.currentPercent}% → {m.suggestedPercent}%
+            </Text>
+          ))}
+        </View>
+      )}
       {/* Small, left-aligned: the same size as Mark All as Read / Clear all. */}
       <Pressable
         onPress={() => {
-          store.applySavingsCatchUp();
+          store.applySavingsAdvice();
           showToast({
-            message: `Savings plan applied - ${advice.suggestedPercent}% for the rest of the year.`,
+            message: changeGoal
+              ? `Goal changed to ${advice.suggestedGoalPercent}% for ${advice.key.slice(0, 4)}.`
+              : `Savings plan applied - ${advice.suggestedPercent}% for the rest of the year.`,
           });
         }}
         accessibilityRole="button"
         className="mt-3 self-start rounded-full bg-brand px-2.5 py-1 active:opacity-80"
       >
-        <Text className="text-sm font-medium text-white">Apply Now</Text>
+        <Text className="text-sm font-medium text-white">
+          {changeGoal ? `Change Goal to ${advice.suggestedGoalPercent}%` : 'Apply Now'}
+        </Text>
       </Pressable>
     </View>
   );

@@ -18,7 +18,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
   const hasAny = store.notifications.length > 0 || advice !== null;
   // Confirmation after Apply — the advice itself clears once every month
   // matches its suggestion.
-  const [applied, setApplied] = useState<number | null>(null);
+  const [applied, setApplied] = useState<string | null>(null);
 
   // Close on Escape.
   useEffect(() => {
@@ -85,14 +85,18 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
               advice={advice}
               onClear={store.clearSavingsAdvice}
               onApply={() => {
-                store.applySavingsCatchUp();
-                setApplied(advice.suggestedPercent);
+                store.applySavingsAdvice();
+                setApplied(
+                  advice.action === "changeGoal"
+                    ? `Goal changed to ${advice.suggestedGoalPercent}% for ${advice.key.slice(0, 4)}.`
+                    : `Savings plan applied - ${advice.suggestedPercent}% for the rest of the year.`,
+                );
               }}
             />
           )}
           {!advice && applied !== null && (
             <p className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
-              Savings plan applied - {applied}% for the rest of the year.
+              {applied}
             </p>
           )}
           {/* Room warnings are computed, not stored: they stay until the

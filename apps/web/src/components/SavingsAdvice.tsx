@@ -7,11 +7,14 @@ import type { SavingsPlanAdvice } from "@bankingbook/core";
 /** How long the pop-up stays up before fading, matching the mobile toast. */
 const POPUP_MS = 5000;
 
-/** Ahead of pace reads as good news; everything else asks for attention. */
+/** Ahead of pace reads as good news, an out-of-reach goal as a warning;
+ *  everything else asks for attention. */
 const toneClasses = (a: SavingsPlanAdvice) =>
   a.tone === "ahead"
     ? { box: "border-emerald-200 bg-emerald-50", text: "text-emerald-800", icon: "text-emerald-600" }
-    : { box: "border-brand-200 bg-brand-50", text: "text-brand-800", icon: "text-brand-600" };
+    : a.tone === "goalOutOfReach"
+      ? { box: "border-amber-200 bg-amber-50", text: "text-amber-800", icon: "text-amber-600" }
+      : { box: "border-brand-200 bg-brand-50", text: "text-brand-800", icon: "text-brand-600" };
 
 /** Size shared by every small button in the Notifications drawer (Mark All as
  *  Read, Clear All, Apply Now); each sets its own colours. */
@@ -44,19 +47,26 @@ export function SavingsAdviceCard({
           <X className="h-4 w-4" />
         </button>
       </div>
-      {/* Every month left in the year, as Apply would set it. */}
-      <ul className={`mt-1 text-sm ${t.text}`}>
-        {advice.months.map((m) => (
-          <li key={m.month}>
-            {m.label}: {m.currentPercent}% → {m.suggestedPercent}%
-          </li>
-        ))}
-      </ul>
+      {advice.action === "changeGoal" ? (
+        // No monthly rate can fix this one — the ask is a lower yearly goal.
+        <p className={`mt-1 text-sm ${t.text}`}>{advice.body}</p>
+      ) : (
+        /* Every month left in the year, as Apply would set it. */
+        <ul className={`mt-1 text-sm ${t.text}`}>
+          {advice.months.map((m) => (
+            <li key={m.month}>
+              {m.label}: {m.currentPercent}% → {m.suggestedPercent}%
+            </li>
+          ))}
+        </ul>
+      )}
       <button
         onClick={onApply}
         className={`${notificationBtn} mt-3 bg-brand text-white hover:brightness-95`}
       >
-        Apply Now
+        {advice.action === "changeGoal"
+          ? `Change Goal to ${advice.suggestedGoalPercent}%`
+          : "Apply Now"}
       </button>
     </div>
   );

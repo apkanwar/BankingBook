@@ -1,7 +1,7 @@
 import { Pressable, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { colors, formatCAD, formatPercent } from '@bankingbook/ui';
+import { colors, formatCAD, formatPercent, formatPercentAccounting } from '@bankingbook/ui';
 
 import { Card, DetailHeader, EmptyText, Grid, Screen, StatCard } from '@/components/ui';
 import { DonutChart, BarChart, Legend } from '@/components/charts';
@@ -75,12 +75,16 @@ export default function Yearly() {
         <>
           <Grid columns={{ compact: 2, wide: 4 }}>
             <StatCard label="Income" value={formatCAD(totals.income)} tone="info" />
-            <StatCard label="Saved" value={formatCAD(totals.savings)} tone="good" />
+            <StatCard
+              label="Saved"
+              value={formatCAD(totals.savings)}
+              tone={totals.savings >= 0 ? 'good' : 'bad'}
+            />
             <StatCard label="Spent" value={formatCAD(totals.expenses)} tone="bad" />
             <StatCard
               label="Savings Rate"
-              value={formatPercent(savingsRate)}
-              tone="good"
+              value={formatPercentAccounting(savingsRate)}
+              tone={savingsRate >= 0 ? 'good' : 'bad'}
               sub={`spent ${formatPercent(expenseRate)}`}
             />
           </Grid>

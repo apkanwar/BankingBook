@@ -14,6 +14,7 @@ import {
   monthSummary,
   round2,
   savingsCatchUp as computeCatchUp,
+  achievableYearPercent,
   savingsPlanAdvice,
   savePreset,
   deletePreset,
@@ -402,6 +403,9 @@ export interface Store {
   catchUpPlan: CatchUpResult;
   /** Write the catch-up plan's suggested % into the remaining months. */
   applySavingsCatchUp: () => void;
+  /** Act on the current advice: apply the catch-up plan, or — when the
+   *  year's goal is out of reach — lower the goal to what's still reachable. */
+  applySavingsAdvice: () => void;
   /** The savings plan notification for the real current month, if the plan
    *  recommends a different rate than the month is set to. */
   savingsAdvice: SavingsPlanAdvice | null;
@@ -1070,6 +1074,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       const room = mks.map((mk) => monthPayoffRoom(mk, autoIds));
       const comfy = room.map((r) => r.comfortable);
       const head = room.map((r) => r.headroom);
+      // Which months may take overflow, fixed BEFORE any plan draws on the
+      // pool: a month another plan merely filled isn't over budget on its own,
+      // and treating it that way made one small expense flip a whole overflow
+      // from "split across Nov/Dec" to "all on December".
+      const overflowEligible = room.map((r) => r.headroom > 0);
 
       return autos.map((plan) => {
         // Past payments and ones made early (locked) are paid; everything
@@ -1080,7 +1089,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         const balance = round2(
           plan.items.reduce((s, i) => s + i.amount, 0) - paidSoFar,
         );
-        const parts = spreadOverMonths(Math.max(0, balance), comfy, head);
+        const parts = spreadOverMonths(
+          Math.max(0, balance),
+          comfy,
+          head,
+          overflowEligible,
+        );
         // Take this plan's share out of the shared pool for the next one.
         parts.forEach((amt, i) => {
           comfy[i] = round2(Math.max(0, comfy[i]! - amt));
@@ -1127,6 +1141,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       remaining.push({ month: mk, projectedIncome: incomeForMonth(mk), committed });
     }
     const catchUpPlan: CatchUpResult = computeCatchUp(goalFor(currentYear), completed, remaining);
+    // Months overspent past their income are paid from chequing, which comes
+    // off the year — if that puts the goal out of reach, the advice says so.
+    const yearReach = achievableYearPercent(completed, remaining);
 
     const computedAdvice = savingsPlanAdvice({
       catchUp: catchUpPlan,
@@ -1136,6 +1153,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       goalPercent: goalFor(currentYear),
       monthIncome: incomeForMonth(realMonthKey),
       fmt: formatCAD,
+      reach: yearReach,
     });
     // Hidden everywhere when turned off in settings, or when this exact
     // recommendation was cleared.
@@ -1153,6 +1171,41 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     const savingsAdviceDismissed =
       savingsAdvice !== null &&
       (dismissedAdviceKey === undefined || inScope(dismissedAdviceKey));
+
+    const applyCatchUp = () => {
+      if (!catchUpPlan) return;
+      for (const m of catchUpPlan.perMonth) {
+        const pct = round2(m.suggestedPercent);
+        // Every month in range gets its suggested rate, including the
+        // in-progress one — a month pinned at its own ceiling is being told
+        // the most it can still save, which is the whole point. The rate can
+        // never exceed that ceiling, so applying can't push Spendable Left
+        // negative, and afterwards every month matches its suggestion, which
+        // is what lets the banner clear.
+        //
+        // When the plan lands back on the year's goal, clear the override
+        // instead of pinning an identical one — otherwise easing off just
+        // swaps one override for another and later changes to the goal
+        // silently stop reaching these months.
+        if (pct === round2(goalFor(Number(m.month.slice(0, 4))))) {
+          setSavingsOverrides((prev) => {
+            const next = { ...prev };
+            delete next[m.month];
+            return next;
+          });
+          if (uoid) pMonthOverride(supabase, uoid, m.month, null);
+          continue;
+        }
+        setSavingsOverrides((prev) => ({ ...prev, [m.month]: pct }));
+        if (uoid) pMonthOverride(supabase, uoid, m.month, pct);
+      }
+    };
+
+    const setGoalForYear = (y: number, p: number) => {
+      const next = { ...goals, [String(y)]: p };
+      setYearlyGoals(next);
+      if (uoid) pUpdateProfile(supabase, uoid, { yearly_savings_goals: next });
+    };
 
     const clearAdvice = () => {
       if (!savingsAdvice) return;
@@ -1212,11 +1265,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       },
       savingsGoal,
       savingsGoalForYear: goalFor,
-      setSavingsGoalForYear: (y, p) => {
-        const next = { ...goals, [String(y)]: p };
-        setYearlyGoals(next);
-        if (uoid) pUpdateProfile(supabase, uoid, { yearly_savings_goals: next });
-      },
+      setSavingsGoalForYear: setGoalForYear,
       savingsPercentForMonth,
       hasMonthOverride,
       setMonthSavingsOverride: (p) => {
@@ -1780,34 +1829,17 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       clearSavingsAdvice: clearAdvice,
       savingsPlanAlerts,
       setSavingsPlanAlerts,
-      applySavingsCatchUp: () => {
-        if (!catchUpPlan) return;
-        for (const m of catchUpPlan.perMonth) {
-          const pct = round2(m.suggestedPercent);
-          // Every month in range gets its suggested rate, including the
-          // in-progress one — a month pinned at its own ceiling is being told
-          // the most it can still save, which is the whole point. The rate can
-          // never exceed that ceiling, so applying can't push Spendable Left
-          // negative, and afterwards every month matches its suggestion, which
-          // is what lets the banner clear.
-          //
-          // When the plan lands back on the year's goal, clear the override
-          // instead of pinning an identical one — otherwise easing off just
-          // swaps one override for another and later changes to the goal
-          // silently stop reaching these months.
-          if (pct === round2(goalFor(Number(m.month.slice(0, 4))))) {
-            setSavingsOverrides((prev) => {
-              const next = { ...prev };
-              delete next[m.month];
-              return next;
-            });
-            if (uoid) pMonthOverride(supabase, uoid, m.month, null);
-            continue;
-          }
-          setSavingsOverrides((prev) => ({ ...prev, [m.month]: pct }));
-          if (uoid) pMonthOverride(supabase, uoid, m.month, pct);
+      applySavingsAdvice: () => {
+        if (
+          savingsAdvice?.action === 'changeGoal' &&
+          savingsAdvice.suggestedGoalPercent !== undefined
+        ) {
+          setGoalForYear(currentYear, savingsAdvice.suggestedGoalPercent);
+          return;
         }
+        applyCatchUp();
       },
+      applySavingsCatchUp: () => applyCatchUp(),
       setPlanAutoPlan: (planId, on) => {
         const plan = plans.find((p) => p.id === planId);
         if (!plan) return;

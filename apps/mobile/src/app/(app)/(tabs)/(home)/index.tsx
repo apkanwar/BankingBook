@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, RefreshControl, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { activePlanOrder, monthSummary, planAsOf } from '@bankingbook/core';
-import { colors, formatCAD, formatPercent } from '@bankingbook/ui';
+import { colors, formatCAD, formatPercentAccounting } from '@bankingbook/ui';
 
 import { Card, EmptyText, Grid, ProgressBar, Screen, StatCard } from '@/components/ui';
 import { DonutChart, Legend } from '@/components/charts';
@@ -73,24 +73,34 @@ export default function Dashboard() {
       <MonthSwitcher />
 
       <Grid columns={{ compact: 2, wide: 4 }}>
+        {/* An overage is covered — by this month's savings first, then by
+            chequing (what earlier months saved) — so it never reads below $0. */}
         <StatCard
           label="Spendable Left"
-          value={formatCAD(summary.spendableLeft)}
-          tone={summary.onTrack ? 'good' : 'bad'}
-          sub={`of ${formatCAD(summary.expenseBudget)}`}
+          value={formatCAD(summary.spendableShown)}
+          tone={summary.onTrack ? 'good' : 'default'}
+          sub={
+            summary.onTrack
+              ? `of ${formatCAD(summary.expenseBudget)}`
+              : `${formatCAD(summary.overBudgetBy)} over, covered`
+          }
         />
         <StatCard label="Income" value={formatCAD(income)} tone="info" />
-        {/* Savings go negative when a month spends past its income — real
-            dissaving, and it shouldn't be printed in green. */}
+        {/* A month that spends past its income saved nothing — the rest came
+            out of chequing, which the rate still shows as (x)%. */}
         <StatCard
           label="Saved"
-          value={formatCAD(summary.actualSavings)}
-          tone={summary.actualSavings >= 0 ? 'good' : 'bad'}
-          sub={`target ${percent}%`}
+          value={formatCAD(summary.savedShown)}
+          tone={summary.fromChequing > 0 ? 'default' : 'good'}
+          sub={
+            summary.fromChequing > 0
+              ? `${formatCAD(summary.fromChequing)} from chequing`
+              : `target ${percent}%`
+          }
         />
         <StatCard
           label="Savings Rate"
-          value={formatPercent(summary.savingsRate)}
+          value={formatPercentAccounting(summary.savingsRate)}
           tone={summary.savingsRate >= 0 ? 'good' : 'bad'}
         />
       </Grid>

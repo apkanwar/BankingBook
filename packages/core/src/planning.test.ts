@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  achievableYearPercent,
   commitmentsForMonth,
   expectedDiscretionarySpend,
   fitInstallments,
@@ -223,6 +224,56 @@ test("spreadOverMonths falls back to an even split only when nothing has room", 
   const r = spreadOverMonths(1531.02, [0, 0, 0, 0, 0], [0, 0, 0, 0, 0]);
   assert.equal(Math.round(r.reduce((s, p) => s + p, 0) * 100) / 100, 1531.02);
   assert.deepEqual(r, [306.2, 306.2, 306.2, 306.2, 306.22]);
+});
+
+test("overflow from a shared pool splits by the months' own room, not what other plans took", () => {
+  // Two Auto-Plan plans fitted in turn against one pool (as the stores do).
+  // Nov has $500 of room, Dec $300. Plan A takes $300 from each, so Plan B
+  // sees Nov $200 / Dec $0 — Dec is merely FULL, not over budget on its own.
+  const original = [500, 300];
+  const eligible = original.map((h) => h > 0);
+  const pool = [...original];
+  const run = (balance: number, withEligible: boolean) => {
+    const parts = spreadOverMonths(
+      balance,
+      [0, 0],
+      [...pool],
+      withEligible ? eligible : undefined,
+    );
+    parts.forEach((p, i) => (pool[i] = Math.max(0, pool[i]! - p)));
+    return parts;
+  };
+  assert.deepEqual(run(600, true), [300, 300]);
+  // Plan B: $200 fits Nov, the $800 that fits nowhere splits across both.
+  assert.deepEqual(run(1000, true), [600, 400]);
+
+  // Without the original eligibility the whole overflow piled onto Nov.
+  pool.splice(0, 2, ...original);
+  run(600, false);
+  assert.deepEqual(run(1000, false), [1000, 0]);
+});
+
+test("achievableYearPercent counts overspent months against the year", () => {
+  const completed = [{ month: "2026-10", income: 10000, actualSavings: 2000 }];
+  const remaining = [
+    { month: "2026-11", projectedIncome: 5000, committed: 5314.08 },
+    { month: "2026-12", projectedIncome: 5000, committed: 5314.08 },
+  ];
+  const r = achievableYearPercent(completed, remaining);
+  // (2000 − 628.16) / 20000 = 6.86% → 6
+  assert.equal(r.percent, 6);
+  assert.equal(r.drawdown, 628.16);
+  assert.deepEqual(r.overspentMonths, ["2026-11", "2026-12"]);
+});
+
+test("achievableYearPercent caps a roomy month at the catch-up maximum", () => {
+  const r = achievableYearPercent(
+    [],
+    [{ month: "2026-12", projectedIncome: 1000, committed: 0 }],
+  );
+  assert.equal(r.percent, 90);
+  assert.equal(r.drawdown, 0);
+  assert.deepEqual(r.overspentMonths, []);
 });
 
 test("expectedDiscretionarySpend sums baseline above committed, per category", () => {

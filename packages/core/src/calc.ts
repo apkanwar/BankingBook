@@ -41,6 +41,17 @@ export interface MonthSummary {
   savingsRate: number;
   /** true while expenses are within the budget */
   onTrack: boolean;
+  /** How far expenses ran past the budget (0 when on track). */
+  overBudgetBy: number;
+  /** The slice of the overage this month's own savings couldn't absorb — paid
+   *  out of chequing, i.e. money earlier months saved. Still counts against
+   *  the year (actualSavings stays signed); the month itself just reads 0. */
+  fromChequing: number;
+  /** Spendable Left as shown: an overage is covered (first by this month's
+   *  savings, then by chequing), so it never reads below $0.00. */
+  spendableShown: number;
+  /** Saved as shown: a month that draws on chequing saved $0.00 this month. */
+  savedShown: number;
 }
 
 export function monthSummary(m: MonthInputs): MonthSummary {
@@ -65,6 +76,10 @@ export function monthSummary(m: MonthInputs): MonthSummary {
     savingsRate: m.income ? round2((actualSavings / m.income) * 100) : 0,
     // Tied to the rounded value so a displayed 0.00 always reads as on-track.
     onTrack: spendableLeft >= 0,
+    overBudgetBy: Math.max(0, -spendableLeft),
+    fromChequing: Math.max(0, -actualSavings),
+    spendableShown: Math.max(0, spendableLeft),
+    savedShown: Math.max(0, actualSavings),
   };
 }
 

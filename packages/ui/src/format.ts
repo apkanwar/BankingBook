@@ -15,6 +15,17 @@ export function formatPercent(value: number, locale = "en-CA"): string {
   }).format(value / 100);
 }
 
+/**
+ * Percent in accounting style: a negative rate reads "(6.8)%" instead of
+ * "-6.8%". Used for savings rates, where a negative month drew on chequing.
+ */
+export function formatPercentAccounting(value: number, locale = "en-CA"): string {
+  if (!(value < 0)) return formatPercent(value, locale);
+  const n = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(-value);
+  // A rate that rounds to 0.0 isn't worth the parentheses.
+  return n === "0" ? formatPercent(0, locale) : `(${n})%`;
+}
+
 const MONTHS_SHORT = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /**

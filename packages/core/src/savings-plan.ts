@@ -8,7 +8,7 @@
  */
 
 import { round2 } from "./calc";
-import type { CatchUpResult } from "./planning";
+import type { CatchUpResult, YearReach } from "./planning";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -24,8 +24,15 @@ const monthName = (mk: string): string =>
  *            of the catch-up lands on later months. Not "ahead".
  *  behind  — completed months saved less than the goal asked for.
  *  onTrack — not behind, but the months are set off what the goal needs.
+ *  goalOutOfReach — no monthly rate can reach the yearly goal any more
+ *            (usually months overspent out of chequing); suggests a lower goal.
  */
-export type SavingsAdviceTone = "ahead" | "capped" | "behind" | "onTrack";
+export type SavingsAdviceTone =
+  | "ahead"
+  | "capped"
+  | "behind"
+  | "onTrack"
+  | "goalOutOfReach";
 
 /** One remaining month of the plan: what it's set to and what it should be. */
 export interface SavingsPlanAdviceMonth {
@@ -53,6 +60,11 @@ export interface SavingsPlanAdvice {
   /** Identifies this exact recommendation — a dismissal is remembered against
    *  it, so a NEW recommendation can surface again. */
   key: string;
+  /** What acting on it does: set the remaining months' rates (applyPlan), or
+   *  lower the year's goal to `suggestedGoalPercent` (changeGoal). */
+  action: "applyPlan" | "changeGoal";
+  /** changeGoal only: the highest yearly goal still reachable. */
+  suggestedGoalPercent?: number;
 }
 
 export interface SavingsPlanAdviceInput {
@@ -70,7 +82,17 @@ export interface SavingsPlanAdviceInput {
   monthIncome: number;
   /** Currency formatter (the apps pass formatCAD). */
   fmt: (n: number) => string;
+  /** What the year can still reach (see `achievableYearPercent`). When the
+   *  goal sits above it, the advice is to change the goal, not the rates. */
+  reach?: YearReach | null;
 }
+
+const listMonths = (mks: string[]): string => {
+  const names = mks.map(monthName);
+  return names.length <= 1
+    ? (names[0] ?? "")
+    : `${names.slice(0, -1).join(", ")} and ${names[names.length - 1]}`;
+};
 
 /** Below this many points of difference the advice isn't worth surfacing. */
 const MIN_DELTA = 0.5;
@@ -86,6 +108,34 @@ export function savingsPlanAdvice(
   if (catchUp.requiredYearSavings <= 0) return null;
   const nowRow = catchUp.perMonth.find((m) => m.month === monthKey);
   if (!nowRow) return null;
+
+  // Out of reach comes first: once the goal can't be met at any rate, telling
+  // the user to save more each month is advice they can't act on.
+  const reach = input.reach;
+  if (reach && goalPercent > reach.percent) {
+    const year = monthKey.slice(0, 4);
+    const cause =
+      reach.drawdown > 0
+        ? `${listMonths(reach.overspentMonths)} ` +
+          `${reach.overspentMonths.length === 1 ? "is" : "are"} over budget by ` +
+          `${fmt(reach.drawdown)}, paid from your chequing savings. `
+        : "";
+    return {
+      tone: "goalOutOfReach",
+      title: `Your ${year} savings goal is out of reach`,
+      body:
+        cause +
+        `The most ${year} can still save is ${reach.percent}% - change your ` +
+        `yearly goal from ${goalPercent}% to ${reach.percent}%?`,
+      suggestedPercent: nowRow.suggestedPercent,
+      currentPercent,
+      monthLabel: monthName(monthKey),
+      months: [],
+      key: `${monthKey}|goal|${goalPercent}->${reach.percent}`,
+      action: "changeGoal",
+      suggestedGoalPercent: reach.percent,
+    };
+  }
 
   const suggested = nowRow.suggestedPercent;
   // Two-directional: the plan reconciles what past months actually saved,
@@ -166,5 +216,6 @@ export function savingsPlanAdvice(
         suggestedPercent: m.suggestedPercent,
       })),
     key: `${monthKey}|${suggested}|${currentPercent}`,
+    action: "applyPlan",
   };
 }

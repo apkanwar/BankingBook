@@ -1,6 +1,6 @@
 "use client";
 
-import { colors, formatCAD, formatPercent } from "@bankingbook/ui";
+import { colors, formatCAD, formatPercent, formatPercentAccounting } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { DonutWithLegend } from "@/components/charts/DonutWithLegend";
@@ -76,12 +76,16 @@ export default function Yearly() {
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <StatCard label="Income" value={formatCAD(totals.income)} tone="info" />
-            <StatCard label="Saved" value={formatCAD(totals.savings)} tone="good" />
+            <StatCard
+              label="Saved"
+              value={formatCAD(totals.savings)}
+              tone={totals.savings >= 0 ? "good" : "bad"}
+            />
             <StatCard label="Spent" value={formatCAD(totals.expenses)} tone="bad" />
             <StatCard
               label="Savings Rate"
-              value={formatPercent(savingsRate)}
-              tone="good"
+              value={formatPercentAccounting(savingsRate)}
+              tone={savingsRate >= 0 ? "good" : "bad"}
               sub={`spent ${formatPercent(expenseRate)}`}
             />
           </div>
@@ -159,7 +163,7 @@ export default function Yearly() {
                         {formatCAD(m.expenses)}
                       </td>
                       <td className="hidden py-2 text-right tabular-nums text-gray-500 sm:table-cell">
-                        {formatPercent(m.income ? (m.savings / m.income) * 100 : 0)}
+                        {formatPercentAccounting(m.income ? (m.savings / m.income) * 100 : 0)}
                       </td>
                     </tr>
                   ))}

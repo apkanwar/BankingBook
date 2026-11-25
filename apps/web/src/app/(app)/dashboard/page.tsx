@@ -4,7 +4,7 @@ import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Trash2, ArrowUpRight } from "lucide-react";
 import { activePlanOrder, monthSummary, planAsOf } from "@bankingbook/core";
-import { colors, formatCAD, formatPercent } from "@bankingbook/ui";
+import { colors, formatCAD, formatPercentAccounting } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { StatCard } from "@/components/StatCard";
 import { ProgressBar } from "@/components/ProgressBar";
@@ -73,29 +73,38 @@ export default function Dashboard() {
             ? "No expenses yet - add one to get started."
             : summary.onTrack
               ? `On track - ${formatCAD(summary.spendableLeft)} left to spend`
-              : `Over budget by ${formatCAD(-summary.spendableLeft)}`}
+              : `Over budget by ${formatCAD(summary.overBudgetBy)} - covered from ${
+                  summary.fromChequing > 0 ? "chequing" : "this month's savings"
+                }`}
         </p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+        {/* An overage is covered — by this month's savings first, then by
+            chequing (what earlier months saved) — so it never reads below $0. */}
         <StatCard
           label="Spendable Left"
-          value={formatCAD(summary.spendableLeft)}
-          tone={summary.onTrack ? "good" : "bad"}
+          value={formatCAD(summary.spendableShown)}
+          tone={summary.onTrack ? "good" : undefined}
           sub={`of ${formatCAD(summary.expenseBudget)} budget`}
         />
         <StatCard label="Income" value={formatCAD(income)} tone="info" sub={`${store.monthIncomes.length} sources`} />
-        {/* Savings go negative when a month spends past its income — real
-            dissaving, and it shouldn't be printed in green. */}
+        {/* A month that spends past its income saved nothing — the rest came
+            out of chequing, which the rate still shows as (x)%. */}
         <StatCard
           label="Saved"
-          value={formatCAD(summary.actualSavings)}
-          tone={summary.actualSavings >= 0 ? "good" : "bad"}
-          sub={`target ${percent}%`}
+          value={formatCAD(summary.savedShown)}
+          tone={summary.fromChequing > 0 ? undefined : "good"}
+          sub={
+            `target ${percent}%` +
+            (summary.fromChequing > 0
+              ? ` · ${formatCAD(summary.fromChequing)} from chequing`
+              : "")
+          }
         />
         <StatCard
           label="Savings Rate"
-          value={formatPercent(summary.savingsRate)}
+          value={formatPercentAccounting(summary.savingsRate)}
           tone={summary.savingsRate >= 0 ? "good" : "bad"}
         />
       </div>
@@ -192,7 +201,7 @@ export default function Dashboard() {
             <BarChart
               data={[
                 { label: "Income", value: income, color: colors.income },
-                { label: "Saved", value: summary.actualSavings, color: colors.saved },
+                { label: "Saved", value: summary.savedShown, color: colors.saved },
                 { label: "Spent", value: expenses, color: colors.spent },
               ]}
               formatValue={(n) => formatCAD(n)}

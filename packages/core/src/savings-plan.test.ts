@@ -136,3 +136,37 @@ test("the key is stable for the same recommendation and changes with it", () => 
   assert.equal(a.key, b.key);
   assert.notEqual(a.key, c.key);
 });
+
+test("a goal the year can no longer reach suggests lowering the goal", () => {
+  const a = savingsPlanAdvice(
+    input({
+      reach: { percent: 6, drawdown: 628.16, overspentMonths: ["2026-11", "2026-12"] },
+    }),
+  )!;
+  assert.equal(a.tone, "goalOutOfReach");
+  assert.equal(a.action, "changeGoal");
+  assert.equal(a.suggestedGoalPercent, 6);
+  assert.equal(a.title, "Your 2026 savings goal is out of reach");
+  assert.match(a.body, /November and December are over budget by \$628\.16/);
+  assert.match(a.body, /from 25% to 6%/);
+  assert.deepEqual(a.months, []);
+});
+
+test("out of reach wins even when the month's rate already matches the plan", () => {
+  const a = savingsPlanAdvice(
+    input({
+      currentPercent: 30,
+      reach: { percent: 10, drawdown: 0, overspentMonths: [] },
+    }),
+  )!;
+  assert.equal(a.tone, "goalOutOfReach");
+  assert.doesNotMatch(a.body, /chequing/);
+});
+
+test("a reachable goal keeps the usual catch-up advice", () => {
+  const a = savingsPlanAdvice(
+    input({ reach: { percent: 25, drawdown: 0, overspentMonths: [] } }),
+  )!;
+  assert.equal(a.action, "applyPlan");
+  assert.notEqual(a.tone, "goalOutOfReach");
+});

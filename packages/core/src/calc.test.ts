@@ -65,3 +65,48 @@ test("planTotals settles exactly when payments match costs (float guard)", () =>
   assert.equal(t.totalRemaining, 0);
   assert.ok(t.totalPaid >= t.totalCost, "paid must cover cost");
 });
+
+// November 2026: a 0% month over budget. The overage is covered from chequing
+// (earlier months' savings), so the month shows $0 left and $0 saved, while
+// the signed numbers still carry the hit into the year.
+test("a 0% month over budget draws the overage from chequing", () => {
+  const s = monthSummary({
+    income: 4655.21,
+    expenses: 4969.29,
+    explicitSavings: 0,
+    savingsPercent: 0,
+  });
+  assert.equal(s.spendableLeft, -314.08);
+  assert.equal(s.actualSavings, -314.08);
+  assert.equal(s.overBudgetBy, 314.08);
+  assert.equal(s.fromChequing, 314.08);
+  assert.equal(s.spendableShown, 0);
+  assert.equal(s.savedShown, 0);
+  assert.equal(s.savingsRate, -6.75);
+});
+
+test("an overage smaller than the month's target comes out of its own savings", () => {
+  const s = monthSummary({
+    income: 4000,
+    expenses: 3800,
+    explicitSavings: 400,
+    savingsPercent: 10,
+  });
+  assert.equal(s.overBudgetBy, 200);
+  assert.equal(s.fromChequing, 0);
+  assert.equal(s.spendableShown, 0);
+  assert.equal(s.savedShown, 200);
+});
+
+test("an on-track month shows its numbers unchanged", () => {
+  const s = monthSummary({
+    income: 4000,
+    expenses: 1500,
+    explicitSavings: 2000,
+    savingsPercent: 50,
+  });
+  assert.equal(s.overBudgetBy, 0);
+  assert.equal(s.fromChequing, 0);
+  assert.equal(s.spendableShown, s.spendableLeft);
+  assert.equal(s.savedShown, s.actualSavings);
+});

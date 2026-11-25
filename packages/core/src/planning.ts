@@ -302,6 +302,53 @@ export function lockedInSavingsPercent(c: CatchUpResult): number {
   return Math.max(0, Math.floor((c.savedSoFar / c.yearIncome) * 100 + 1e-9));
 }
 
+export interface YearReach {
+  /** The highest yearly goal still reachable, floored to a whole percent:
+   *  savings to date plus the most each remaining month can still save. */
+  percent: number;
+  /** Dollars the remaining months are already committed past their income —
+   *  overspend that has to come out of chequing (earlier months' savings). */
+  drawdown: number;
+  /** Remaining months whose commitments exceed their income, YYYY-MM. */
+  overspentMonths: string[];
+}
+
+/**
+ * How much of the year can still be saved. Unlike `savingsCatchUp`, a
+ * remaining month that is committed past its income counts NEGATIVE here:
+ * that overspend is paid out of chequing, which is money earlier months
+ * saved, so it comes straight off the year's savings.
+ */
+export function achievableYearPercent(
+  completed: CompletedMonth[],
+  remaining: RemainingMonth[],
+  maxCatchUpPercent = 90,
+): YearReach {
+  const yearIncome =
+    sum(completed.map((m) => m.income)) +
+    sum(remaining.map((m) => m.projectedIncome));
+  const savedSoFar = sum(completed.map((m) => m.actualSavings));
+  const best =
+    savedSoFar +
+    sum(
+      remaining.map((m) =>
+        Math.min(
+          (m.projectedIncome * maxCatchUpPercent) / 100,
+          m.projectedIncome - m.committed,
+        ),
+      ),
+    );
+  const overspent = remaining.filter((m) => m.committed - m.projectedIncome > 0.005);
+  return {
+    percent:
+      yearIncome > 0
+        ? Math.max(0, Math.floor((best / yearIncome) * 100 + 1e-9))
+        : 0,
+    drawdown: round2(sum(overspent.map((m) => m.committed - m.projectedIncome))),
+    overspentMonths: overspent.map((m) => m.month),
+  };
+}
+
 /* ------------------------------------------------------------------ */
 /* Installment split (plan amortization)                              */
 /* ------------------------------------------------------------------ */
@@ -333,11 +380,18 @@ export function splitInstallments(total: number, months: number): number[] {
  *     the current month, part-spent) gets nothing; loading it further is the
  *     one outcome the user can no longer act on.
  * If no month has headroom, the residue splits evenly across all of them.
+ *
+ * `overflowEligible` overrides which months tier 3 may load. Several plans
+ * fitted against one shared, shrinking pool must pass it — computed once from
+ * the months' ORIGINAL headroom — or a month an earlier plan merely filled
+ * reads as "already over budget" to the next plan. That flipped the overflow
+ * between "split evenly" and "all on one month" on a single small expense.
  */
 export function spreadOverMonths(
   total: number,
   comfortable: number[],
   headroom: number[] = comfortable,
+  overflowEligible?: boolean[],
 ): number[] {
   const n = comfortable.length;
   if (n === 0 || total <= 0) return new Array<number>(n).fill(0);
@@ -351,9 +405,10 @@ export function spreadOverMonths(
     for (let i = 0; i < n; i++) parts[i] = round2(parts[i]! + tier2.parts[i]!);
 
     if (tier2.unallocated > 0) {
-      const eligible = headroom.some((h) => h > 0)
-        ? parts.map((_, i) => i).filter((i) => (headroom[i] ?? 0) > 0)
-        : parts.map((_, i) => i);
+      const canTake = (i: number) =>
+        overflowEligible ? !!overflowEligible[i] : (headroom[i] ?? 0) > 0;
+      const all = parts.map((_, i) => i);
+      const eligible = all.some(canTake) ? all.filter(canTake) : all;
       const extra = splitInstallments(tier2.unallocated, eligible.length);
       eligible.forEach((idx, k) => {
         parts[idx] = round2(parts[idx]! + extra[k]!);
