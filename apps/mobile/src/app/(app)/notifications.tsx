@@ -57,16 +57,18 @@ function SavingsAdviceCard() {
   const { showToast } = useToast();
   const advice = store.savingsAdvice;
   if (!advice) return null;
-  const ahead = advice.tone === 'ahead';
+  const ahead = advice.tone === 'ahead' || advice.tone === 'goalBeaten';
   const changeGoal = advice.action === 'changeGoal';
-  // Ahead reads as good news, an out-of-reach goal as a warning.
+  // Ahead or beating the goal reads as good news, an out-of-reach goal as a
+  // warning.
   const box = ahead
     ? 'border-emerald-200 bg-emerald-50'
-    : changeGoal
+    : advice.tone === 'goalOutOfReach'
       ? 'border-amber-200 bg-amber-50'
       : 'border-brand-200 bg-brand-50';
-  const text = ahead ? 'text-emerald-800' : changeGoal ? 'text-amber-800' : 'text-brand-800';
-  const icon = ahead ? colors.positiveStrong : changeGoal ? '#d97706' : colors.brand.DEFAULT;
+  const warn = advice.tone === 'goalOutOfReach';
+  const text = ahead ? 'text-emerald-800' : warn ? 'text-amber-800' : 'text-brand-800';
+  const icon = ahead ? colors.positiveStrong : warn ? '#d97706' : colors.brand.DEFAULT;
   return (
     <View className={`rounded-2xl border p-4 ${box}`}>
       <View className="flex-row items-center gap-2">
@@ -85,7 +87,7 @@ function SavingsAdviceCard() {
         </Pressable>
       </View>
       {changeGoal ? (
-        // No monthly rate can fix this one — the ask is a lower yearly goal.
+        // The ask is a different yearly goal (lower or higher), not new rates.
         <Text className={`mt-1 text-sm ${text}`}>{advice.body}</Text>
       ) : (
         /* Every month left in the year, as Apply would set it. */

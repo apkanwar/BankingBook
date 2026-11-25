@@ -26,13 +26,16 @@ const monthName = (mk: string): string =>
  *  onTrack — not behind, but the months are set off what the goal needs.
  *  goalOutOfReach — no monthly rate can reach the yearly goal any more
  *            (usually months overspent out of chequing); suggests a lower goal.
+ *  goalBeaten — completed months are saving at least GOAL_RAISE_POINTS above
+ *            the yearly goal; suggests a higher goal.
  */
 export type SavingsAdviceTone =
   | "ahead"
   | "capped"
   | "behind"
   | "onTrack"
-  | "goalOutOfReach";
+  | "goalOutOfReach"
+  | "goalBeaten";
 
 /** One remaining month of the plan: what it's set to and what it should be. */
 export interface SavingsPlanAdviceMonth {
@@ -97,22 +100,23 @@ const listMonths = (mks: string[]): string => {
 /** Below this many points of difference the advice isn't worth surfacing. */
 const MIN_DELTA = 0.5;
 
+/** How many points above the yearly goal the year has to be saving before the
+ *  advice suggests raising the goal. */
+export const GOAL_RAISE_POINTS = 5;
+
 export function savingsPlanAdvice(
   input: SavingsPlanAdviceInput,
 ): SavingsPlanAdvice | null {
   const { catchUp, monthKey, currentPercent, goalPercent, monthIncome, fmt } =
     input;
   if (!catchUp || catchUp.perMonth.length === 0) return null;
-  // No income this year means nothing to save toward — any "rate" the plan
-  // produced (0% everywhere) is noise, not advice.
-  if (catchUp.requiredYearSavings <= 0) return null;
   const nowRow = catchUp.perMonth.find((m) => m.month === monthKey);
   if (!nowRow) return null;
 
   // Out of reach comes first: once the goal can't be met at any rate, telling
   // the user to save more each month is advice they can't act on.
   const reach = input.reach;
-  if (reach && goalPercent > reach.percent) {
+  if (reach && catchUp.yearIncome > 0 && goalPercent > reach.percent) {
     const year = monthKey.slice(0, 4);
     const cause =
       reach.drawdown > 0
@@ -136,6 +140,35 @@ export function savingsPlanAdvice(
       suggestedGoalPercent: reach.percent,
     };
   }
+
+  // The mirror case: completed months are saving well above the goal. Suggest
+  // the pace they're actually running at — never more than the year can still
+  // reach — and only when that's a raise of at least GOAL_RAISE_POINTS.
+  if (reach && reach.pacePercent !== null && catchUp.yearIncome > 0) {
+    const raiseTo = Math.min(Math.floor(reach.pacePercent + 1e-9), reach.percent);
+    if (raiseTo - goalPercent >= GOAL_RAISE_POINTS - 1e-9) {
+      const year = monthKey.slice(0, 4);
+      return {
+        tone: "goalBeaten",
+        title: `You're beating your ${year} savings goal`,
+        body:
+          `You've saved ${reach.pacePercent}% of your income so far this ` +
+          `year, above your ${goalPercent}% goal. Raise your yearly goal ` +
+          `from ${goalPercent}% to ${raiseTo}%?`,
+        suggestedPercent: nowRow.suggestedPercent,
+        currentPercent,
+        monthLabel: monthName(monthKey),
+        months: [],
+        key: `${monthKey}|goal|${goalPercent}->${raiseTo}`,
+        action: "changeGoal",
+        suggestedGoalPercent: raiseTo,
+      };
+    }
+  }
+
+  // No income this year means nothing to save toward — any "rate" the plan
+  // produced (0% everywhere) is noise, not advice.
+  if (catchUp.requiredYearSavings <= 0) return null;
 
   const suggested = nowRow.suggestedPercent;
   // Two-directional: the plan reconciles what past months actually saved,

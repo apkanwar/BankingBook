@@ -264,6 +264,8 @@ test("achievableYearPercent counts overspent months against the year", () => {
   assert.equal(r.percent, 6);
   assert.equal(r.drawdown, 628.16);
   assert.deepEqual(r.overspentMonths, ["2026-11", "2026-12"]);
+  // Completed months saved 2000 of 10000.
+  assert.equal(r.pacePercent, 20);
 });
 
 test("achievableYearPercent caps a roomy month at the catch-up maximum", () => {
@@ -274,6 +276,7 @@ test("achievableYearPercent caps a roomy month at the catch-up maximum", () => {
   assert.equal(r.percent, 90);
   assert.equal(r.drawdown, 0);
   assert.deepEqual(r.overspentMonths, []);
+  assert.equal(r.pacePercent, null, "no completed months, no pace yet");
 });
 
 test("expectedDiscretionarySpend sums baseline above committed, per category", () => {

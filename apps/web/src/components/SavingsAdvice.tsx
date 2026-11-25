@@ -7,10 +7,10 @@ import type { SavingsPlanAdvice } from "@bankingbook/core";
 /** How long the pop-up stays up before fading, matching the mobile toast. */
 const POPUP_MS = 5000;
 
-/** Ahead of pace reads as good news, an out-of-reach goal as a warning;
- *  everything else asks for attention. */
+/** Ahead of pace or beating the goal reads as good news, an out-of-reach goal
+ *  as a warning; everything else asks for attention. */
 const toneClasses = (a: SavingsPlanAdvice) =>
-  a.tone === "ahead"
+  a.tone === "ahead" || a.tone === "goalBeaten"
     ? { box: "border-emerald-200 bg-emerald-50", text: "text-emerald-800", icon: "text-emerald-600" }
     : a.tone === "goalOutOfReach"
       ? { box: "border-amber-200 bg-amber-50", text: "text-amber-800", icon: "text-amber-600" }
@@ -48,7 +48,7 @@ export function SavingsAdviceCard({
         </button>
       </div>
       {advice.action === "changeGoal" ? (
-        // No monthly rate can fix this one — the ask is a lower yearly goal.
+        // The ask is a different yearly goal (lower or higher), not new rates.
         <p className={`mt-1 text-sm ${t.text}`}>{advice.body}</p>
       ) : (
         /* Every month left in the year, as Apply would set it. */

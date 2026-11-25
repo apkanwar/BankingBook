@@ -311,6 +311,9 @@ export interface YearReach {
   drawdown: number;
   /** Remaining months whose commitments exceed their income, YYYY-MM. */
   overspentMonths: string[];
+  /** What completed months actually saved, as a % of their income — the pace
+   *  the year is really running at. Null before any month has completed. */
+  pacePercent: number | null;
 }
 
 /**
@@ -339,6 +342,7 @@ export function achievableYearPercent(
       ),
     );
   const overspent = remaining.filter((m) => m.committed - m.projectedIncome > 0.005);
+  const completedIncome = sum(completed.map((m) => m.income));
   return {
     percent:
       yearIncome > 0
@@ -346,6 +350,8 @@ export function achievableYearPercent(
         : 0,
     drawdown: round2(sum(overspent.map((m) => m.committed - m.projectedIncome))),
     overspentMonths: overspent.map((m) => m.month),
+    pacePercent:
+      completedIncome > 0 ? round2((savedSoFar / completedIncome) * 100) : null,
   };
 }
 

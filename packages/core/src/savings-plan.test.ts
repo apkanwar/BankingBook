@@ -140,7 +140,7 @@ test("the key is stable for the same recommendation and changes with it", () => 
 test("a goal the year can no longer reach suggests lowering the goal", () => {
   const a = savingsPlanAdvice(
     input({
-      reach: { percent: 6, drawdown: 628.16, overspentMonths: ["2026-11", "2026-12"] },
+      reach: { percent: 6, drawdown: 628.16, overspentMonths: ["2026-11", "2026-12"], pacePercent: 6 },
     }),
   )!;
   assert.equal(a.tone, "goalOutOfReach");
@@ -156,7 +156,7 @@ test("out of reach wins even when the month's rate already matches the plan", ()
   const a = savingsPlanAdvice(
     input({
       currentPercent: 30,
-      reach: { percent: 10, drawdown: 0, overspentMonths: [] },
+      reach: { percent: 10, drawdown: 0, overspentMonths: [], pacePercent: 12 },
     }),
   )!;
   assert.equal(a.tone, "goalOutOfReach");
@@ -165,8 +165,64 @@ test("out of reach wins even when the month's rate already matches the plan", ()
 
 test("a reachable goal keeps the usual catch-up advice", () => {
   const a = savingsPlanAdvice(
-    input({ reach: { percent: 25, drawdown: 0, overspentMonths: [] } }),
+    input({ reach: { percent: 25, drawdown: 0, overspentMonths: [], pacePercent: 26 } }),
   )!;
   assert.equal(a.action, "applyPlan");
   assert.notEqual(a.tone, "goalOutOfReach");
+});
+
+const reachAt = (pacePercent: number | null, percent = 90) => ({
+  percent,
+  drawdown: 0,
+  overspentMonths: [],
+  pacePercent,
+});
+
+test("saving 5+ points above the goal suggests raising it to the pace", () => {
+  const a = savingsPlanAdvice(input({ goalPercent: 25, reach: reachAt(32.4) }))!;
+  assert.equal(a.tone, "goalBeaten");
+  assert.equal(a.action, "changeGoal");
+  assert.equal(a.suggestedGoalPercent, 32);
+  assert.equal(a.title, "You're beating your 2026 savings goal");
+  assert.match(a.body, /saved 32\.4% of your income/);
+  assert.match(a.body, /from 25% to 32%/);
+});
+
+test("exactly 5 points above counts; under 5 keeps the usual advice", () => {
+  assert.equal(
+    savingsPlanAdvice(input({ goalPercent: 25, reach: reachAt(30) }))!.tone,
+    "goalBeaten",
+  );
+  const under = savingsPlanAdvice(input({ goalPercent: 25, reach: reachAt(29.9) }))!;
+  assert.equal(under.action, "applyPlan");
+});
+
+test("the raise never goes past what the year can still reach", () => {
+  // Pace is 40%, but overspent months cap the year at 27% — only +2, no raise.
+  const a = savingsPlanAdvice(input({ goalPercent: 25, reach: reachAt(40, 27) }));
+  assert.notEqual(a?.tone, "goalBeaten");
+  const b = savingsPlanAdvice(input({ goalPercent: 25, reach: reachAt(40, 31) }))!;
+  assert.equal(b.suggestedGoalPercent, 31);
+});
+
+test("a 0% goal still gets the raise when the year is saving", () => {
+  const a = savingsPlanAdvice(
+    input({
+      goalPercent: 0,
+      catchUp: plan({ requiredYearSavings: 0, requiredToDate: 0 }),
+      reach: reachAt(12),
+    }),
+  )!;
+  assert.equal(a.tone, "goalBeaten");
+  assert.equal(a.suggestedGoalPercent, 12);
+});
+
+test("no completed months yet → no raise", () => {
+  const a = savingsPlanAdvice(input({ goalPercent: 25, reach: reachAt(null) }));
+  assert.notEqual(a?.tone, "goalBeaten");
+});
+
+test("no income this year → neither goal change fires", () => {
+  const empty = plan({ yearIncome: 0, requiredYearSavings: 0, requiredToDate: 0, savedSoFar: 0 });
+  assert.equal(savingsPlanAdvice(input({ catchUp: empty, reach: reachAt(null, 0) })), null);
 });
