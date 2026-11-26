@@ -105,16 +105,20 @@ export default function Profile() {
             </div>
           </Card>
 
-          <form action="/auth/signout" method="post">
-            <button
-              type="submit"
-              className="rounded-full border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50"
-            >
-              Sign Out
-            </button>
-          </form>
+          {/* Sign Out matches the app's red button; the rarer, permanent
+              action sits apart on the far right in the quieter outline. */}
+          <div className="flex items-start justify-between gap-3">
+            <form action="/auth/signout" method="post">
+              <button
+                type="submit"
+                className="rounded-full bg-red-500 px-5 py-2.5 text-sm font-semibold text-white hover:bg-red-600"
+              >
+                Sign Out
+              </button>
+            </form>
 
-          <DeleteAccount />
+            <DeleteAccount />
+          </div>
         </>
       )}
 
@@ -166,17 +170,17 @@ function DeleteAccount() {
   }
 
   return (
-    <div className="space-y-2">
+    <div className="flex flex-col items-end gap-2">
       <button
         type="button"
         onClick={handleDelete}
         disabled={deleting}
-        className="text-sm font-medium text-red-600 underline-offset-2 hover:underline disabled:opacity-50"
+        className="rounded-full border border-red-200 bg-white px-5 py-2.5 text-sm font-semibold text-red-600 hover:bg-red-50 disabled:opacity-50"
       >
         {deleting ? "Deleting…" : "Delete Account"}
       </button>
       {error && (
-        <p role="alert" className="text-sm text-red-600">
+        <p role="alert" className="text-right text-sm text-red-600">
           {error}
         </p>
       )}
