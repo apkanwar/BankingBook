@@ -13,7 +13,9 @@ export const dynamic = "force-dynamic";
 
 // Private, signed-in pages: never index them (robots.txt also disallows them).
 export const metadata: Metadata = {
-  title: { default: "BankingBook", template: "%s | BankingBook" },
+  // `absolute`, not `default`: a default still runs through the root
+  // layout's "%s | BankingBook" template and read "BankingBook | BankingBook".
+  title: { absolute: "BankingBook", template: "%s | BankingBook" },
   robots: { index: false, follow: false },
 };
 
