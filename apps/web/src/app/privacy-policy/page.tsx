@@ -1,248 +1,247 @@
 import type { Metadata } from "next";
-import Link from "next/link";
-import Image from "next/image";
+import { LegalLink, LegalPage, LegalSection } from "@/components/LegalPage";
+import { CONTACT_EMAIL, pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
-  title: "BankingBook - Privacy Policy",
+export const metadata: Metadata = pageMetadata({
+  title: "Privacy Policy",
   description:
-    "Read the Privacy Policy for BankingBook, a zero-based budgeting app for web and mobile.",
-};
+    "How BankingBook collects, uses, stores and deletes your information - " +
+    "no bank logins, no ads, no tracking.",
+  path: "/privacy-policy",
+});
 
+// Keep this page in step with what the app actually does: every data
+// category, service provider and storage location below was checked against
+// the code and database on the date shown. Update it with each new feature
+// that collects data or adds a provider (e.g. payments).
 export default function PrivacyPolicy() {
   return (
-    <div className="flex min-h-screen flex-col">
-      <header className="mx-auto flex w-full max-w-6xl items-center justify-between px-6 py-5">
-        <Link href="/" className="flex items-center">
-          <Image
-            src="/logo.png"
-            alt="BankingBook"
-            width={1200}
-            height={400}
-            priority
-            className="h-12 w-auto"
-          />
-        </Link>
-      </header>
+    <LegalPage title="BankingBook Privacy Policy" updated="Nov 26, 2026">
+      <p>
+        BankingBook (&quot;we&quot;, &quot;our&quot;, &quot;the app&quot;) is
+        a budgeting app for managing income, expenses, recurring bills, savings
+        targets, payment plans and investment contributions, operated by
+        RezPoint Inc. in Canada. This policy explains what information we
+        collect, why, where it is stored, and the choices you have.
+      </p>
 
-      <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10">
-        <div className="rounded-2xl border border-gray-200 bg-white p-8 shadow-sm sm:p-10">
-          <h1 className="text-center text-4xl font-bold tracking-tight sm:text-5xl">
-            BankingBook Privacy Policy
-          </h1>
-          <p className="mt-3 text-center text-sm text-gray-500">
-            Last Updated: Jun 26, 2026
-          </p>
+      <LegalSection title="Information We Collect">
+        <p>BankingBook collects only what it needs to run your budget:</p>
+        <ul className="list-disc space-y-1 pl-6">
+          <li>
+            <strong>Account information</strong> from Sign in with Google or
+            Sign in with Apple: your name, email address, an account
+            identifier, and the date your account was created. We never see or
+            store a password.
+          </li>
+          <li>
+            <strong>Budget data you enter</strong>: income, expenses,
+            categories, recurring bills, monthly and yearly savings goals,
+            payment plans with their items and payments, merchant rules, quick
+            actions, saved searches, and in-app notifications.
+          </li>
+          <li>
+            <strong>Investment tracking you enter</strong>: the accounts you
+            add (such as a TFSA or FHSA), the contributions and withdrawals you
+            record, and your tracking settings. We do not connect to or see
+            your actual investment accounts.
+          </li>
+          <li>
+            <strong>Birthday (optional)</strong>: used only to estimate your
+            TFSA contribution room, which depends on the year you turned 18.
+            You can leave it blank.
+          </li>
+          <li>
+            <strong>Preferences</strong>: your profile avatar and notification
+            settings.
+          </li>
+          <li>
+            <strong>Imported transactions you choose to keep</strong> from CSV
+            or OFX files or from screenshots (see below).
+          </li>
+        </ul>
+        <p>
+          BankingBook does not collect bank login credentials, does not connect
+          to bank-linking or financial data APIs, and does not collect your
+          location, contacts, or device advertising identifiers.
+        </p>
+      </LegalSection>
 
-          <div className="mt-8 space-y-7 text-base leading-relaxed text-gray-700">
-            <p>
-              BankingBook (&quot;we&quot;, &quot;our&quot;, &quot;the app&quot;)
-              is a budgeting app for managing income, expenses, recurring bills,
-              savings targets, and payment plans. We respect your privacy and
-              are committed to protecting the information used to provide the
-              app.
-            </p>
+      <LegalSection title="How We Use Information">
+        <p>We use your information only to provide BankingBook:</p>
+        <ul className="list-disc space-y-1 pl-6">
+          <li>Sign you in and keep you signed in on the web and mobile apps</li>
+          <li>Save your budget and sync it between your devices</li>
+          <li>
+            Calculate budgets, savings targets, recurring items, payment plans,
+            contribution room estimates, and monthly and yearly summaries
+          </li>
+          <li>Run the imports you start and keep the records you choose</li>
+          <li>
+            Provide support, troubleshoot problems, prevent abuse, and keep the
+            service secure
+          </li>
+        </ul>
+        <p>
+          We do not sell your information, use it for advertising, or build
+          marketing profiles.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">
-                Information We Collect
-              </h2>
-              <p>BankingBook may collect the following information:</p>
-              <ul className="list-disc space-y-1 pl-6">
-                <li>
-                  Account information, such as your name, email address,
-                  authentication identifier, account creation date, and basic
-                  account metadata when you sign in with Google or Apple
-                </li>
-                <li>
-                  Profile preferences, such as your default savings percentage,
-                  auto-sweep setting, and selected profile avatar
-                </li>
-                <li>
-                  Budget data you create or save, including categories,
-                  expenses, recurring income and expense items, monthly savings
-                  settings, payment plans, plan items, plan payments, merchant
-                  rules, and notifications/read state
-                </li>
-                <li>
-                  Imported transaction records that you choose to save after
-                  importing or reviewing files such as CSV or OFX exports, or
-                  screenshots of transactions
-                </li>
-              </ul>
-              <p>
-                BankingBook does not collect bank login credentials and does not
-                connect to bank-linking APIs or external financial account APIs.
-              </p>
-            </section>
+      <LegalSection title="Imported Financial Records and Screenshots">
+        <p>
+          You can import transactions from files you export from your bank,
+          such as CSV or OFX files. The app uses those files only to help you
+          review, categorize and save transactions.
+        </p>
+        <p>
+          You can also import transactions from screenshots, such as your bank
+          app or Apple Wallet or Google Wallet. The text in a screenshot is
+          read on your device (in the app or your browser); the image is never
+          uploaded to or stored by BankingBook. Only the transactions you
+          choose to save are kept. On the web, your browser downloads the
+          text-recognition language file from a public content network
+          (jsDelivr), which sees the request like any other website visit but
+          never receives your screenshot.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">
-                How We Use Information
-              </h2>
-              <p>
-                We use information only to provide and improve BankingBook
-                functionality:
-              </p>
-              <ul className="list-disc space-y-1 pl-6">
-                <li>
-                  Authenticate your account and keep you signed in across the
-                  web and mobile apps
-                </li>
-                <li>
-                  Save and sync your budgeting information between your devices
-                </li>
-                <li>
-                  Calculate budgets, savings targets, recurring items, payment
-                  plans, and monthly summaries
-                </li>
-                <li>
-                  Support imports that you initiate and store the resulting
-                  transaction records you choose to keep
-                </li>
-                <li>
-                  Provide account support, troubleshoot issues, prevent abuse,
-                  and maintain app security
-                </li>
-              </ul>
-            </section>
+      <LegalSection title="Reminders and Notifications">
+        <p>
+          Bill and trip reminders on your phone are scheduled on your device by
+          the app. We do not collect push-notification tokens or send push
+          notifications from a server. In-app notifications are stored with
+          your account so they appear on every device.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">
-                Third-Party Services
-              </h2>
-              <p>
-                BankingBook uses the following third-party services to operate
-                the app:
-              </p>
-              <ul className="list-disc space-y-1 pl-6">
-                <li>Supabase (authentication and database storage)</li>
-                <li>Sign in with Apple</li>
-                <li>Google Sign-In</li>
-              </ul>
-              <p>
-                These providers process information as needed to authenticate
-                users and store app data. Their services are governed by their
-                own privacy policies and terms.
-              </p>
-              <p>
-                BankingBook does not use advertising networks, analytics
-                providers, AI services, payment processors, or third-party
-                financial data APIs in the current app.
-              </p>
-            </section>
+      <LegalSection title="Cookies and Local Storage">
+        <p>
+          The website uses only the cookies needed to keep you signed in. It
+          also saves a few display choices in your browser (for example,
+          dismissing a savings suggestion). BankingBook does not use
+          advertising, analytics or tracking cookies, pixels, or SDKs on the
+          web or in the mobile apps.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">
-                Imported Financial Records
-              </h2>
-              <p>
-                BankingBook may help you import transaction information from
-                files you provide, such as CSV or OFX exports from your
-                financial institution. The app uses those files only to help you
-                review, categorize, and save transaction records.
-              </p>
-              <p>
-                You can also import transactions from screenshots, such as your
-                bank app or Apple Wallet or Google Wallet. The text in a
-                screenshot is read on your device (in the app or your browser)
-                and the image is never uploaded or stored by BankingBook. Only
-                the transactions you choose to save are kept.
-              </p>
-              <p>
-                BankingBook does not connect directly to your bank account, does
-                not request your online banking password, and does not retrieve
-                account data from banks or financial APIs.
-              </p>
-            </section>
+      <LegalSection title="Service Providers">
+        <p>We use these providers to run BankingBook:</p>
+        <ul className="list-disc space-y-1 pl-6">
+          <li>
+            <strong>Supabase</strong> - account sign-in and the database that
+            stores your budget data
+          </li>
+          <li>
+            <strong>Vercel</strong> - hosts the website and processes standard
+            web request information such as IP address and browser type
+          </li>
+          <li>
+            <strong>Google and Apple</strong> - Sign in with Google and Sign in
+            with Apple
+          </li>
+          <li>
+            <strong>Apple App Store and Google Drive</strong> - distribute the
+            iPhone and Android apps when you download them
+          </li>
+        </ul>
+        <p>
+          These providers process information only as needed to provide their
+          service to us, under their own terms and privacy policies. BankingBook
+          does not currently use advertising networks, analytics providers, AI
+          services, payment processors, or third-party financial data APIs.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">
-                Data Sharing
-              </h2>
-              <p>
-                We do not sell your personal information. We share information
-                only with service providers used to operate BankingBook, such as
-                Supabase, Apple Sign In, and Google Sign-In, and only as
-                necessary to provide authentication, storage, synchronization,
-                support, and security.
-              </p>
-            </section>
+      <LegalSection title="Where Your Information Is Stored">
+        <p>
+          Your account and budget data are stored by Supabase on servers in the
+          United States, and the website is served by Vercel, which may process
+          requests outside Canada. While your information is outside Canada, it
+          is subject to the laws of the country where it is held and may be
+          accessible to that country&apos;s courts, law enforcement, and
+          national security authorities.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">
-                Data Storage and Security
-              </h2>
-              <p>
-                BankingBook stores user-authenticated budget data in Supabase.
-                We use reasonable safeguards, including authentication and
-                database access controls, to protect your information and keep
-                each user&apos;s app data separated. No method of transmission or
-                storage is 100% secure.
-              </p>
-            </section>
+      <LegalSection title="Data Security">
+        <p>
+          Your data is sent over encrypted connections (HTTPS). Every database
+          table enforces row-level security so that each account can read and
+          change only its own records. Sign-in is handled by Google or Apple,
+          so BankingBook never stores passwords. No method of transmission or
+          storage is 100% secure, but we work to protect your information and
+          will notify you and the appropriate authorities of a breach where
+          the law requires it.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">
-                Children&rsquo;s Privacy
-              </h2>
-              <p>
-                BankingBook is not directed to children under 13. We do not
-                knowingly collect personal information from children under 13. If
-                you believe a child has provided personal information, please
-                contact us so we can review and delete it where appropriate.
-              </p>
-            </section>
+      <LegalSection title="How Long We Keep Information">
+        <p>
+          We keep your information for as long as your account is open. When
+          you delete your account, your account and all of its budget,
+          investment and settings data are deleted from our database
+          immediately. Copies may remain in our providers&apos; encrypted
+          backups for a limited period until those backups expire, and we may
+          keep limited information where the law requires it.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">
-                Your Choices
-              </h2>
-              <ul className="list-disc space-y-1 pl-6">
-                <li>
-                  You can edit or delete budget items, categories, payment plans,
-                  and other app content where the app provides those controls.
-                </li>
-                <li>You can stop using BankingBook at any time.</li>
-                <li>
-                  You can request deletion of your account and associated app
-                  data by contacting us at the email below.
-                </li>
-              </ul>
-              <p>
-                We may need to retain limited information where required for
-                security, legal compliance, or legitimate operational purposes.
-              </p>
-            </section>
+      <LegalSection title="Your Rights and Choices" id="your-rights">
+        <ul className="list-disc space-y-1 pl-6">
+          <li>
+            <strong>Access and correction</strong>: you can see and edit your
+            data in the app at any time, or ask us for a copy of the personal
+            information we hold about you.
+          </li>
+          <li>
+            <strong>Deletion</strong>: you can delete your account and all of
+            its data from inside the app on iPhone, Android or the web. See{" "}
+            <LegalLink href="/delete-account">how to delete your account</LegalLink>
+            .
+          </li>
+          <li>
+            <strong>Withdrawing consent</strong>: you can stop using
+            BankingBook at any time and delete your account. Optional
+            information, such as your birthday, can be removed in the app.
+          </li>
+          <li>
+            <strong>Complaints</strong>: if you have a concern, contact us
+            first. You can also contact the{" "}
+            <LegalLink href="https://www.priv.gc.ca/">
+              Office of the Privacy Commissioner of Canada
+            </LegalLink>
+            .
+          </li>
+        </ul>
+        <p>
+          We respond to privacy requests within 30 days.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">
-                Changes to This Policy
-              </h2>
-              <p>
-                We may update this policy from time to time. The latest version
-                will be posted on this page.
-              </p>
-            </section>
+      <LegalSection title="Children's Privacy">
+        <p>
+          BankingBook is not directed to children under 13, and we do not
+          knowingly collect personal information from them. If you believe a
+          child has given us personal information, contact us so we can review
+          and delete it.
+        </p>
+      </LegalSection>
 
-            <section className="space-y-2">
-              <h2 className="text-2xl font-semibold text-gray-900">Contact</h2>
-              <p>
-                Email:{" "}
-                <a
-                  className="font-medium text-gray-900 underline underline-offset-4 hover:text-brand-dark"
-                  href="mailto:atinderpaulk@rezpoint.xyz"
-                >
-                  atinderpaulk@rezpoint.xyz
-                </a>
-              </p>
-            </section>
-          </div>
-        </div>
-      </main>
+      <LegalSection title="Changes to This Policy">
+        <p>
+          We may update this policy as BankingBook changes, for example if we
+          add paid plans. The latest version is always on this page with its
+          &quot;Last Updated&quot; date.
+        </p>
+      </LegalSection>
 
-      <footer className="border-t border-gray-200 py-6 text-center text-sm text-black">
-        <p>© {new Date().getFullYear()} RezPoint Inc.</p>
-      </footer>
-    </div>
+      <LegalSection title="Contact">
+        <p>
+          Privacy questions and requests: RezPoint Inc.,{" "}
+          <LegalLink href={`mailto:${CONTACT_EMAIL}`}>{CONTACT_EMAIL}</LegalLink>
+        </p>
+      </LegalSection>
+    </LegalPage>
   );
 }

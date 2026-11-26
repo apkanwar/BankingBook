@@ -17,7 +17,8 @@ import { colors } from '@bankingbook/ui';
 
 import { useAuth } from '@/lib/auth';
 
-const PRIVACY_POLICY_URL = 'https://bankingbook.app/privacy-policy';
+const PRIVACY_POLICY_URL = 'https://www.bankingbook.app/privacy-policy';
+const TERMS_URL = 'https://www.bankingbook.app/terms';
 
 export default function Login() {
   const { signInWithGoogle, signInWithApple } = useAuth();
@@ -43,6 +44,10 @@ export default function Login() {
 
   function openPrivacyPolicy() {
     void WebBrowser.openBrowserAsync(PRIVACY_POLICY_URL);
+  }
+
+  function openTerms() {
+    void WebBrowser.openBrowserAsync(TERMS_URL);
   }
 
   return (
@@ -119,6 +124,14 @@ export default function Login() {
 
         <Text className="text-center text-xs leading-5 text-gray-500">
           By signing in, you agree to our{' '}
+          <Text
+            accessibilityRole="link"
+            className="font-medium text-gray-700 underline"
+            onPress={openTerms}
+          >
+            Terms of Service
+          </Text>{' '}
+          and{' '}
           <Text
             accessibilityRole="link"
             className="font-medium text-gray-700 underline"

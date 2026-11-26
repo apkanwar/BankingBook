@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import type { ReactNode } from "react";
 import { Sidebar } from "@/components/Sidebar";
 import { TabBar } from "@/components/TabBar";
@@ -9,6 +10,12 @@ import { InvestmentsProvider } from "@/lib/investments";
 // Authenticated, per-user pages — render on demand, never statically
 // prerendered (the client-side store hydrates from Supabase per session).
 export const dynamic = "force-dynamic";
+
+// Private, signed-in pages: never index them (robots.txt also disallows them).
+export const metadata: Metadata = {
+  title: { default: "BankingBook", template: "%s | BankingBook" },
+  robots: { index: false, follow: false },
+};
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (

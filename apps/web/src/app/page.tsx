@@ -1,10 +1,24 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
 import { Target, Upload, Smartphone, PiggyBank } from "lucide-react";
 import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
+import { SiteFooter } from "@/components/SiteFooter";
+import {
+  APP_STORE_URL,
+  COMPANY,
+  CONTACT_EMAIL,
+  SITE_DESCRIPTION,
+  SITE_NAME,
+  SITE_URL,
+  pageMetadata,
+} from "@/lib/seo";
 
-const APP_STORE_URL = "https://apps.apple.com/us/app/banking-book/id6783594825";
+export const metadata: Metadata = pageMetadata({
+  description: SITE_DESCRIPTION,
+  path: "/",
+});
 // The Android APK on Google Drive — v4.0.0, build 38. Drive's download link
 // rather than its preview page; files this size still stop on Drive's "can't
 // scan for viruses" page with a Download anyway button. Swap for the Google
@@ -44,6 +58,38 @@ const FEATURES = [
   },
 ];
 
+/**
+ * Structured data for search engines: what the app is, where it runs, and who
+ * makes it. Free while there are no paid plans - update `offers` when pricing
+ * launches. No ratings: only add aggregateRating from real, verifiable reviews.
+ */
+const JSON_LD = {
+  "@context": "https://schema.org",
+  "@graph": [
+    {
+      "@type": "SoftwareApplication",
+      name: SITE_NAME,
+      description: SITE_DESCRIPTION,
+      url: SITE_URL,
+      applicationCategory: "FinanceApplication",
+      operatingSystem: "Web, iOS, Android",
+      inLanguage: "en-CA",
+      image: `${SITE_URL}/opengraph-image`,
+      offers: { "@type": "Offer", price: "0", priceCurrency: "CAD" },
+      publisher: { "@id": `${SITE_URL}/#organization` },
+      sameAs: [APP_STORE_URL],
+    },
+    {
+      "@type": "Organization",
+      "@id": `${SITE_URL}/#organization`,
+      name: COMPANY,
+      url: SITE_URL,
+      logo: `${SITE_URL}/logo.png`,
+      email: CONTACT_EMAIL,
+    },
+  ],
+};
+
 export default async function Landing() {
   const supabase = await createClient();
   const {
@@ -64,6 +110,13 @@ export default async function Landing() {
 
   return (
     <div className="flex min-h-screen flex-col">
+      <script
+        type="application/ld+json"
+        // Escape "<" so the payload can never close the script tag early.
+        dangerouslySetInnerHTML={{
+          __html: JSON.stringify(JSON_LD).replace(/</g, "\\u003c"),
+        }}
+      />
       <header className="mx-auto flex w-full max-w-6xl items-center justify-between gap-3 px-4 py-4 sm:px-6 sm:py-5">
         <div className="flex min-w-0 items-center">
           <Image src="/logo.png" alt="BankingBook" width={1200} height={400} priority className="h-9 w-auto sm:h-12" />
@@ -172,7 +225,15 @@ export default async function Landing() {
           </div>
         </section>
 
-        <section className="grid w-full gap-6 pb-24 md:grid-cols-2 lg:grid-cols-4">
+        <section
+          aria-labelledby="features-heading"
+          className="grid w-full gap-6 pb-24 md:grid-cols-2 lg:grid-cols-4"
+        >
+          {/* Keeps the heading order h1 → h2 → h3 for screen readers and
+              search engines without adding a visible title. */}
+          <h2 id="features-heading" className="sr-only">
+            Features
+          </h2>
           {FEATURES.map((f) => (
             <div
               key={f.title}
@@ -188,17 +249,7 @@ export default async function Landing() {
         </section>
       </main>
 
-      <footer className="border-t border-gray-200 py-6 text-sm text-black">
-        <div className="mx-auto flex w-full max-w-6xl items-center justify-between px-6">
-          <p>© {new Date().getFullYear()} RezPoint Inc.</p>
-          <Link
-            href="/privacy-policy"
-            className="font-medium text-gray-600 underline underline-offset-2 hover:text-gray-900"
-          >
-            Privacy Policy
-          </Link>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

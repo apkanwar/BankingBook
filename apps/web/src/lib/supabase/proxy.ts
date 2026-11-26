@@ -3,6 +3,17 @@ import { NextResponse, type NextRequest } from "next/server";
 
 type CookieToSet = { name: string; value: string; options: CookieOptions };
 
+const PUBLIC_PREFIXES = [
+  "/privacy-policy",
+  "/terms",
+  "/delete-account",
+  "/robots.txt",
+  "/sitemap.xml",
+  "/manifest.webmanifest",
+  "/opengraph-image",
+  "/twitter-image",
+];
+
 /**
  * Refreshes the Supabase session on every request and gates the app shell.
  * Runs from the Next 16 `proxy` (formerly middleware) so it can both read
@@ -40,8 +51,11 @@ export async function updateSession(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
   const isAuthRoute = pathname.startsWith("/login") || pathname.startsWith("/auth");
-  // Publicly reachable without an account (landing page + legal pages).
-  const isPublicRoute = pathname === "/" || pathname.startsWith("/privacy-policy");
+  // Publicly reachable without an account: the landing page, legal pages, and
+  // the files crawlers and link previews fetch (robots, sitemap, manifest,
+  // share images). Anything not listed here redirects to /login.
+  const isPublicRoute =
+    pathname === "/" || PUBLIC_PREFIXES.some((p) => pathname.startsWith(p));
 
   // Unauthenticated users hitting the protected app shell → login.
   if (!user && !isAuthRoute && !isPublicRoute) {

@@ -13,6 +13,8 @@ import { Combobox } from "@/components/Combobox";
 import { Toggle } from "@/components/Toggle";
 import { inputClass, iconDelete } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
+import { useConfirm } from "@/components/Confirm";
+import { createClient } from "@/lib/supabase/client";
 import { DateInput } from "@/components/DateInput";
 
 const TABS = ["About", "Settings", "Notifications"] as const;
@@ -111,6 +113,8 @@ export default function Profile() {
               Sign Out
             </button>
           </form>
+
+          <DeleteAccount />
         </>
       )}
 
@@ -122,6 +126,60 @@ export default function Profile() {
       )}
 
       {tab === "Notifications" && <NotificationSettingsCard />}
+    </div>
+  );
+}
+
+/**
+ * Permanent account deletion (also required for the Google Play listing).
+ * Same path as the mobile apps: the `delete_account` RPC removes the
+ * auth.users row, which cascades to every table the user owns. The session is
+ * then dead, so it's cleared locally (no server round-trip for a deleted
+ * user) before leaving for the landing page.
+ */
+function DeleteAccount() {
+  const confirm = useConfirm();
+  const [deleting, setDeleting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  async function handleDelete() {
+    const ok = await confirm({
+      title: "Delete your account?",
+      message:
+        "This permanently deletes your account and all of your data - income, " +
+        "expenses, plans, investments, categories, merchant rules and settings. " +
+        "This cannot be undone.",
+      confirmLabel: "Delete My Account",
+    });
+    if (!ok) return;
+    setDeleting(true);
+    setError(null);
+    const supabase = createClient();
+    const { error: rpcError } = await supabase.rpc("delete_account");
+    if (rpcError) {
+      setDeleting(false);
+      setError("Your account couldn't be deleted. Please try again.");
+      return;
+    }
+    await supabase.auth.signOut({ scope: "local" });
+    window.location.assign("/");
+  }
+
+  return (
+    <div className="space-y-2">
+      <button
+        type="button"
+        onClick={handleDelete}
+        disabled={deleting}
+        className="text-sm font-medium text-red-600 underline-offset-2 hover:underline disabled:opacity-50"
+      >
+        {deleting ? "Deleting…" : "Delete Account"}
+      </button>
+      {error && (
+        <p role="alert" className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
     </div>
   );
 }

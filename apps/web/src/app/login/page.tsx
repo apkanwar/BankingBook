@@ -6,6 +6,7 @@ import { useSearchParams } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 
 const PRIVACY_POLICY_URL = "/privacy-policy";
+const TERMS_URL = "/terms";
 
 export default function LoginPage() {
   return (
@@ -85,6 +86,13 @@ function LoginForm() {
 
       <p className="max-w-sm text-center text-xs leading-5 text-gray-500">
         By signing in, you agree to our{" "}
+        <a
+          href={TERMS_URL}
+          className="font-medium text-gray-700 underline underline-offset-2"
+        >
+          Terms of Service
+        </a>{" "}
+        and{" "}
         <a
           href={PRIVACY_POLICY_URL}
           className="font-medium text-gray-700 underline underline-offset-2"

@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Alert, Platform, Pressable, Text, View } from 'react-native';
+import { Alert, Pressable, Text, View } from 'react-native';
 import { router, Stack } from 'expo-router';
+import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { AVATAR_PRESETS, lockedInSavingsPercent } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
@@ -126,6 +127,11 @@ function YearlySavingsGoal() {
   );
 }
 
+const LEGAL_LINKS = [
+  { label: 'Privacy Policy', url: 'https://www.bankingbook.app/privacy-policy' },
+  { label: 'Terms of Service', url: 'https://www.bankingbook.app/terms' },
+];
+
 export default function Profile() {
   const store = useStore();
   const { nativeBack } = useLayout();
@@ -142,10 +148,6 @@ export default function Profile() {
           AVATAR_MIN,
           Math.min(AVATAR_MAX, pickerWidth / AVATAR_COLUMNS - AVATAR_GAP - 4),
         );
-
-  // Account deletion is required by Apple (guideline 5.1.1(v)); Android/web are
-  // out of scope, so the entry point is gated to iOS.
-  const canDeleteAccount = Platform.OS === 'ios';
 
   async function handleDeleteAccount() {
     setDeleting(true);
@@ -210,15 +212,28 @@ export default function Profile() {
 
           <Button title="Sign Out" variant="danger" onPress={signOut} />
 
-          {canDeleteAccount ? (
-            <Pressable
-              onPress={() => setDeleteOpen(true)}
-              hitSlop={8}
-              className="items-center py-2 active:opacity-60"
-            >
-              <Text className="text-sm font-medium text-red-500">Delete Account</Text>
-            </Pressable>
-          ) : null}
+          {/* Required on every platform: Apple guideline 5.1.1(v) and Google
+              Play's account-deletion policy. */}
+          <Pressable
+            onPress={() => setDeleteOpen(true)}
+            hitSlop={8}
+            className="items-center py-2 active:opacity-60"
+          >
+            <Text className="text-sm font-medium text-red-500">Delete Account</Text>
+          </Pressable>
+
+          <View className="flex-row justify-center gap-5">
+            {LEGAL_LINKS.map((l) => (
+              <Text
+                key={l.url}
+                accessibilityRole="link"
+                onPress={() => void WebBrowser.openBrowserAsync(l.url)}
+                className="text-xs font-medium text-gray-500 underline"
+              >
+                {l.label}
+              </Text>
+            ))}
+          </View>
         </View>
 
         <View className="gap-4">
