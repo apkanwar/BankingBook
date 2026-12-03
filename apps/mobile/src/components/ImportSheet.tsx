@@ -119,6 +119,9 @@ export function ImportSheet({
     }
   }
 
+  /** Reads the clipboard directly. Used only where Apple's Paste button isn't
+   *  available (Android, iOS < 16): on iOS 16+ a direct read like this shows
+   *  the "Allow Paste" prompt every time. */
   async function pasteScreenshot() {
     setError('');
     try {
@@ -130,9 +133,20 @@ export function ImportSheet({
         setStatus('error');
         return;
       }
+      await importPastedImage(img.data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Could not paste that screenshot.');
+      setStatus('error');
+    }
+  }
+
+  /** A pasted image arrives as a base64 data URI, from either paste path. */
+  async function importPastedImage(dataUri: string) {
+    setError('');
+    try {
       // The native text reader takes a file, so park the pasted image in the cache.
       const uri = `${cacheDirectory}paste-${Date.now()}.png`;
-      await writeAsStringAsync(uri, img.data.replace(/^data:image\/\w+;base64,/, ''), {
+      await writeAsStringAsync(uri, dataUri.replace(/^data:image\/\w+;base64,/, ''), {
         encoding: 'base64',
       });
       await importImages([uri]);
@@ -228,7 +242,19 @@ export function ImportSheet({
           <View className="overflow-hidden rounded-xl border border-gray-200">
             <SourceRow icon="images-outline" label="Photos" onPress={pickPhotos} />
             <SourceRow icon="folder-outline" label="Files" onPress={pick} />
-            <SourceRow icon="clipboard-outline" label="Paste Screenshot" onPress={pasteScreenshot} last />
+            {/* On iOS 16+ the paste goes through Apple's own Paste button: a tap
+                on it counts as the user pasting, so iOS never shows the
+                "Allow Paste" prompt that a direct clipboard read triggers. */}
+            {Clipboard.isPasteButtonAvailable ? (
+              <PasteButtonRow onPaste={(dataUri) => void importPastedImage(dataUri)} />
+            ) : (
+              <SourceRow
+                icon="clipboard-outline"
+                label="Paste Screenshot"
+                onPress={pasteScreenshot}
+                last
+              />
+            )}
           </View>
           <Text className="text-center text-xs text-gray-400">
             Screenshots are read on your phone and never uploaded.
@@ -338,6 +364,34 @@ function SourceRow({
       <Text className="flex-1 text-base text-gray-800">{label}</Text>
       <Ionicons name="chevron-forward" size={16} color={colors.gray[300]} />
     </Pressable>
+  );
+}
+
+/**
+ * The last source row on iOS 16+: same look as SourceRow, with Apple's native
+ * Paste button (UIPasteControl) where the chevron would be. Apple fixes its
+ * "Paste" label and icon, so the row's label says what gets pasted. It accepts
+ * images only, so it stays greyed out until a screenshot is on the clipboard.
+ */
+function PasteButtonRow({ onPaste }: { onPaste: (dataUri: string) => void }) {
+  return (
+    <View className="flex-row items-center gap-3 bg-white px-4 py-2.5">
+      <Ionicons name="clipboard-outline" size={20} color={colors.gray[500]} />
+      <Text className="flex-1 text-base text-gray-800">Screenshot on clipboard</Text>
+      <Clipboard.ClipboardPasteButton
+        acceptedContentTypes={['image']}
+        imageOptions={{ format: 'png' }}
+        displayMode="iconAndLabel"
+        cornerStyle="capsule"
+        backgroundColor={colors.brand.DEFAULT}
+        foregroundColor={colors.white}
+        // Without an explicit size the native control doesn't render.
+        style={{ width: 96, height: 34 }}
+        onPress={(data) => {
+          if (data.type === 'image') onPaste(data.data);
+        }}
+      />
+    </View>
   );
 }
 
