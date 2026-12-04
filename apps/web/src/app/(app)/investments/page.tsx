@@ -10,7 +10,9 @@ import {
   monthlyEquivalent,
   recentActivity,
   recurringScheduleLabel,
-  yearActivity,
+  accountBalances,
+  recurringYearTotals,
+  roomAtYearEnd,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
@@ -100,15 +102,17 @@ export default function InvestmentsPage() {
             onMove={() => setModal({ kind: "contribution" })}
             onAdjust={() => setModal({ kind: "unused" })}
           />
-          <RoomCard year={store.year} />
-          <RecurringCard onEdit={(s) => setModal({ kind: "recurring", series: s })} />
-          <ActivityCard
-            fullYear={fullYear}
+          <RoomCard year={store.year} fullYear={fullYear} />
+          <RecurringCard
             year={store.year}
-            onEdit={(t) => setModal({ kind: "contribution", edit: t })}
+            fullYear={fullYear}
+            onEdit={(s) => setModal({ kind: "recurring", series: s })}
           />
+          <ActivityCard onEdit={(t) => setModal({ kind: "contribution", edit: t })} />
         </div>
         <AccountsCard
+          year={store.year}
+          fullYear={fullYear}
           onEdit={(a) => setModal({ kind: "account", edit: a })}
           onContribute={(a) => setModal({ kind: "contribution", defaults: { accountId: a.id } })}
         />
@@ -188,11 +192,11 @@ function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
 
 /* ------------------------------------------------------------------ */
 
-function RoomCard({ year }: { year: number }) {
+function RoomCard({ year, fullYear }: { year: number; fullYear: boolean }) {
   const inv = useInvestments();
   const shown = inv.room.filter((r) => !r.noAccounts);
   return (
-    <Card title={`Contribution Room · ${year}`}>
+    <Card title={fullYear ? `Contribution Room · End of ${year} (Est.)` : `Contribution Room · ${year}`}>
       {shown.length === 0 ? (
         <p className="py-4 text-center text-sm text-gray-500">
           Add a TFSA or FHSA with Add Account above to see how much room you have left - across every account you hold.
@@ -200,7 +204,7 @@ function RoomCard({ year }: { year: number }) {
       ) : (
         <div className="space-y-5">
           {shown.map((r) => (
-            <RoomRow key={r.kind} r={r} />
+            <RoomRow key={r.kind} r={fullYear ? roomAtYearEnd(r) : r} />
           ))}
         </div>
       )}
@@ -271,20 +275,29 @@ function RoomRow({ r }: { r: RoomStatus }) {
 /* ------------------------------------------------------------------ */
 
 function AccountsCard({
+  year,
+  fullYear,
   onEdit,
   onContribute,
 }: {
+  year: number;
+  fullYear: boolean;
   onEdit: (a: InvestmentAccount) => void;
   onContribute: (a: InvestmentAccount) => void;
 }) {
   const inv = useInvestments();
   const confirm = useConfirm();
-  const thisYear = todayKey().slice(0, 4);
-  const balance = (id: string) => inv.balances.find((b) => b.accountId === id);
+  const today = todayKey();
+  // Full Year View: everything dated through December 31st, scheduled included.
+  const asOf = fullYear ? `${year}-12-31` : today;
+  const shownYear = fullYear ? String(year) : today.slice(0, 4);
+  const balances = fullYear ? accountBalances(inv.accounts, inv.txns, asOf) : inv.balances;
+  const balance = (id: string) => balances.find((b) => b.accountId === id);
   const yearIn = (id: string) =>
     inv.txns
-      .filter((t) => t.accountId === id && t.date.startsWith(thisYear) && t.date <= todayKey())
+      .filter((t) => t.accountId === id && t.date.startsWith(shownYear) && t.date <= asOf)
       .reduce((s, t) => s + (t.direction === "contribution" ? t.amount : -t.amount), 0);
+  const yearLabel = fullYear ? `in ${year} (est.)` : "this year";
   const total = inv.accounts.reduce((s, a) => s + (balance(a.id)?.totalContributed ?? 0), 0);
 
   return (
@@ -314,9 +327,9 @@ function AccountsCard({
                           {a.archived && <span className="ml-2 text-xs font-normal text-gray-400">Archived</span>}
                         </div>
                         <div className="truncate text-xs text-gray-400">
-                          {[a.institution, y !== 0 ? `${y > 0 ? "+" : "-"}${formatCAD(Math.abs(y))} this year` : null]
+                          {[a.institution, y !== 0 ? `${y > 0 ? "+" : "-"}${formatCAD(Math.abs(y))} ${yearLabel}` : null]
                             .filter(Boolean)
-                            .join(" · ") || "No activity this year"}
+                            .join(" · ") || `No activity ${fullYear ? `in ${year}` : "this year"}`}
                         </div>
                       </div>
                       <div className="text-right text-sm font-semibold tabular-nums">{formatCAD(net)}</div>
@@ -351,7 +364,7 @@ function AccountsCard({
             </div>
           ))}
           <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-sm">
-            <span className="font-medium">Total Put Away</span>
+            <span className="font-medium">{fullYear ? `Total Put Away by Dec 31 (Est.)` : "Total Put Away"}</span>
             <span className="font-semibold tabular-nums">{formatCAD(total)}</span>
           </div>
           <p className="text-xs text-gray-400">Market growth isn&apos;t tracked.</p>
@@ -363,13 +376,25 @@ function AccountsCard({
 
 /* ------------------------------------------------------------------ */
 
-function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void }) {
+function RecurringCard({
+  year,
+  fullYear,
+  onEdit,
+}: {
+  year: number;
+  fullYear: boolean;
+  onEdit: (s: RecurringContribution) => void;
+}) {
   const inv = useInvestments();
   const thisMonth = todayKey().slice(0, 7);
-  // Current and upcoming series; ones that already ended stay in history.
+  // Full Year View: what each series puts in over the viewed year.
+  const yearTotals = recurringYearTotals(inv.txns, year);
+  // Current and upcoming series (ones that already ended stay in history);
+  // with Full Year View, every series with a date in the year.
   const live = inv.recurring
-    .filter((r) => !r.endMonth || r.endMonth >= thisMonth)
+    .filter((r) => (fullYear ? yearTotals.has(r.id) : !r.endMonth || r.endMonth >= thisMonth))
     .sort((a, b) => a.startMonth.localeCompare(b.startMonth));
+  const yearTotal = live.reduce((s, r) => s + (yearTotals.get(r.id) ?? 0), 0);
   const current = live.filter((r) => r.startMonth <= thisMonth);
   // Non-monthly series count at their monthly average (bi-weekly: 26 a year).
   const monthlyTotal = current.reduce((s, r) => s + monthlyEquivalent(r), 0);
@@ -378,7 +403,9 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
     <Card title="Recurring Contributions">
       {live.length === 0 ? (
         <p className="py-4 text-center text-sm text-gray-400">
-          None yet. Pick a Repeat option when adding a contribution to automate it.
+          {fullYear
+            ? `No recurring contributions in ${year}.`
+            : "None yet. Pick a Repeat option when adding a contribution to automate it."}
         </p>
       ) : (
         <div>
@@ -395,7 +422,10 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
                     }${r.source === "other" ? " · Not From Chequing" : ""}`}
                   </div>
                 </div>
-                <div className="text-sm font-semibold tabular-nums">{formatCAD(r.amount)}</div>
+                <div className="text-right text-sm font-semibold tabular-nums">
+                  {formatCAD(fullYear ? (yearTotals.get(r.id) ?? 0) : r.amount)}
+                  {fullYear && <div className="text-xs font-normal text-gray-400">{formatCAD(r.amount)} each</div>}
+                </div>
                 <button onClick={() => onEdit(r)} className={iconEdit} aria-label="Edit recurring contribution">
                   <Pencil className="h-4 w-4" />
                 </button>
@@ -403,8 +433,10 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
             );
           })}
           <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-sm">
-            <span className="font-medium">{allMonthly ? "Each Month" : "Per Month (Average)"}</span>
-            <span className="font-semibold tabular-nums">{formatCAD(monthlyTotal)}</span>
+            <span className="font-medium">
+              {fullYear ? `Total in ${year} (Est.)` : allMonthly ? "Each Month" : "Per Month (Average)"}
+            </span>
+            <span className="font-semibold tabular-nums">{formatCAD(fullYear ? yearTotal : monthlyTotal)}</span>
           </div>
         </div>
       )}
@@ -414,79 +446,16 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
 
 /* ------------------------------------------------------------------ */
 
-/** Last month's and this month's activity (this month's scheduled rows too),
- *  or with Full Year View, every row in the viewed year grouped by month. */
-function ActivityCard({
-  fullYear,
-  year,
-  onEdit,
-}: {
-  fullYear: boolean;
-  year: number;
-  onEdit: (t: InvestmentTxn) => void;
-}) {
+/** Last month's and this month's activity (this month's scheduled rows too). */
+function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
   const inv = useInvestments();
   const confirm = useConfirm();
   const today = todayKey();
-  const groups = fullYear
-    ? yearActivity(inv.txns, year)
-    : [{ month: null, rows: recentActivity(inv.txns, today), contributed: 0, withdrawn: 0 }];
-  const empty = groups.every((g) => g.rows.length === 0);
-
-  const row = (t: InvestmentTxn) => {
-    const a = inv.accountById(t.accountId);
-    const scheduled = t.date > today;
-    const out = t.direction === "withdrawal";
-    return (
-      <tr key={t.id} className={`border-t border-gray-100 ${scheduled ? "text-gray-400" : ""}`}>
-        <td className="py-2 tabular-nums">
-          {shortDate(t.date)}
-          {scheduled && <div className="text-xs">(scheduled)</div>}
-        </td>
-        <td className="py-2">
-          <div className="truncate">{a?.name ?? "-"}</div>
-          {t.note && <div className="truncate text-xs text-gray-400">{t.note}</div>}
-        </td>
-        <td className={`py-2 text-right font-medium tabular-nums ${out ? "text-red-600" : ""}`}>
-          {out ? "−" : "+"}
-          {formatCAD(t.amount)}
-        </td>
-        <td className="py-2 text-right">
-          {!t.recurringId && (
-            <span className="inline-flex gap-1">
-              <button onClick={() => onEdit(t)} className={iconEdit} aria-label="Edit">
-                <Pencil className="h-4 w-4" />
-              </button>
-              <button
-                onClick={async () => {
-                  if (
-                    await confirm({
-                      title: out ? "Delete withdrawal?" : "Delete contribution?",
-                      message: `${formatCAD(t.amount)} on ${shortDate(t.date)} - ${a?.name ?? "account"}.`,
-                    })
-                  )
-                    inv.deleteTxn(t.id);
-                }}
-                className={iconDelete}
-                aria-label="Delete"
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
-            </span>
-          )}
-        </td>
-      </tr>
-    );
-  };
-
+  const rows = recentActivity(inv.txns, today);
   return (
-    <Card title={fullYear ? `Activity (${year})` : "Activity"}>
-      {empty ? (
-        <p className="py-6 text-center text-sm text-gray-400">
-          {fullYear
-            ? `No contributions or withdrawals in ${year}.`
-            : "No contributions or withdrawals last month or this month."}
-        </p>
+    <Card title="Activity">
+      {rows.length === 0 ? (
+        <p className="py-6 text-center text-sm text-gray-400">No contributions or withdrawals last month or this month.</p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full table-fixed text-sm">
@@ -498,22 +467,53 @@ function ActivityCard({
                 <th className="w-16 pb-2" />
               </tr>
             </thead>
-            {groups.map((g) => (
-              <tbody key={g.month ?? "recent"}>
-                {g.month && (
-                  <tr className="border-t border-gray-200 bg-gray-50">
-                    <td colSpan={2} className="px-2 py-1.5 text-xs font-semibold text-gray-600">
-                      {monthName(g.month)}
+            <tbody>
+              {rows.map((t) => {
+                const a = inv.accountById(t.accountId);
+                const scheduled = t.date > today;
+                const out = t.direction === "withdrawal";
+                return (
+                  <tr key={t.id} className={`border-t border-gray-100 ${scheduled ? "text-gray-400" : ""}`}>
+                    <td className="py-2 tabular-nums">
+                      {shortDate(t.date)}
+                      {scheduled && <div className="text-xs">(scheduled)</div>}
                     </td>
-                    <td colSpan={2} className="px-2 py-1.5 text-right text-xs tabular-nums text-gray-500">
-                      +{formatCAD(g.contributed)}
-                      {g.withdrawn > 0 && <span className="text-red-600"> · −{formatCAD(g.withdrawn)}</span>}
+                    <td className="py-2">
+                      <div className="truncate">{a?.name ?? "-"}</div>
+                      {t.note && <div className="truncate text-xs text-gray-400">{t.note}</div>}
+                    </td>
+                    <td className={`py-2 text-right font-medium tabular-nums ${out ? "text-red-600" : ""}`}>
+                      {out ? "−" : "+"}
+                      {formatCAD(t.amount)}
+                    </td>
+                    <td className="py-2 text-right">
+                      {!t.recurringId && (
+                        <span className="inline-flex gap-1">
+                          <button onClick={() => onEdit(t)} className={iconEdit} aria-label="Edit">
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                          <button
+                            onClick={async () => {
+                              if (
+                                await confirm({
+                                  title: out ? "Delete withdrawal?" : "Delete contribution?",
+                                  message: `${formatCAD(t.amount)} on ${shortDate(t.date)} - ${a?.name ?? "account"}.`,
+                                })
+                              )
+                                inv.deleteTxn(t.id);
+                            }}
+                            className={iconDelete}
+                            aria-label="Delete"
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </span>
+                      )}
                     </td>
                   </tr>
-                )}
-                {g.rows.map(row)}
-              </tbody>
-            ))}
+                );
+              })}
+            </tbody>
           </table>
         </div>
       )}

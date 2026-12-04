@@ -7,7 +7,9 @@ import {
   INVESTMENT_KIND_INFO,
   recentActivity,
   recurringScheduleLabel,
-  yearActivity,
+  accountBalances,
+  recurringYearTotals,
+  roomAtYearEnd,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
@@ -111,16 +113,16 @@ export default function Investments() {
             onMove={() => setSheet({ kind: 'contribution' })}
             onAdjust={() => setSheet({ kind: 'unused' })}
           />
-          <RoomCard year={store.year} />
-          <RecurringCard onEdit={(s) => setSheet({ kind: 'recurring', series: s })} />
-          <ActivityCard
-            fullYear={fullYear}
+          <RoomCard year={store.year} fullYear={fullYear} />
+          <RecurringCard
             year={store.year}
-            onEdit={(t) => setSheet({ kind: 'contribution', edit: t })}
+            fullYear={fullYear}
+            onEdit={(s) => setSheet({ kind: 'recurring', series: s })}
           />
+          <ActivityCard onEdit={(t) => setSheet({ kind: 'contribution', edit: t })} />
         </Column>
         <Column>
-          <AccountsCard onEdit={(a) => setSheet({ kind: 'account', edit: a })} />
+          <AccountsCard year={store.year} fullYear={fullYear} onEdit={(a) => setSheet({ kind: 'account', edit: a })} />
         </Column>
       </Columns>
 
@@ -173,18 +175,18 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: () => void; onAdjust: (
 
 /* ------------------------------------------------------------------ */
 
-function RoomCard({ year }: { year: number }) {
+function RoomCard({ year, fullYear }: { year: number; fullYear: boolean }) {
   const inv = useInvestments();
   const shown = inv.room.filter((r) => !r.noAccounts);
   return (
     <Card>
-      <CardHeader title={`Contribution Room · ${year}`} />
+      <CardHeader title={fullYear ? `Contribution Room · End of ${year} (Est.)` : `Contribution Room · ${year}`} />
       {shown.length === 0 ? (
         <EmptyText>Add a TFSA or FHSA with Add Account above to see your room left across every account.</EmptyText>
       ) : (
         <View className="gap-4">
           {shown.map((r) => (
-            <RoomRow key={r.kind} r={r} />
+            <RoomRow key={r.kind} r={fullYear ? roomAtYearEnd(r) : r} />
           ))}
         </View>
       )}
@@ -253,9 +255,19 @@ function RoomRow({ r }: { r: RoomStatus }) {
 
 /* ------------------------------------------------------------------ */
 
-function AccountsCard({ onEdit }: { onEdit: (a: InvestmentAccount) => void }) {
+function AccountsCard({
+  year,
+  fullYear,
+  onEdit,
+}: {
+  year: number;
+  fullYear: boolean;
+  onEdit: (a: InvestmentAccount) => void;
+}) {
   const inv = useInvestments();
-  const balance = (id: string) => inv.balances.find((b) => b.accountId === id)?.totalContributed ?? 0;
+  // Full Year View: everything dated through December 31st, scheduled included.
+  const balances = fullYear ? accountBalances(inv.accounts, inv.txns, `${year}-12-31`) : inv.balances;
+  const balance = (id: string) => balances.find((b) => b.accountId === id)?.totalContributed ?? 0;
   const total = inv.accounts.reduce((s, a) => s + balance(a.id), 0);
   return (
     <Card>
@@ -295,7 +307,9 @@ function AccountsCard({ onEdit }: { onEdit: (a: InvestmentAccount) => void }) {
             </View>
           ))}
           <View className="flex-row items-center justify-between border-t border-gray-200 pt-3">
-            <Text className="text-sm font-medium text-gray-900">Total Put Away</Text>
+            <Text className="text-sm font-medium text-gray-900">
+              {fullYear ? 'Total Put Away by Dec 31 (Est.)' : 'Total Put Away'}
+            </Text>
             <Text className="text-sm font-semibold text-gray-900">{formatCAD(total)}</Text>
           </View>
           <Text className="mt-1 text-xs text-gray-400">Market growth isn&apos;t tracked.</Text>
@@ -307,16 +321,29 @@ function AccountsCard({ onEdit }: { onEdit: (a: InvestmentAccount) => void }) {
 
 /* ------------------------------------------------------------------ */
 
-function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void }) {
+function RecurringCard({
+  year,
+  fullYear,
+  onEdit,
+}: {
+  year: number;
+  fullYear: boolean;
+  onEdit: (s: RecurringContribution) => void;
+}) {
   const inv = useInvestments();
   const thisMonth = todayKey().slice(0, 7);
+  // Full Year View: what each series puts in over the viewed year.
+  const yearTotals = recurringYearTotals(inv.txns, year);
   const live = inv.recurring
-    .filter((r) => !r.endMonth || r.endMonth >= thisMonth)
+    .filter((r) => (fullYear ? yearTotals.has(r.id) : !r.endMonth || r.endMonth >= thisMonth))
     .sort((a, b) => a.startMonth.localeCompare(b.startMonth));
+  const yearTotal = live.reduce((s, r) => s + (yearTotals.get(r.id) ?? 0), 0);
   return (
     <Card title="Recurring Contributions">
       {live.length === 0 ? (
-        <EmptyText>None yet. Pick a Repeat option when adding a contribution.</EmptyText>
+        <EmptyText>
+          {fullYear ? `No recurring contributions in ${year}.` : 'None yet. Pick a Repeat option when adding a contribution.'}
+        </EmptyText>
       ) : (
         live.map((r) => (
           <Pressable
@@ -335,10 +362,21 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
                 }${r.source === 'other' ? ' · Not From Chequing' : ''}`}
               </Text>
             </View>
-            <Text className="text-sm font-semibold text-gray-900">{formatCAD(r.amount)}</Text>
+            <View className="items-end">
+              <Text className="text-sm font-semibold text-gray-900">
+                {formatCAD(fullYear ? (yearTotals.get(r.id) ?? 0) : r.amount)}
+              </Text>
+              {fullYear ? <Text className="text-xs text-gray-400">{`${formatCAD(r.amount)} each`}</Text> : null}
+            </View>
           </Pressable>
         ))
       )}
+      {fullYear && live.length > 0 ? (
+        <View className="flex-row items-center justify-between border-t border-gray-200 pt-3">
+          <Text className="text-sm font-medium text-gray-900">{`Total in ${year} (Est.)`}</Text>
+          <Text className="text-sm font-semibold text-gray-900">{formatCAD(yearTotal)}</Text>
+        </View>
+      ) : null}
     </Card>
   );
 }
@@ -346,77 +384,45 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
 /* ------------------------------------------------------------------ */
 
 /** Last month's and this month's activity (this month's scheduled rows too). */
-function ActivityCard({
-  fullYear,
-  year,
-  onEdit,
-}: {
-  fullYear: boolean;
-  year: number;
-  onEdit: (t: InvestmentTxn) => void;
-}) {
+function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
   const inv = useInvestments();
   const today = todayKey();
-  // Recent: last month + this month. Full Year: the viewed year by month.
-  const groups = fullYear
-    ? yearActivity(inv.txns, year)
-    : [{ month: null, rows: recentActivity(inv.txns, today), contributed: 0, withdrawn: 0 }];
-  const empty = groups.every((g) => g.rows.length === 0);
-
-  const row = (t: InvestmentTxn) => {
-    const out = t.direction === 'withdrawal';
-    const scheduled = t.date > today;
-    const content = (
-      <View className={`flex-row items-center gap-2 border-t border-gray-100 py-2 ${scheduled ? 'opacity-50' : ''}`}>
-        <Text className="w-14 text-xs text-gray-400">{shortDate(t.date)}</Text>
-        <View className="flex-1">
-          <Text className="text-sm text-gray-800" numberOfLines={1}>
-            {inv.accountById(t.accountId)?.name ?? '-'}
-          </Text>
-          {scheduled || t.note ? (
-            <Text className="text-xs text-gray-400" numberOfLines={1}>
-              {[scheduled ? 'Scheduled' : null, t.note].filter(Boolean).join(' · ')}
-            </Text>
-          ) : null}
-        </View>
-        <Text className={`text-sm font-medium ${out ? 'text-red-600' : 'text-gray-900'}`}>
-          {`${out ? '−' : '+'}${formatCAD(t.amount)}`}
-        </Text>
-      </View>
-    );
-    // Recurring rows are edited from Recurring Contributions.
-    return t.recurringId ? (
-      <View key={t.id}>{content}</View>
-    ) : (
-      <Pressable key={t.id} onPress={() => onEdit(t)} className="active:opacity-70">
-        {content}
-      </Pressable>
-    );
-  };
-
+  const rows = recentActivity(inv.txns, today);
   return (
-    <Card title={fullYear ? `Activity (${year})` : 'Activity'}>
-      {empty ? (
-        <EmptyText>
-          {fullYear
-            ? `No contributions or withdrawals in ${year}.`
-            : 'No contributions or withdrawals last month or this month.'}
-        </EmptyText>
+    <Card title="Activity">
+      {rows.length === 0 ? (
+        <EmptyText>No contributions or withdrawals last month or this month.</EmptyText>
       ) : (
-        groups.map((g) => (
-          <View key={g.month ?? 'recent'}>
-            {g.month ? (
-              <View className="mt-2 flex-row items-center justify-between rounded-md bg-gray-50 px-2 py-1.5">
-                <Text className="text-xs font-semibold text-gray-600">{monthName(g.month)}</Text>
-                <Text className="text-xs text-gray-500">
-                  {`+${formatCAD(g.contributed)}`}
-                  {g.withdrawn > 0 ? <Text className="text-red-600">{` · −${formatCAD(g.withdrawn)}`}</Text> : null}
+        rows.map((t) => {
+          const out = t.direction === 'withdrawal';
+          const scheduled = t.date > today;
+          const content = (
+            <View className={`flex-row items-center gap-2 border-t border-gray-100 py-2 ${scheduled ? 'opacity-50' : ''}`}>
+              <Text className="w-14 text-xs text-gray-400">{shortDate(t.date)}</Text>
+              <View className="flex-1">
+                <Text className="text-sm text-gray-800" numberOfLines={1}>
+                  {inv.accountById(t.accountId)?.name ?? '-'}
                 </Text>
+                {scheduled || t.note ? (
+                  <Text className="text-xs text-gray-400" numberOfLines={1}>
+                    {[scheduled ? 'Scheduled' : null, t.note].filter(Boolean).join(' · ')}
+                  </Text>
+                ) : null}
               </View>
-            ) : null}
-            {g.rows.map(row)}
-          </View>
-        ))
+              <Text className={`text-sm font-medium ${out ? 'text-red-600' : 'text-gray-900'}`}>
+                {`${out ? '−' : '+'}${formatCAD(t.amount)}`}
+              </Text>
+            </View>
+          );
+          // Recurring rows are edited from Recurring Contributions.
+          return t.recurringId ? (
+            <View key={t.id}>{content}</View>
+          ) : (
+            <Pressable key={t.id} onPress={() => onEdit(t)} className="active:opacity-70">
+              {content}
+            </Pressable>
+          );
+        })
       )}
     </Card>
   );

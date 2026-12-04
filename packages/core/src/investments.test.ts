@@ -25,7 +25,8 @@ import {
   tfsaLimitFor,
   tfsaRoom,
   unusedMoney,
-  yearActivity,
+  recurringYearTotals,
+  roomAtYearEnd,
   recentActivity,
   recentActivityLabel,
   recentActivityMonths,
@@ -919,17 +920,25 @@ test("chequing: the old \"Already in Chequing\" amount is ignored", () => {
   assert.equal(o.unused.total, 1000); // only what Banking Book tracked
 });
 
-test("year activity: every row in the year by month, newest first, with totals", () => {
-  const rows = [
-    txn("a", "2025-12-30", 50),
-    txn("a", "2026-01-05", 100),
-    txn("a", "2026-01-20", 200),
-    txn("a", "2026-01-25", 30, "withdrawal"),
-    txn("a", "2026-12-15", 400), // scheduled
-  ];
-  const months = yearActivity(rows, 2026);
-  assert.deepEqual(months.map((m) => m.month), ["2026-12", "2026-01"]);
-  assert.deepEqual(months[1]!.rows.map((r) => r.date), ["2026-01-25", "2026-01-20", "2026-01-05"]);
-  assert.equal(months[1]!.contributed, 300);
-  assert.equal(months[1]!.withdrawn, 30);
+test("recurring year totals: each series' rows in the year, scheduled included", () => {
+  const b: RecurringContribution = {
+    id: "b", accountId: "a", amount: 100, day: 24, startMonth: "2026-11", endMonth: null,
+    source: "other", frequency: "biweekly",
+  };
+  const m: RecurringContribution = {
+    id: "m", accountId: "a", amount: 50, day: 1, startMonth: "2026-01", endMonth: "2026-06", source: "income",
+  };
+  const rows = [...expandRecurring([b, m], "2025-01", "2027-12"), txn("a", "2026-03-01", 999)];
+  const totals = recurringYearTotals(rows, 2026);
+  assert.equal(totals.get("b"), 300); // Nov 24, Dec 8, Dec 22
+  assert.equal(totals.get("m"), 300); // Jan–Jun
+  assert.equal(totals.size, 2);
+});
+
+test("room at year end counts scheduled contributions as made", () => {
+  const r = tfsaRoom(1990, [acct("t", "tfsa")], [txn("t", "2026-03-01", 1000), txn("t", "2026-12-15", 500)], 2026, "2026-11-09");
+  const end = roomAtYearEnd(r);
+  assert.equal(end.contributed, 1500);
+  assert.equal(end.left, r.projectedLeft);
+  assert.equal(end.totalContributed, r.totalContributed + 500);
 });

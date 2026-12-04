@@ -734,6 +734,19 @@ export function fhsaRoom(
   };
 }
 
+/** The room as it will stand on December 31st: scheduled contributions
+ *  (recurring and future-dated) counted as made. The Full Year View. */
+export function roomAtYearEnd(r: RoomStatus): RoomStatus {
+  return {
+    ...r,
+    contributed: round2(r.contributed + r.scheduled),
+    totalContributed: round2(r.totalContributed + r.scheduled),
+    left: r.projectedLeft,
+    overBy: r.projectedOverBy,
+    scheduled: 0,
+  };
+}
+
 /** Room for each registered kind (TFSA, FHSA) for `year`. */
 export function roomStatus(
   birthYear: number | null,
@@ -922,33 +935,15 @@ export function recentActivity(txns: InvestmentTxn[], today: string): Investment
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
-export interface ActivityMonth {
-  /** YYYY-MM */
-  month: string;
-  /** Newest first. */
-  rows: InvestmentTxn[];
-  contributed: number;
-  withdrawn: number;
-}
-
-/** Every row dated in `year` (scheduled ones included), grouped by month,
- *  newest month first; months with no rows are left out. The Activity
- *  card's Full Year View. */
-export function yearActivity(txns: InvestmentTxn[], year: number): ActivityMonth[] {
-  const byMonth = new Map<string, InvestmentTxn[]>();
+/** What each recurring series puts in during `year` (scheduled dates
+ *  included), by series id. The Full Year View's recurring totals. */
+export function recurringYearTotals(txns: InvestmentTxn[], year: number): Map<string, number> {
+  const out = new Map<string, number>();
   for (const t of txns) {
-    if (!t.date.startsWith(`${year}-`)) continue;
-    const mk = t.date.slice(0, 7);
-    byMonth.set(mk, [...(byMonth.get(mk) ?? []), t]);
+    if (!t.recurringId || !t.date.startsWith(`${year}-`)) continue;
+    out.set(t.recurringId, round2((out.get(t.recurringId) ?? 0) + t.amount));
   }
-  return [...byMonth.entries()]
-    .sort(([a], [b]) => b.localeCompare(a))
-    .map(([month, rows]) => ({
-      month,
-      rows: [...rows].sort((a, b) => b.date.localeCompare(a.date)),
-      contributed: sumWhere(rows, (t) => t.direction === "contribution"),
-      withdrawn: sumWhere(rows, (t) => t.direction === "withdrawal"),
-    }));
+  return out;
 }
 
 /* ------------------------------------------------------------------ */
