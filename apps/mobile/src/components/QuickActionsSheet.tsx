@@ -100,7 +100,7 @@ function KindSelect({
     <View>
       <Pressable
         onPress={() => setOpen((o) => !o)}
-        className="flex-row items-center justify-between rounded-lg border border-gray-200 px-3 py-2.5"
+        className="flex-row items-center justify-between rounded-full border border-gray-200 px-4 py-2.5"
       >
         <Text className="text-base text-gray-900">{selected ? selected[1] : 'Select'}</Text>
         <Ionicons name={open ? 'chevron-up' : 'chevron-down'} size={18} color={colors.gray[400]} />

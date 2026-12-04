@@ -69,15 +69,13 @@ export default function Investments() {
       <Text className="text-center text-sm text-gray-500">
         Where your savings go. Money in and out only, no market values.
       </Text>
-      <View className="flex-row items-center gap-3">
-        <View className="flex-1">
-          <Button
-            title="Add Account"
-            variant="secondary"
-            className="border border-brand-200"
-            onPress={() => setSheet({ kind: 'account' })}
-          />
-        </View>
+      <View className="flex-row items-center justify-between gap-3">
+        <Button
+          title="Add Account"
+          variant="secondary"
+          className="border border-brand-200"
+          onPress={() => setSheet({ kind: 'account' })}
+        />
         <View className="flex-row items-center gap-2">
           <Text className="text-sm font-medium text-gray-600">Full Year</Text>
           <Switch

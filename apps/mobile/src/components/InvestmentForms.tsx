@@ -85,7 +85,7 @@ export function SelectBox<T extends string>({
     <View>
       <Pressable
         onPress={() => setOpen((o) => !o)}
-        className="flex-row items-center justify-between rounded-lg border border-gray-200 px-3 py-2.5"
+        className="flex-row items-center justify-between rounded-full border border-gray-200 px-4 py-2.5"
       >
         <Text className={`text-base ${selected ? 'text-gray-900' : 'text-gray-400'}`} numberOfLines={1}>
           {selected ? selected.label : placeholder}
@@ -296,18 +296,13 @@ export function ContributionSheet({
             onChange={setFromChequing}
           />
           {!edit ? (
-            <View className="mb-3 flex-row items-start gap-3 rounded-2xl border border-gray-100 p-3">
-              <View className="flex-1 pt-2.5">
-                <Text className="text-sm font-medium text-gray-900">Repeat</Text>
-              </View>
-              <View className="w-48">
-                <SelectBox
-                  value={frequency}
-                  onChange={setFrequency}
-                  options={[{ value: 'none' as const, label: 'None' }, ...FREQUENCY_OPTIONS]}
-                />
-              </View>
-            </View>
+            <Field label="Repeat">
+              <SelectBox
+                value={frequency}
+                onChange={setFrequency}
+                options={[{ value: 'none' as const, label: 'None' }, ...FREQUENCY_OPTIONS]}
+              />
+            </Field>
           ) : null}
           {repeat ? (
             <Field label="Until (Optional)">
