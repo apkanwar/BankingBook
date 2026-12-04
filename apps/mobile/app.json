@@ -2,7 +2,7 @@
   "expo": {
     "name": "Banking Book",
     "slug": "bankingbook",
-    "version": "4.0.0",
+    "version": "4.0.1",
     "orientation": "default",
     "icon": "./assets/images/appIcon.png",
     "scheme": "bankingbook",
@@ -10,7 +10,6 @@
     "ios": {
       "icon": "./assets/images/appIcon.png",
       "bundleIdentifier": "com.rezpoint.bankingbook",
-      "version": "4.0.1",
       "usesAppleSignIn": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
