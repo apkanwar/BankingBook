@@ -120,12 +120,7 @@ export function RecurringContributionModal({
           </Field>
         )}
         <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-100 p-3">
-          <div>
-            <div className="text-sm font-medium">Subtract from Checking</div>
-            <div className="text-xs text-gray-400">
-              {fromChequing ? "Comes out of chequing." : "Recorded without touching chequing."}
-            </div>
-          </div>
+          <div className="text-sm font-medium">Subtract from Checking</div>
           <Toggle checked={fromChequing} onChange={setFromChequing} label="Subtract from checking" />
         </div>
         <Field label="Until (Optional)">

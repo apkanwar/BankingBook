@@ -133,7 +133,7 @@ function SwitchRow({
   onChange,
 }: {
   label: string;
-  sub: string;
+  sub?: string;
   value: boolean;
   onChange: (v: boolean) => void;
 }) {
@@ -141,21 +141,13 @@ function SwitchRow({
     <View className="mb-3 flex-row items-center gap-3 rounded-2xl border border-gray-100 p-3">
       <View className="flex-1">
         <Text className="text-sm font-medium text-gray-900">{label}</Text>
-        <Text className="text-xs text-gray-400">{sub}</Text>
+        {sub ? <Text className="text-xs text-gray-400">{sub}</Text> : null}
       </View>
       <Switch value={value} onValueChange={onChange} trackColor={{ true: colors.positive, false: colors.gray[200] }} />
     </View>
   );
 }
 
-/** One-line hint under the Repeat picker. */
-const REPEAT_HINT: Record<RecurringFrequency, string> = {
-  biweekly: 'Every 14 days from the first date.',
-  monthly: 'On the same day every month.',
-  quarterly: 'On the same day every 3 months.',
-  semiannual: 'On the same day every 6 months.',
-  yearly: 'On the same date every year.',
-};
 const FREQUENCY_OPTIONS = RECURRING_FREQUENCIES.map((f) => ({ value: f, label: RECURRING_FREQUENCY_INFO[f].label }));
 
 const half = (a: ReactNode, b: ReactNode) => (
@@ -300,17 +292,13 @@ export function ContributionSheet({
         <>
           <SwitchRow
             label="Subtract from Checking"
-            sub={fromChequing ? 'Comes out of chequing.' : 'Recorded without touching chequing, e.g. pre-tax payroll contributions.'}
             value={fromChequing}
             onChange={setFromChequing}
           />
           {!edit ? (
             <View className="mb-3 flex-row items-start gap-3 rounded-2xl border border-gray-100 p-3">
-              <View className="flex-1 pt-2">
+              <View className="flex-1 pt-2.5">
                 <Text className="text-sm font-medium text-gray-900">Repeat</Text>
-                <Text className="text-xs text-gray-400">
-                  {frequency === 'none' ? 'A one-time contribution.' : REPEAT_HINT[frequency]}
-                </Text>
               </View>
               <View className="w-48">
                 <SelectBox
@@ -536,7 +524,6 @@ export function RecurringContributionSheet({
       )}
       <SwitchRow
         label="Subtract from Checking"
-        sub={fromChequing ? 'Comes out of chequing.' : 'Recorded without touching chequing.'}
         value={fromChequing}
         onChange={setFromChequing}
       />

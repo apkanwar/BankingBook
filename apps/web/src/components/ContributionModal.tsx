@@ -24,15 +24,6 @@ const DIRECTIONS = [
   ["withdrawal", "Withdrawal"],
 ] as const;
 
-/** One-line hint under the Repeat picker. */
-const REPEAT_HINT: Record<RecurringFrequency, string> = {
-  biweekly: "Every 14 days from the first date.",
-  monthly: "On the same day every month.",
-  quarterly: "On the same day every 3 months.",
-  semiannual: "On the same day every 6 months.",
-  yearly: "On the same date every year.",
-};
-
 /**
  * Add (or edit) money moved into or out of an account. A contribution can
  * repeat (bi-weekly to yearly), which creates a recurring contribution
@@ -170,26 +161,14 @@ export function ContributionModal({
         {isContribution && (
           <div className="space-y-3 rounded-2xl border border-gray-100 p-3">
             <div className="flex items-center justify-between gap-3">
-              <div>
-                <div className="text-sm font-medium">Subtract from Checking</div>
-                <div className="text-xs text-gray-400">
-                  {fromChequing
-                    ? "Comes out of chequing."
-                    : "Recorded without touching chequing, e.g. pre-tax payroll contributions."}
-                </div>
-              </div>
+              <div className="text-sm font-medium">Subtract from Checking</div>
               <Toggle checked={fromChequing} onChange={setFromChequing} label="Subtract from checking" />
             </div>
             {!edit && (
               <div className="flex items-center justify-between gap-3">
-                <div className="min-w-0">
-                  <label htmlFor="contribution-repeat" className="text-sm font-medium">
-                    Repeat
-                  </label>
-                  <div className="text-xs text-gray-400">
-                    {frequency === "none" ? "A one-time contribution." : REPEAT_HINT[frequency]}
-                  </div>
-                </div>
+                <label htmlFor="contribution-repeat" className="text-sm font-medium">
+                  Repeat
+                </label>
                 <select
                   id="contribution-repeat"
                   className={`${inputClass.replace("w-full", "w-auto")} shrink-0`}
