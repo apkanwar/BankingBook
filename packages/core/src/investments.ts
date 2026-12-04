@@ -215,10 +215,31 @@ export interface InvestmentAccount {
 }
 
 export type InvestmentDirection = "contribution" | "withdrawal";
-/** Where a contribution's money came from. The apps no longer ask: every
- *  contribution is treated as coming out of chequing, and new rows are
- *  saved as "income". The field (and DB column) stay for older rows. */
+/** Where a contribution's money came from. "income": out of chequing (the
+ *  form's Subtract from Checking toggle, on by default) — it counts against
+ *  Unused Money. "other": never touched chequing (e.g. pre-tax payroll
+ *  contributions) — it still uses contribution room but leaves Unused Money
+ *  alone. */
 export type InvestmentSource = "income" | "other";
+
+/** How often a recurring contribution repeats. */
+export const RECURRING_FREQUENCIES = ["biweekly", "monthly", "quarterly", "semiannual", "yearly"] as const;
+export type RecurringFrequency = (typeof RECURRING_FREQUENCIES)[number];
+
+export const RECURRING_FREQUENCY_INFO: Record<
+  RecurringFrequency,
+  { label: string; short: string; months: number | null }
+> = {
+  biweekly: { label: "Bi-weekly (every 2 weeks)", short: "Every 2 weeks", months: null },
+  monthly: { label: "Monthly", short: "Monthly", months: 1 },
+  quarterly: { label: "Quarterly (3 months)", short: "Quarterly", months: 3 },
+  semiannual: { label: "Semi-annually (6 months)", short: "Every 6 months", months: 6 },
+  yearly: { label: "Yearly (12 months)", short: "Yearly", months: 12 },
+};
+
+export function isRecurringFrequency(f: unknown): f is RecurringFrequency {
+  return typeof f === "string" && (RECURRING_FREQUENCIES as readonly string[]).includes(f);
+}
 
 export interface InvestmentTxn {
   id: string;
@@ -237,8 +258,11 @@ export interface RecurringContribution {
   id: string;
   accountId: string;
   amount: number;
-  /** 1–31; clamped to the month's last day. */
+  /** 1–31; clamped to the month's last day. For bi-weekly, the day of the
+   *  first date in startMonth (later dates are every 14 days from it). */
   day: number;
+  /** Missing on older rows: monthly. */
+  frequency?: RecurringFrequency;
   /** YYYY-MM, first month it applies. */
   startMonth: string;
   /** YYYY-MM, last month it applies; null = ongoing. */
@@ -269,14 +293,53 @@ export function dateInMonth(mk: string, day: number): string {
 
 const yearOf = (date: string) => Number(date.slice(0, 4));
 
+const monthIndex = (mk: string) => Number(mk.slice(0, 4)) * 12 + Number(mk.slice(5, 7)) - 1;
+
+/** "2026-11-24" + 14 → "2026-12-08". */
+function addDays(date: string, days: number): string {
+  const [y, m, d] = date.split("-").map(Number);
+  return new Date(Date.UTC(y!, m! - 1, d! + days)).toISOString().slice(0, 10);
+}
+
 /* ------------------------------------------------------------------ */
 /* Recurring contributions                                             */
 /* ------------------------------------------------------------------ */
 
+export const frequencyOf = (s: RecurringContribution): RecurringFrequency =>
+  isRecurringFrequency(s.frequency) ? s.frequency : "monthly";
+
+/** Every date the series falls on in [fromMonth, toMonth] (YYYY-MM, inclusive),
+ *  within its own start and end. */
+export function recurringDates(s: RecurringContribution, fromMonth: string, toMonth: string): string[] {
+  const start = s.startMonth > fromMonth ? s.startMonth : fromMonth;
+  const end = s.endMonth && s.endMonth < toMonth ? s.endMonth : toMonth;
+  if (start > end) return [];
+  const out: string[] = [];
+  const freq = frequencyOf(s);
+  const step = RECURRING_FREQUENCY_INFO[freq].months;
+  if (step == null) {
+    // Every 14 days from the first date.
+    let d = dateInMonth(s.startMonth, s.day);
+    const startDate = `${start}-01`;
+    if (d < startDate) d = addDays(d, Math.ceil(daysBetween(d, startDate) / 14) * 14);
+    for (; d.slice(0, 7) <= end; d = addDays(d, 14)) out.push(d);
+    return out;
+  }
+  const first = monthIndex(s.startMonth);
+  for (let mk = start; mk <= end; mk = nextMonthKey(mk)) {
+    if ((monthIndex(mk) - first) % step === 0) out.push(dateInMonth(mk, s.day));
+  }
+  return out;
+}
+
+const daysBetween = (a: string, b: string) =>
+  Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / 86_400_000);
+
 /**
- * Recurring contributions as dated rows for every month in
+ * Recurring contributions as dated rows for every occurrence in
  * [fromMonth, toMonth] (YYYY-MM, inclusive) that each series covers. Row ids
- * are `${series.id}:${YYYY-MM}`, stable across renders.
+ * are `${series.id}:${YYYY-MM}` (bi-weekly: `${series.id}:${YYYY-MM-DD}`),
+ * stable across renders.
  */
 export function expandRecurring(
   series: RecurringContribution[],
@@ -286,13 +349,12 @@ export function expandRecurring(
   const out: InvestmentTxn[] = [];
   for (const s of series) {
     if (!(s.amount > 0)) continue;
-    const start = s.startMonth > fromMonth ? s.startMonth : fromMonth;
-    const end = s.endMonth && s.endMonth < toMonth ? s.endMonth : toMonth;
-    for (let mk = start; mk <= end; mk = nextMonthKey(mk)) {
+    const biweekly = frequencyOf(s) === "biweekly";
+    for (const date of recurringDates(s, fromMonth, toMonth)) {
       out.push({
-        id: `${s.id}:${mk}`,
+        id: `${s.id}:${biweekly ? date : date.slice(0, 7)}`,
         accountId: s.accountId,
-        date: dateInMonth(mk, s.day),
+        date,
         amount: s.amount,
         direction: "contribution",
         source: s.source,
@@ -303,12 +365,29 @@ export function expandRecurring(
   return out.sort((a, b) => a.date.localeCompare(b.date));
 }
 
+/** The series' first date on or after `monthKey`'s 1st, ignoring its end
+ *  (so a change can keep its rhythm). */
+export function nextOccurrenceFrom(s: RecurringContribution, monthKey: string): string {
+  if (s.startMonth >= monthKey) return dateInMonth(s.startMonth, s.day);
+  const freq = frequencyOf(s);
+  const step = RECURRING_FREQUENCY_INFO[freq].months;
+  if (step == null) {
+    const first = dateInMonth(s.startMonth, s.day);
+    return addDays(first, Math.ceil(daysBetween(first, `${monthKey}-01`) / 14) * 14);
+  }
+  const offset = (monthIndex(monthKey) - monthIndex(s.startMonth)) % step;
+  let mk = monthKey;
+  for (let i = 0; offset !== 0 && i < step - offset; i++) mk = nextMonthKey(mk);
+  return dateInMonth(mk, s.day);
+}
+
 /**
  * Change a recurring contribution from `monthKey` onward: the old series ends
  * the month before (or is replaced outright when it starts in `monthKey` or
  * later), and a new one carries the change. Past months keep the old amount.
- * Returns the series to keep plus the one to insert (null when `patch` stops
- * the series instead).
+ * The new series starts on the old one's next date, so a quarterly or
+ * bi-weekly rhythm is kept. Returns the series to keep plus the one to insert
+ * (null when `patch` stops the series instead).
  */
 export function changeRecurringFrom(
   series: RecurringContribution,
@@ -319,16 +398,44 @@ export function changeRecurringFrom(
   const prev = prevMonthKey(monthKey);
   const keep =
     series.startMonth >= monthKey ? null : { ...series, endMonth: prev };
-  const add = patch
-    ? {
-        ...series,
-        ...patch,
-        id: newId,
-        startMonth: series.startMonth > monthKey ? series.startMonth : monthKey,
-        endMonth: patch.endMonth !== undefined ? patch.endMonth : series.endMonth,
-      }
-    : null;
+  if (!patch) return { keep, add: null };
+  const next = nextOccurrenceFrom(series, monthKey);
+  const keepsRhythm = frequencyOf(series) === "biweekly" && patch.day === undefined;
+  const add: RecurringContribution = {
+    ...series,
+    ...patch,
+    id: newId,
+    startMonth: next.slice(0, 7),
+    day: keepsRhythm ? Number(next.slice(8, 10)) : (patch.day ?? series.day),
+    endMonth: patch.endMonth !== undefined ? patch.endMonth : series.endMonth,
+  };
   return { keep, add };
+}
+
+/** What a series puts in per month on average (bi-weekly: 26 a year). */
+export function monthlyEquivalent(s: RecurringContribution): number {
+  const months = RECURRING_FREQUENCY_INFO[frequencyOf(s)].months;
+  return round2(months == null ? (s.amount * 26) / 12 : s.amount / months);
+}
+
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+const ordinalDay = (n: number) => {
+  const v = n % 100;
+  const suffix = v >= 11 && v <= 13 ? "th" : ({ 1: "st", 2: "nd", 3: "rd" } as Record<number, string>)[n % 10] ?? "th";
+  return `${n}${suffix}`;
+};
+
+/** "15th of Each Month", "15th · Every 3 Months", "Every 2 Weeks from Nov 24". */
+export function recurringScheduleLabel(s: RecurringContribution): string {
+  const freq = frequencyOf(s);
+  if (freq === "biweekly") {
+    const first = dateInMonth(s.startMonth, s.day);
+    return `Every 2 Weeks from ${SHORT_MONTHS[Number(first.slice(5, 7)) - 1]} ${Number(first.slice(8, 10))}`;
+  }
+  if (freq === "monthly") return `${ordinalDay(s.day)} of Each Month`;
+  if (freq === "yearly")
+    return `Yearly on ${SHORT_MONTHS[Number(s.startMonth.slice(5, 7)) - 1]} ${ordinalDay(s.day)}`;
+  return `${ordinalDay(s.day)} · Every ${RECURRING_FREQUENCY_INFO[freq].months} Months`;
 }
 
 export function prevMonthKey(mk: string): string {
@@ -705,9 +812,9 @@ export interface UnusedMoney {
  * Savings the budget recorded but that never reached an account:
  *   Σ (month's actualSavings − contributions + withdrawals)
  * over every month since `trackingStartMonth` (the current one as it stands
- * today, like the Yearly tab). Contributions from
- * Every contribution counts (they all come out of chequing), and a
- * contribution (recurring included) only counts once its date has passed.
+ * today, like the Yearly tab). Contributions marked as not from chequing
+ * (source "other") are left out, and a contribution (recurring included)
+ * only counts once its date has passed.
  */
 export function unusedMoney(input: {
   /** Completed months' savings; months before trackingStartMonth or not
@@ -722,7 +829,9 @@ export function unusedMoney(input: {
   trackingStartMonth: string | null;
 }): UnusedMoney {
   const start = input.trackingStartMonth ?? input.currentMonth;
-  const made = input.txns.filter((t) => t.date <= input.asOf);
+  // Contributions that never touched chequing (source "other") don't count.
+  const txns = input.txns.filter((t) => !(t.direction === "contribution" && t.source === "other"));
+  const made = txns.filter((t) => t.date <= input.asOf);
   const assignedIn = (mk: string) =>
     round2(made.filter((t) => t.direction === "contribution" && t.date.startsWith(mk))
       .reduce((s, t) => s + t.amount, 0));
@@ -747,7 +856,7 @@ export function unusedMoney(input: {
   // This month's contributions, split by kind and by whether
   // their date has come (recurring ones count on their day, like the bank).
   const thisMonth = counting
-    ? input.txns.filter(
+    ? txns.filter(
         (t) => t.direction === "contribution" && t.date.startsWith(input.currentMonth),
       )
     : [];

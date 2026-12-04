@@ -6,12 +6,13 @@ import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
   recentActivity,
+  recurringScheduleLabel,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
   type RoomStatus,
 } from '@bankingbook/core';
-import { colors, formatCAD, ordinal } from '@bankingbook/ui';
+import { colors, formatCAD } from '@bankingbook/ui';
 
 import { Button, Card, Column, Columns, DetailHeader, EmptyText, ProgressBar, Screen } from '@/components/ui';
 import {
@@ -296,7 +297,7 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
   return (
     <Card title="Recurring Contributions">
       {live.length === 0 ? (
-        <EmptyText>None yet. Turn on Repeat Monthly when adding a contribution.</EmptyText>
+        <EmptyText>None yet. Pick a Repeat option when adding a contribution.</EmptyText>
       ) : (
         live.map((r) => (
           <Pressable
@@ -310,9 +311,9 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
                 {inv.accountById(r.accountId)?.name ?? 'Deleted account'}
               </Text>
               <Text className="text-xs text-gray-400" numberOfLines={1}>
-                {`${ordinal(r.day)} of Each Month${r.startMonth > thisMonth ? ` · From ${monthName(r.startMonth)}` : ''}${
+                {`${recurringScheduleLabel(r)}${r.startMonth > thisMonth ? ` · From ${monthName(r.startMonth)}` : ''}${
                   r.endMonth ? ` · Until ${monthName(r.endMonth)}` : ''
-                }`}
+                }${r.source === 'other' ? ' · Not From Chequing' : ''}`}
               </Text>
             </View>
             <Text className="text-sm font-semibold text-gray-900">{formatCAD(r.amount)}</Text>

@@ -6,13 +6,16 @@ import { AlertTriangle, Pencil, Plus, Repeat, Settings2, Trash2 } from "lucide-r
 import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
+  frequencyOf,
+  monthlyEquivalent,
   recentActivity,
+  recurringScheduleLabel,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
   type RoomStatus,
 } from "@bankingbook/core";
-import { formatCAD, ordinal } from "@bankingbook/ui";
+import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { ProgressBar } from "@/components/ProgressBar";
 import { Modal, Field, btnPrimary, btnSecondary, btnGhost, iconEdit, iconDelete } from "@/components/Modal";
@@ -354,14 +357,15 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
   const live = inv.recurring
     .filter((r) => !r.endMonth || r.endMonth >= thisMonth)
     .sort((a, b) => a.startMonth.localeCompare(b.startMonth));
-  const monthlyTotal = live
-    .filter((r) => r.startMonth <= thisMonth)
-    .reduce((s, r) => s + r.amount, 0);
+  const current = live.filter((r) => r.startMonth <= thisMonth);
+  // Non-monthly series count at their monthly average (bi-weekly: 26 a year).
+  const monthlyTotal = current.reduce((s, r) => s + monthlyEquivalent(r), 0);
+  const allMonthly = current.every((r) => frequencyOf(r) === "monthly");
   return (
     <Card title="Recurring Contributions">
       {live.length === 0 ? (
         <p className="py-4 text-center text-sm text-gray-400">
-          None yet. Turn on Repeat Monthly when adding a contribution to automate it.
+          None yet. Pick a Repeat option when adding a contribution to automate it.
         </p>
       ) : (
         <div>
@@ -373,9 +377,9 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-sm font-medium">{a?.name ?? "Deleted account"}</div>
                   <div className="truncate text-xs text-gray-400">
-                    {`${ordinal(r.day)} of Each Month${r.startMonth > thisMonth ? ` · From ${monthName(r.startMonth)}` : ""}${
+                    {`${recurringScheduleLabel(r)}${r.startMonth > thisMonth ? ` · From ${monthName(r.startMonth)}` : ""}${
                       r.endMonth ? ` · Until ${monthName(r.endMonth)}` : ""
-                    }`}
+                    }${r.source === "other" ? " · Not From Chequing" : ""}`}
                   </div>
                 </div>
                 <div className="text-sm font-semibold tabular-nums">{formatCAD(r.amount)}</div>
@@ -386,7 +390,7 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
             );
           })}
           <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-sm">
-            <span className="font-medium">Each Month</span>
+            <span className="font-medium">{allMonthly ? "Each Month" : "Per Month (Average)"}</span>
             <span className="font-semibold tabular-nums">{formatCAD(monthlyTotal)}</span>
           </div>
         </div>

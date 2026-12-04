@@ -108,6 +108,79 @@ test("recurring: a change can set an end month, and a future series moves whole"
   assert.equal(future.add!.startMonth, "2026-09");
 });
 
+test("recurring: quarterly, semi-annual and yearly step from the start month", () => {
+  const base: RecurringContribution = {
+    id: "q", accountId: "a", amount: 300, day: 31, startMonth: "2026-02", endMonth: null, source: "income",
+  };
+  const dates = (frequency: RecurringContribution["frequency"]) =>
+    expandRecurring([{ ...base, frequency }], "2026-01", "2027-03").map((r) => r.date);
+  assert.deepEqual(dates("quarterly"), ["2026-02-28", "2026-05-31", "2026-08-31", "2026-11-30", "2027-02-28"]);
+  assert.deepEqual(dates("semiannual"), ["2026-02-28", "2026-08-31", "2027-02-28"]);
+  assert.deepEqual(dates("yearly"), ["2026-02-28", "2027-02-28"]);
+  // A window starting mid-cycle still lands on the series' months.
+  assert.deepEqual(
+    expandRecurring([{ ...base, frequency: "quarterly" }], "2026-06", "2026-12").map((r) => r.date),
+    ["2026-08-31", "2026-11-30"],
+  );
+  // Missing frequency (older rows) means monthly.
+  assert.equal(expandRecurring([base], "2026-02", "2026-04").length, 3);
+});
+
+test("recurring: bi-weekly runs every 14 days across months and years", () => {
+  const s: RecurringContribution = {
+    id: "b", accountId: "a", amount: 100, day: 24, startMonth: "2026-11", endMonth: "2027-01",
+    source: "income", frequency: "biweekly",
+  };
+  const rows = expandRecurring([s], "2026-01", "2027-12");
+  assert.deepEqual(rows.map((r) => r.date), [
+    "2026-11-24", "2026-12-08", "2026-12-22", "2027-01-05", "2027-01-19",
+  ]);
+  assert.equal(rows[1]!.id, "b:2026-12-08");
+  // A later window keeps the rhythm.
+  assert.deepEqual(expandRecurring([s], "2027-01", "2027-01").map((r) => r.date), ["2027-01-05", "2027-01-19"]);
+});
+
+test("recurring: a change keeps a quarterly or bi-weekly rhythm", () => {
+  const q: RecurringContribution = {
+    id: "q", accountId: "a", amount: 300, day: 15, startMonth: "2026-01", endMonth: null,
+    source: "income", frequency: "quarterly",
+  };
+  const qc = changeRecurringFrom(q, "2026-05", { amount: 400 }, "q2");
+  assert.equal(qc.keep!.endMonth, "2026-04");
+  assert.equal(qc.add!.startMonth, "2026-07");
+  assert.deepEqual(
+    expandRecurring([qc.keep!, qc.add!], "2026-01", "2026-12").map((r) => `${r.date} ${r.amount}`),
+    ["2026-01-15 300", "2026-04-15 300", "2026-07-15 400", "2026-10-15 400"],
+  );
+  const b: RecurringContribution = {
+    id: "b", accountId: "a", amount: 100, day: 24, startMonth: "2026-11", endMonth: null,
+    source: "income", frequency: "biweekly",
+  };
+  const bc = changeRecurringFrom(b, "2027-01", { amount: 150 }, "b2");
+  assert.equal(bc.add!.startMonth, "2027-01");
+  assert.equal(bc.add!.day, 5);
+  assert.deepEqual(
+    expandRecurring([bc.keep!, bc.add!], "2026-11", "2027-01").map((r) => `${r.date} ${r.amount}`),
+    ["2026-11-24 100", "2026-12-08 100", "2026-12-22 100", "2027-01-05 150", "2027-01-19 150"],
+  );
+});
+
+test("contributions not from chequing use room but leave Unused Money alone", () => {
+  const txns = [txn("t", "2026-11-03", 500, "contribution", "other"), txn("t", "2026-11-04", 200)];
+  const u = unusedMoney({
+    months: [],
+    txns,
+    currentMonth: "2026-11",
+    asOf: "2026-11-09",
+    current: { planned: 0, savedSoFar: 1500 },
+    trackingStartMonth: "2026-11",
+  });
+  assert.equal(u.total, 1300);
+  assert.equal(u.current.assigned, 200);
+  const room = tfsaRoom(1990, [acct("t", "tfsa")], txns, 2026, "2026-11-09");
+  assert.equal(room.contributed, 700);
+});
+
 /* ================================================================== */
 /* Account totals                                                      */
 /* ================================================================== */
@@ -463,7 +536,7 @@ test("unused money: the worked example", () => {
   assert.equal(unusedFor(1700, true), -200); // short
 });
 
-test("unused money: every contribution counts, whatever the source; withdrawals add back", () => {
+test("unused money: contributions from chequing count, \"other\" ones don't; withdrawals add back", () => {
   const u = unusedMoney({
     months: [{ month: "2026-09", saved: 1500 }, { month: "2026-10", saved: 1000 }],
     txns: [
@@ -476,9 +549,9 @@ test("unused money: every contribution counts, whatever the source; withdrawals 
     current: { planned: 500, savedSoFar: 700 },
     trackingStartMonth: "2026-09",
   });
-  // September: 1,500 saved − 1,200 − 500 (an old "other" row counts too).
-  assert.equal(u.total, -200 + 1100 + 700); // November's 700 so far counts too
-  assert.deepEqual(u.months.map((m) => m.unused), [-200, 1100]);
+  // September: 1,500 saved − 1,200 (the "other" 500 never left chequing).
+  assert.equal(u.total, 300 + 1100 + 700); // November's 700 so far counts too
+  assert.deepEqual(u.months.map((m) => m.unused), [300, 1100]);
 });
 
 test("unused money: the current month counts as it happens, contributions by date", () => {
@@ -750,8 +823,8 @@ test("this month: next month's contributions aren't planned; withdrawals count o
     current: { planned: 300, savedSoFar: 300 },
     trackingStartMonth: "2026-11",
   });
-  assert.equal(u.current.scheduled, 300); // Nov 20 and Nov 28, not Dec 1
-  assert.equal(u.current.plannedContributions, 300);
+  assert.equal(u.current.scheduled, 50); // Nov 28; not Dec 1, not the "other" Nov 20
+  assert.equal(u.current.plannedContributions, 50);
   assert.equal(u.current.withdrawn, 0); // not made yet
 });
 
@@ -807,15 +880,15 @@ test("live: recurring contributions count on their date", () => {
   assert.equal(on30th.total, before.total - 100);
 });
 
-test("live: manual contributions count once made, whatever the source", () => {
+test("live: manual contributions count once made, unless not from chequing", () => {
   const u = liveChequing("2026-11-09", [
     { ...txn("eq", "2026-11-09", 250), id: "today" },
     { ...txn("eq", "2026-11-25", 300), id: "later" },
     { ...txn("eq", "2026-11-08", 400, "contribution", "other"), id: "gift" },
   ]);
-  assert.equal(u.current.manualMoved, 250 + 400); // today's and the 8th's; not the 25th's
+  assert.equal(u.current.manualMoved, 250); // today's; not the 25th's or the "other" 8th's
   assert.equal(u.current.recurringMoved, 600);
-  assert.equal(u.total, 1500 - 600 - 650);
+  assert.equal(u.total, 1500 - 600 - 250);
 });
 
 test("live: spending more this month lowers Chequing immediately", () => {

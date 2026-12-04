@@ -22,6 +22,7 @@ import {
 import * as Crypto from "expo-crypto";
 import {
   changeRecurringFrom,
+  isRecurringFrequency,
   investmentOverview,
   isInvestmentKind,
   parseContributionLimits,
@@ -138,6 +139,7 @@ const toRecurring = (r: DbInvestmentRecurring): RecurringContribution => ({
   accountId: r.account_id,
   amount: Number(r.amount),
   day: r.day_of_month,
+  frequency: isRecurringFrequency(r.frequency) ? r.frequency : "monthly",
   startMonth: r.start_month.slice(0, 7),
   endMonth: r.end_month ? r.end_month.slice(0, 7) : null,
   source: r.source,
@@ -148,6 +150,7 @@ const fromRecurring = (r: RecurringContribution, userId: string): DbInvestmentRe
   account_id: r.accountId,
   amount: r.amount,
   day_of_month: r.day,
+  frequency: r.frequency ?? "monthly",
   start_month: monthFirst(r.startMonth),
   end_month: r.endMonth ? monthFirst(r.endMonth) : null,
   source: r.source,

@@ -590,6 +590,8 @@ export interface DbInvestmentRecurring {
   account_id: string;
   amount: number;
   day_of_month: number;
+  /** RecurringFrequency; older rows: "monthly". */
+  frequency?: string;
   start_month: string; // YYYY-MM-01
   end_month: string | null;
   source: InvestmentSource;

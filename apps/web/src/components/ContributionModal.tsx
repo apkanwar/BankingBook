@@ -3,10 +3,13 @@
 import { useState } from "react";
 import {
   INVESTMENT_KIND_INFO,
+  RECURRING_FREQUENCIES,
+  RECURRING_FREQUENCY_INFO,
   isRegisteredKind,
   type InvestmentDirection,
   type InvestmentSource,
   type InvestmentTxn,
+  type RecurringFrequency,
 } from "@bankingbook/core";
 import { formatCAD } from "@bankingbook/ui";
 import { Modal, Field, inputClass, btnPrimary, btnGhost } from "./Modal";
@@ -21,9 +24,20 @@ const DIRECTIONS = [
   ["withdrawal", "Withdrawal"],
 ] as const;
 
+/** One-line hint under the Repeat picker. */
+const REPEAT_HINT: Record<RecurringFrequency, string> = {
+  biweekly: "Every 14 days from the first date.",
+  monthly: "On the same day every month.",
+  quarterly: "On the same day every 3 months.",
+  semiannual: "On the same day every 6 months.",
+  yearly: "On the same date every year.",
+};
+
 /**
  * Add (or edit) money moved into or out of an account. A contribution can
- * repeat monthly, which creates a recurring contribution instead of one row.
+ * repeat (bi-weekly to yearly), which creates a recurring contribution
+ * instead of one row, and can skip chequing (e.g. pre-tax payroll
+ * contributions), which keeps it out of Unused Money.
  */
 export function ContributionModal({
   onClose,
@@ -36,14 +50,15 @@ export function ContributionModal({
 }) {
   const inv = useInvestments();
   const open = inv.accounts.filter((a) => !a.archived || a.id === edit?.accountId);
-  const [accountId, setAccountId] = useState(edit?.accountId ?? defaults?.accountId ?? open[0]?.id ?? "");
+  const [accountId, setAccountId] = useState(edit?.accountId ?? defaults?.accountId ?? "");
   const [direction, setDirection] = useState<InvestmentDirection>(edit?.direction ?? "contribution");
   const [amount, setAmount] = useState(
     edit ? String(edit.amount) : defaults?.amount ? String(defaults.amount) : "",
   );
   const [date, setDate] = useState(edit?.date ?? todayKey());
   const [note, setNote] = useState(edit?.note ?? "");
-  const [repeat, setRepeat] = useState(false);
+  const [fromChequing, setFromChequing] = useState(edit ? edit.source !== "other" : true);
+  const [frequency, setFrequency] = useState<RecurringFrequency | "none">("none");
   const [until, setUntil] = useState("");
 
   const account = inv.accountById(accountId);
@@ -52,6 +67,8 @@ export function ContributionModal({
       ? inv.room.find((r) => r.kind === account.kind && r.year === Number(date.slice(0, 4)))
       : undefined;
   const isContribution = direction === "contribution";
+  // Only contributions repeat; a withdrawal is always one row.
+  const repeat = isContribution && frequency !== "none";
   // Room left before this entry: an edited contribution is already counted
   // in the room, so give its old amount back.
   const editedKind = edit ? inv.accountById(edit.accountId)?.kind : undefined;
@@ -62,17 +79,20 @@ export function ContributionModal({
   const roomLeft = room?.left != null ? room.left + alreadyCounted : null;
   const after = roomLeft != null ? roomLeft - (parseFloat(amount) || 0) : null;
 
+  const amt = parseFloat(amount);
+  const valid = !!account && Number.isFinite(amt) && amt > 0 && !!date;
+
   function save() {
-    const amt = parseFloat(amount);
-    if (!account || !amt || amt <= 0 || !date) return;
-    // Every contribution is treated as coming out of chequing.
-    const txnSource: InvestmentSource = "income";
+    if (!valid) return;
+    // Withdrawals always land in chequing; contributions follow the toggle.
+    const txnSource: InvestmentSource = !isContribution || fromChequing ? "income" : "other";
     if (edit) {
       inv.updateTxn(edit.id, { accountId, direction, source: txnSource, amount: amt, date, note: note.trim() || null });
-    } else if (repeat && isContribution) {
+    } else if (repeat) {
       inv.addRecurring({
         accountId,
         amount: amt,
+        frequency,
         day: Number(date.slice(8, 10)) || 1,
         startMonth: date.slice(0, 7),
         endMonth: until && until >= date.slice(0, 7) ? until : null,
@@ -115,6 +135,9 @@ export function ContributionModal({
         <Segmented label="Type" value={direction} onChange={setDirection} options={DIRECTIONS} />
         <Field label="Account">
           <select className={inputClass} value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+            <option value="" disabled>
+              Select an account
+            </option>
             {open.map((a) => (
               <option key={a.id} value={a.id}>
                 {a.name} · {INVESTMENT_KIND_INFO[a.kind].label}
@@ -129,9 +152,9 @@ export function ContributionModal({
               type="number"
               step="0.01"
               min="0"
+              placeholder="$0.00"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
-              autoFocus
             />
           </Field>
           <Field label={repeat ? "First Date" : "Date"}>
@@ -144,15 +167,36 @@ export function ContributionModal({
             {after < 0 && " - this would go over."}
           </p>
         )}
-        {!edit && isContribution && (
+        {isContribution && (
           <div className="space-y-3 rounded-2xl border border-gray-100 p-3">
             <div className="flex items-center justify-between gap-3">
               <div>
-                <div className="text-sm font-medium">Repeat Monthly</div>
-                <div className="text-xs text-gray-400">On the same day every month.</div>
+                <div className="text-sm font-medium">Subtract from Checking</div>
+                <div className="text-xs text-gray-400">
+                  {fromChequing
+                    ? "Comes out of chequing."
+                    : "Recorded without touching chequing, e.g. pre-tax payroll contributions."}
+                </div>
               </div>
-              <Toggle checked={repeat} onChange={setRepeat} label="Repeat monthly" />
+              <Toggle checked={fromChequing} onChange={setFromChequing} label="Subtract from checking" />
             </div>
+            {!edit && (
+              <Field label="Repeat">
+                <select
+                  className={inputClass}
+                  value={frequency}
+                  onChange={(e) => setFrequency(e.target.value as RecurringFrequency | "none")}
+                >
+                  <option value="none">Does not repeat</option>
+                  {RECURRING_FREQUENCIES.map((f) => (
+                    <option key={f} value={f}>
+                      {RECURRING_FREQUENCY_INFO[f].label}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            )}
+            {frequency !== "none" && <p className="text-xs text-gray-400">{REPEAT_HINT[frequency]}</p>}
             {repeat && (
               <Field label="Until (Optional)">
                 <DateInput type="month" value={until} onChange={setUntil} placeholder="Ongoing" clearable />
@@ -174,7 +218,7 @@ export function ContributionModal({
           <button type="button" onClick={onClose} className={btnGhost}>
             Cancel
           </button>
-          <button type="submit" className={btnPrimary}>
+          <button type="submit" className={btnPrimary} disabled={!valid}>
             {edit ? "Save Changes" : repeat ? "Add Recurring" : isContribution ? "Add Contribution" : "Add Withdrawal"}
           </button>
         </div>

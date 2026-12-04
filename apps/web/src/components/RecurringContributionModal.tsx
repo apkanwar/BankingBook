@@ -1,8 +1,16 @@
 "use client";
 
 import { useState } from "react";
-import { INVESTMENT_KIND_INFO, type RecurringContribution } from "@bankingbook/core";
+import {
+  INVESTMENT_KIND_INFO,
+  RECURRING_FREQUENCIES,
+  RECURRING_FREQUENCY_INFO,
+  frequencyOf,
+  type RecurringContribution,
+  type RecurringFrequency,
+} from "@bankingbook/core";
 import { Modal, Field, inputClass, btnPrimary, btnGhost, btnDanger } from "./Modal";
+import { Toggle } from "./Toggle";
 import { useInvestments } from "@/lib/investments";
 import { todayKey } from "@/lib/dates";
 import { DateInput } from "./DateInput";
@@ -32,16 +40,24 @@ export function RecurringContributionModal({
   const [amount, setAmount] = useState(String(series.amount));
   const [day, setDay] = useState(String(series.day));
   const [until, setUntil] = useState(series.endMonth ?? "");
+  const [frequency, setFrequency] = useState<RecurringFrequency>(frequencyOf(series));
+  const [fromChequing, setFromChequing] = useState(series.source !== "other");
+  // A bi-weekly series keeps its 14-day rhythm, so there's no day to pick.
+  const stayingBiweekly = frequency === "biweekly" && frequencyOf(series) === "biweekly";
   const accounts = inv.accounts.filter((a) => !a.archived || a.id === series.accountId);
 
+  const amt = parseFloat(amount);
+  const valid = !!inv.accountById(accountId) && Number.isFinite(amt) && amt > 0;
+
   function save() {
-    const amt = parseFloat(amount);
+    if (!valid) return;
     const d = Math.min(31, Math.max(1, parseInt(day) || 1));
-    if (!amt || amt <= 0) return;
     inv.updateRecurringFrom(series.id, from, {
       accountId,
       amount: amt,
-      day: d,
+      frequency,
+      source: fromChequing ? "income" : "other",
+      ...(stayingBiweekly ? {} : { day: d }),
       endMonth: until && until >= from ? until : null,
     });
     onClose();
@@ -72,11 +88,27 @@ export function RecurringContributionModal({
               type="number"
               step="0.01"
               min="0"
+              placeholder="$0.00"
               value={amount}
               onChange={(e) => setAmount(e.target.value)}
             />
           </Field>
-          <Field label="Day of Month">
+          <Field label="Repeat">
+            <select
+              className={inputClass}
+              value={frequency}
+              onChange={(e) => setFrequency(e.target.value as RecurringFrequency)}
+            >
+              {RECURRING_FREQUENCIES.map((f) => (
+                <option key={f} value={f}>
+                  {RECURRING_FREQUENCY_INFO[f].label}
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
+        {!stayingBiweekly && (
+          <Field label={frequency === "biweekly" ? "First Day (Every 14 Days After)" : "Day of Month"}>
             <input
               className={inputClass}
               type="number"
@@ -86,6 +118,15 @@ export function RecurringContributionModal({
               onChange={(e) => setDay(e.target.value)}
             />
           </Field>
+        )}
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-gray-100 p-3">
+          <div>
+            <div className="text-sm font-medium">Subtract from Checking</div>
+            <div className="text-xs text-gray-400">
+              {fromChequing ? "Comes out of chequing." : "Recorded without touching chequing."}
+            </div>
+          </div>
+          <Toggle checked={fromChequing} onChange={setFromChequing} label="Subtract from checking" />
         </div>
         <Field label="Until (Optional)">
           <DateInput type="month" value={until} onChange={setUntil} placeholder="Ongoing" clearable />
@@ -108,7 +149,7 @@ export function RecurringContributionModal({
             <button type="button" onClick={onClose} className={btnGhost}>
               Cancel
             </button>
-            <button type="submit" className={btnPrimary}>
+            <button type="submit" className={btnPrimary} disabled={!valid}>
               Save
             </button>
           </div>

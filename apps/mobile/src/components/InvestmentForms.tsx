@@ -4,7 +4,10 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   INVESTMENT_KINDS,
   INVESTMENT_KIND_INFO,
+  RECURRING_FREQUENCIES,
+  RECURRING_FREQUENCY_INFO,
   defaultAccountName,
+  frequencyOf,
   isRegisteredKind,
   type InvestmentAccount,
   type InvestmentDirection,
@@ -12,6 +15,7 @@ import {
   type InvestmentSource,
   type InvestmentTxn,
   type RecurringContribution,
+  type RecurringFrequency,
 } from '@bankingbook/core';
 import { colors, formatCAD } from '@bankingbook/ui';
 
@@ -144,6 +148,16 @@ function SwitchRow({
   );
 }
 
+/** One-line hint under the Repeat picker. */
+const REPEAT_HINT: Record<RecurringFrequency, string> = {
+  biweekly: 'Every 14 days from the first date.',
+  monthly: 'On the same day every month.',
+  quarterly: 'On the same day every 3 months.',
+  semiannual: 'On the same day every 6 months.',
+  yearly: 'On the same date every year.',
+};
+const FREQUENCY_OPTIONS = RECURRING_FREQUENCIES.map((f) => ({ value: f, label: RECURRING_FREQUENCY_INFO[f].label }));
+
 const half = (a: ReactNode, b: ReactNode) => (
   <View className="flex-row gap-3">
     <View className="flex-1">{a}</View>
@@ -168,17 +182,20 @@ export function ContributionSheet({
 }) {
   const inv = useInvestments();
   const open = inv.accounts.filter((a) => !a.archived || a.id === edit?.accountId);
-  const [accountId, setAccountId] = useState(edit?.accountId ?? defaults?.accountId ?? open[0]?.id ?? '');
+  const [accountId, setAccountId] = useState(edit?.accountId ?? defaults?.accountId ?? '');
   const [direction, setDirection] = useState<InvestmentDirection>(edit?.direction ?? 'contribution');
   const [amount, setAmount] = useState(
     edit ? String(edit.amount) : defaults?.amount ? String(defaults.amount) : '',
   );
   const [date, setDate] = useState(edit?.date ?? todayKey());
   const [note, setNote] = useState(edit?.note ?? '');
-  const [repeat, setRepeat] = useState(false);
+  const [fromChequing, setFromChequing] = useState(edit ? edit.source !== 'other' : true);
+  const [frequency, setFrequency] = useState<RecurringFrequency | 'none'>('none');
   const [until, setUntil] = useState('');
 
   const isContribution = direction === 'contribution';
+  // Only contributions repeat; a withdrawal is always one row.
+  const repeat = isContribution && frequency !== 'none';
   const account = inv.accountById(accountId);
   const room =
     account && isRegisteredKind(account.kind)
@@ -192,17 +209,20 @@ export function ContributionSheet({
   const roomLeft = room?.left != null ? room.left + alreadyCounted : null;
   const after = roomLeft != null ? roomLeft - (parseFloat(amount) || 0) : null;
 
+  const amt = parseFloat(amount);
+  const valid = !!account && Number.isFinite(amt) && amt > 0 && !!date;
+
   function save() {
-    const amt = parseFloat(amount);
-    if (!account || !amt || amt <= 0 || !date) return;
-    // Every contribution is treated as coming out of chequing.
-    const txnSource: InvestmentSource = 'income';
+    if (!valid) return;
+    // Withdrawals always land in chequing; contributions follow the toggle.
+    const txnSource: InvestmentSource = !isContribution || fromChequing ? 'income' : 'other';
     if (edit) {
       inv.updateTxn(edit.id, { accountId, direction, source: txnSource, amount: amt, date, note: note.trim() || null });
-    } else if (repeat && isContribution) {
+    } else if (repeat) {
       inv.addRecurring({
         accountId,
         amount: amt,
+        frequency,
         day: Number(date.slice(8, 10)) || 1,
         startMonth: date.slice(0, 7),
         endMonth: until && until >= date.slice(0, 7) ? until : null,
@@ -252,6 +272,7 @@ export function ContributionSheet({
         <SelectBox
           value={accountId}
           onChange={setAccountId}
+          placeholder="Select an account"
           options={open.map((a) => ({
             value: a.id,
             label: a.name,
@@ -262,7 +283,7 @@ export function ContributionSheet({
       </Field>
       {half(
         <Field label="Amount">
-          <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
+          <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="$0.00" />
         </Field>,
         <Field label={repeat ? 'First Date' : 'Date'}>
           <DateField value={date} onChange={setDate} />
@@ -275,9 +296,24 @@ export function ContributionSheet({
           }`}
         </Hint>
       ) : null}
-      {!edit && isContribution ? (
+      {isContribution ? (
         <>
-          <SwitchRow label="Repeat Monthly" sub="On the same day every month." value={repeat} onChange={setRepeat} />
+          <SwitchRow
+            label="Subtract from Checking"
+            sub={fromChequing ? 'Comes out of chequing.' : 'Recorded without touching chequing, e.g. pre-tax payroll contributions.'}
+            value={fromChequing}
+            onChange={setFromChequing}
+          />
+          {!edit ? (
+            <Field label="Repeat">
+              <SelectBox
+                value={frequency}
+                onChange={setFrequency}
+                options={[{ value: 'none' as const, label: 'Does not repeat' }, ...FREQUENCY_OPTIONS]}
+              />
+            </Field>
+          ) : null}
+          {frequency !== 'none' ? <Hint>{REPEAT_HINT[frequency]}</Hint> : null}
           {repeat ? (
             <Field label="Until (Optional)">
               <DateField value={until} onChange={setUntil} mode="month" placeholder="Ongoing" clearable />
@@ -294,6 +330,7 @@ export function ContributionSheet({
         <Button
           title={edit ? 'Save Changes' : repeat ? 'Add Recurring' : isContribution ? 'Add Contribution' : 'Add Withdrawal'}
           onPress={save}
+          disabled={!valid}
         />
         {edit ? <Button title="Delete" variant="danger" onPress={remove} /> : null}
       </View>
@@ -431,15 +468,22 @@ export function RecurringContributionSheet({
   const [amount, setAmount] = useState(String(series.amount));
   const [day, setDay] = useState(String(series.day));
   const [until, setUntil] = useState(series.endMonth ?? '');
+  const [frequency, setFrequency] = useState<RecurringFrequency>(frequencyOf(series));
+  const [fromChequing, setFromChequing] = useState(series.source !== 'other');
+  // A bi-weekly series keeps its 14-day rhythm, so there's no day to pick.
+  const stayingBiweekly = frequency === 'biweekly' && frequencyOf(series) === 'biweekly';
   const accounts = inv.accounts.filter((a) => !a.archived || a.id === series.accountId);
+  const amt = parseFloat(amount);
+  const valid = !!inv.accountById(accountId) && Number.isFinite(amt) && amt > 0;
 
   function save() {
-    const amt = parseFloat(amount);
-    if (!amt || amt <= 0) return;
+    if (!valid) return;
     inv.updateRecurringFrom(series.id, from, {
       accountId,
       amount: amt,
-      day: Math.min(31, Math.max(1, parseInt(day) || 1)),
+      frequency,
+      source: fromChequing ? 'income' : 'other',
+      ...(stayingBiweekly ? {} : { day: Math.min(31, Math.max(1, parseInt(day) || 1)) }),
       endMonth: until && until >= from ? until : null,
     });
     onClose();
@@ -466,20 +510,35 @@ export function RecurringContributionSheet({
           }))}
         />
       </Field>
-      {half(
+      <Field label="Repeat">
+        <SelectBox value={frequency} onChange={setFrequency} options={FREQUENCY_OPTIONS} />
+      </Field>
+      {stayingBiweekly ? (
         <Field label="Amount">
-          <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" />
-        </Field>,
-        <Field label="Day of Month">
-          <Input value={day} onChangeText={setDay} keyboardType="number-pad" />
-        </Field>,
+          <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="$0.00" />
+        </Field>
+      ) : (
+        half(
+          <Field label="Amount">
+            <Input value={amount} onChangeText={setAmount} keyboardType="decimal-pad" placeholder="$0.00" />
+          </Field>,
+          <Field label={frequency === 'biweekly' ? 'First Day' : 'Day of Month'}>
+            <Input value={day} onChangeText={setDay} keyboardType="number-pad" />
+          </Field>,
+        )
       )}
+      <SwitchRow
+        label="Subtract from Checking"
+        sub={fromChequing ? 'Comes out of chequing.' : 'Recorded without touching chequing.'}
+        value={fromChequing}
+        onChange={setFromChequing}
+      />
       <Field label="Until (Optional)">
         <DateField value={until} onChange={setUntil} mode="month" placeholder="Ongoing" clearable />
       </Field>
       <Hint>Changes apply from {monthName(from)} onward. Earlier months keep the old amount.</Hint>
       <View className="mt-2 gap-2">
-        <Button title="Save" onPress={save} />
+        <Button title="Save" onPress={save} disabled={!valid} />
         <Button title={`Stop from ${MONTHS[Number(from.slice(5)) - 1]}`} variant="danger" onPress={stop} />
       </View>
     </Sheet>
