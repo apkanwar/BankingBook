@@ -922,6 +922,35 @@ export function recentActivity(txns: InvestmentTxn[], today: string): Investment
     .sort((a, b) => b.date.localeCompare(a.date));
 }
 
+export interface ActivityMonth {
+  /** YYYY-MM */
+  month: string;
+  /** Newest first. */
+  rows: InvestmentTxn[];
+  contributed: number;
+  withdrawn: number;
+}
+
+/** Every row dated in `year` (scheduled ones included), grouped by month,
+ *  newest month first; months with no rows are left out. The Activity
+ *  card's Full Year View. */
+export function yearActivity(txns: InvestmentTxn[], year: number): ActivityMonth[] {
+  const byMonth = new Map<string, InvestmentTxn[]>();
+  for (const t of txns) {
+    if (!t.date.startsWith(`${year}-`)) continue;
+    const mk = t.date.slice(0, 7);
+    byMonth.set(mk, [...(byMonth.get(mk) ?? []), t]);
+  }
+  return [...byMonth.entries()]
+    .sort(([a], [b]) => b.localeCompare(a))
+    .map(([month, rows]) => ({
+      month,
+      rows: [...rows].sort((a, b) => b.date.localeCompare(a.date)),
+      contributed: sumWhere(rows, (t) => t.direction === "contribution"),
+      withdrawn: sumWhere(rows, (t) => t.direction === "withdrawal"),
+    }));
+}
+
 /* ------------------------------------------------------------------ */
 /* Overview: everything the Investments screen shows, in one call      */
 /* ------------------------------------------------------------------ */

@@ -10,6 +10,7 @@ import {
   monthlyEquivalent,
   recentActivity,
   recurringScheduleLabel,
+  yearActivity,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
@@ -27,6 +28,7 @@ import { useInvestments } from "@/lib/investments";
 import { useStore } from "@/lib/store";
 import { todayKey } from "@/lib/dates";
 import { DateInput } from "@/components/DateInput";
+import { Toggle } from "@/components/Toggle";
 
 const MONTHS = [
   "January", "February", "March", "April", "May", "June",
@@ -46,6 +48,7 @@ export default function InvestmentsPage() {
   const store = useStore();
   const inv = useInvestments();
   const [modal, setModal] = useState<ModalState | null>(null);
+  const [fullYear, setFullYear] = useState(false);
   const close = () => setModal(null);
 
   return (
@@ -57,9 +60,15 @@ export default function InvestmentsPage() {
             Where your savings go - TFSA, FHSA and the rest. Money in and out only, no market values.
           </p>
         </div>
-        <button onClick={() => setModal({ kind: "account" })} className={btnSecondary}>
-          Add Account
-        </button>
+        <div className="flex items-center gap-4">
+          <button onClick={() => setModal({ kind: "account" })} className={btnSecondary}>
+            Add Account
+          </button>
+          <div className="flex items-center gap-2 text-sm font-medium text-gray-600">
+            Full Year View
+            <Toggle checked={fullYear} onChange={setFullYear} label="Full year view" />
+          </div>
+        </div>
       </div>
 
       {!inv.loading && !inv.available && (
@@ -88,12 +97,16 @@ export default function InvestmentsPage() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <UnusedMoneyCard
-            onMove={(amount) => setModal({ kind: "contribution", defaults: amount > 0 ? { amount } : undefined })}
+            onMove={() => setModal({ kind: "contribution" })}
             onAdjust={() => setModal({ kind: "unused" })}
           />
           <RoomCard year={store.year} />
           <RecurringCard onEdit={(s) => setModal({ kind: "recurring", series: s })} />
-          <ActivityCard onEdit={(t) => setModal({ kind: "contribution", edit: t })} />
+          <ActivityCard
+            fullYear={fullYear}
+            year={store.year}
+            onEdit={(t) => setModal({ kind: "contribution", edit: t })}
+          />
         </div>
         <AccountsCard
           onEdit={(a) => setModal({ kind: "account", edit: a })}
@@ -113,7 +126,7 @@ export default function InvestmentsPage() {
 
 /* ------------------------------------------------------------------ */
 
-function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => void; onAdjust: () => void }) {
+function UnusedMoneyCard({ onMove, onAdjust }: { onMove: () => void; onAdjust: () => void }) {
   const inv = useInvestments();
   const u = inv.unused;
   const short = u.total < 0;
@@ -131,7 +144,7 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </div>
       <div className="pt-4">
-        <button onClick={() => onMove(u.total)} className={btnPrimary}>
+        <button onClick={() => onMove()} className={btnPrimary}>
           Move to an Account
         </button>
       </div>
@@ -401,16 +414,79 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
 
 /* ------------------------------------------------------------------ */
 
-/** Last month's and this month's activity (this month's scheduled rows too). */
-function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
+/** Last month's and this month's activity (this month's scheduled rows too),
+ *  or with Full Year View, every row in the viewed year grouped by month. */
+function ActivityCard({
+  fullYear,
+  year,
+  onEdit,
+}: {
+  fullYear: boolean;
+  year: number;
+  onEdit: (t: InvestmentTxn) => void;
+}) {
   const inv = useInvestments();
   const confirm = useConfirm();
   const today = todayKey();
-  const rows = recentActivity(inv.txns, today);
+  const groups = fullYear
+    ? yearActivity(inv.txns, year)
+    : [{ month: null, rows: recentActivity(inv.txns, today), contributed: 0, withdrawn: 0 }];
+  const empty = groups.every((g) => g.rows.length === 0);
+
+  const row = (t: InvestmentTxn) => {
+    const a = inv.accountById(t.accountId);
+    const scheduled = t.date > today;
+    const out = t.direction === "withdrawal";
+    return (
+      <tr key={t.id} className={`border-t border-gray-100 ${scheduled ? "text-gray-400" : ""}`}>
+        <td className="py-2 tabular-nums">
+          {shortDate(t.date)}
+          {scheduled && <div className="text-xs">(scheduled)</div>}
+        </td>
+        <td className="py-2">
+          <div className="truncate">{a?.name ?? "-"}</div>
+          {t.note && <div className="truncate text-xs text-gray-400">{t.note}</div>}
+        </td>
+        <td className={`py-2 text-right font-medium tabular-nums ${out ? "text-red-600" : ""}`}>
+          {out ? "−" : "+"}
+          {formatCAD(t.amount)}
+        </td>
+        <td className="py-2 text-right">
+          {!t.recurringId && (
+            <span className="inline-flex gap-1">
+              <button onClick={() => onEdit(t)} className={iconEdit} aria-label="Edit">
+                <Pencil className="h-4 w-4" />
+              </button>
+              <button
+                onClick={async () => {
+                  if (
+                    await confirm({
+                      title: out ? "Delete withdrawal?" : "Delete contribution?",
+                      message: `${formatCAD(t.amount)} on ${shortDate(t.date)} - ${a?.name ?? "account"}.`,
+                    })
+                  )
+                    inv.deleteTxn(t.id);
+                }}
+                className={iconDelete}
+                aria-label="Delete"
+              >
+                <Trash2 className="h-4 w-4" />
+              </button>
+            </span>
+          )}
+        </td>
+      </tr>
+    );
+  };
+
   return (
-    <Card title="Activity">
-      {rows.length === 0 ? (
-        <p className="py-6 text-center text-sm text-gray-400">No contributions or withdrawals last month or this month.</p>
+    <Card title={fullYear ? `Activity (${year})` : "Activity"}>
+      {empty ? (
+        <p className="py-6 text-center text-sm text-gray-400">
+          {fullYear
+            ? `No contributions or withdrawals in ${year}.`
+            : "No contributions or withdrawals last month or this month."}
+        </p>
       ) : (
         <div className="overflow-x-auto">
           <table className="w-full table-fixed text-sm">
@@ -422,53 +498,22 @@ function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
                 <th className="w-16 pb-2" />
               </tr>
             </thead>
-            <tbody>
-              {rows.map((t) => {
-                const a = inv.accountById(t.accountId);
-                const scheduled = t.date > today;
-                const out = t.direction === "withdrawal";
-                return (
-                  <tr key={t.id} className={`border-t border-gray-100 ${scheduled ? "text-gray-400" : ""}`}>
-                    <td className="py-2 tabular-nums">
-                      {shortDate(t.date)}
-                      {scheduled && <div className="text-xs">(scheduled)</div>}
+            {groups.map((g) => (
+              <tbody key={g.month ?? "recent"}>
+                {g.month && (
+                  <tr className="border-t border-gray-200 bg-gray-50">
+                    <td colSpan={2} className="px-2 py-1.5 text-xs font-semibold text-gray-600">
+                      {monthName(g.month)}
                     </td>
-                    <td className="py-2">
-                      <div className="truncate">{a?.name ?? "-"}</div>
-                      {t.note && <div className="truncate text-xs text-gray-400">{t.note}</div>}
-                    </td>
-                    <td className={`py-2 text-right font-medium tabular-nums ${out ? "text-red-600" : ""}`}>
-                      {out ? "−" : "+"}
-                      {formatCAD(t.amount)}
-                    </td>
-                    <td className="py-2 text-right">
-                      {!t.recurringId && (
-                        <span className="inline-flex gap-1">
-                          <button onClick={() => onEdit(t)} className={iconEdit} aria-label="Edit">
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                          <button
-                            onClick={async () => {
-                              if (
-                                await confirm({
-                                  title: out ? "Delete withdrawal?" : "Delete contribution?",
-                                  message: `${formatCAD(t.amount)} on ${shortDate(t.date)} - ${a?.name ?? "account"}.`,
-                                })
-                              )
-                                inv.deleteTxn(t.id);
-                            }}
-                            className={iconDelete}
-                            aria-label="Delete"
-                          >
-                            <Trash2 className="h-4 w-4" />
-                          </button>
-                        </span>
-                      )}
+                    <td colSpan={2} className="px-2 py-1.5 text-right text-xs tabular-nums text-gray-500">
+                      +{formatCAD(g.contributed)}
+                      {g.withdrawn > 0 && <span className="text-red-600"> · −{formatCAD(g.withdrawn)}</span>}
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
+                )}
+                {g.rows.map(row)}
+              </tbody>
+            ))}
           </table>
         </div>
       )}

@@ -25,6 +25,7 @@ import {
   tfsaLimitFor,
   tfsaRoom,
   unusedMoney,
+  yearActivity,
   recentActivity,
   recentActivityLabel,
   recentActivityMonths,
@@ -916,4 +917,19 @@ test("chequing: the old \"Already in Chequing\" amount is ignored", () => {
     fmt: String,
   });
   assert.equal(o.unused.total, 1000); // only what Banking Book tracked
+});
+
+test("year activity: every row in the year by month, newest first, with totals", () => {
+  const rows = [
+    txn("a", "2025-12-30", 50),
+    txn("a", "2026-01-05", 100),
+    txn("a", "2026-01-20", 200),
+    txn("a", "2026-01-25", 30, "withdrawal"),
+    txn("a", "2026-12-15", 400), // scheduled
+  ];
+  const months = yearActivity(rows, 2026);
+  assert.deepEqual(months.map((m) => m.month), ["2026-12", "2026-01"]);
+  assert.deepEqual(months[1]!.rows.map((r) => r.date), ["2026-01-25", "2026-01-20", "2026-01-05"]);
+  assert.equal(months[1]!.contributed, 300);
+  assert.equal(months[1]!.withdrawn, 30);
 });

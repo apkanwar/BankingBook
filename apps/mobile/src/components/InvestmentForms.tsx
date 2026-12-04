@@ -305,15 +305,22 @@ export function ContributionSheet({
             onChange={setFromChequing}
           />
           {!edit ? (
-            <Field label="Repeat">
-              <SelectBox
-                value={frequency}
-                onChange={setFrequency}
-                options={[{ value: 'none' as const, label: 'Does not repeat' }, ...FREQUENCY_OPTIONS]}
-              />
-            </Field>
+            <View className="mb-3 flex-row items-start gap-3 rounded-2xl border border-gray-100 p-3">
+              <View className="flex-1 pt-2">
+                <Text className="text-sm font-medium text-gray-900">Repeat</Text>
+                <Text className="text-xs text-gray-400">
+                  {frequency === 'none' ? 'A one-time contribution.' : REPEAT_HINT[frequency]}
+                </Text>
+              </View>
+              <View className="w-48">
+                <SelectBox
+                  value={frequency}
+                  onChange={setFrequency}
+                  options={[{ value: 'none' as const, label: 'None' }, ...FREQUENCY_OPTIONS]}
+                />
+              </View>
+            </View>
           ) : null}
-          {frequency !== 'none' ? <Hint>{REPEAT_HINT[frequency]}</Hint> : null}
           {repeat ? (
             <Field label="Until (Optional)">
               <DateField value={until} onChange={setUntil} mode="month" placeholder="Ongoing" clearable />

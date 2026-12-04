@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { Pressable, RefreshControl, Switch, Text, View } from 'react-native';
 import { router, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -7,6 +7,7 @@ import {
   INVESTMENT_KIND_INFO,
   recentActivity,
   recurringScheduleLabel,
+  yearActivity,
   type InvestmentAccount,
   type InvestmentTxn,
   type RecurringContribution,
@@ -44,6 +45,7 @@ export default function Investments() {
   const inv = useInvestments();
   const [sheet, setSheet] = useState<SheetState | null>(null);
   const [refreshing, setRefreshing] = useState(false);
+  const [fullYear, setFullYear] = useState(false);
   const close = () => setSheet(null);
 
   return (
@@ -65,12 +67,25 @@ export default function Investments() {
       <Text className="text-center text-sm text-gray-500">
         Where your savings go. Money in and out only, no market values.
       </Text>
-      <Button
-        title="Add Account"
-        variant="secondary"
-        className="border border-brand-200"
-        onPress={() => setSheet({ kind: 'account' })}
-      />
+      <View className="flex-row items-center gap-3">
+        <View className="flex-1">
+          <Button
+            title="Add Account"
+            variant="secondary"
+            className="border border-brand-200"
+            onPress={() => setSheet({ kind: 'account' })}
+          />
+        </View>
+        <View className="flex-row items-center gap-2">
+          <Text className="text-sm font-medium text-gray-600">Full Year</Text>
+          <Switch
+            value={fullYear}
+            onValueChange={setFullYear}
+            trackColor={{ true: colors.positive, false: colors.gray[200] }}
+            accessibilityLabel="Full year view"
+          />
+        </View>
+      </View>
 
       {!inv.loading && !inv.available ? (
         <View className="rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -93,12 +108,16 @@ export default function Investments() {
       <Columns>
         <Column>
           <UnusedMoneyCard
-            onMove={(amount) => setSheet({ kind: 'contribution', defaults: amount > 0 ? { amount } : undefined })}
+            onMove={() => setSheet({ kind: 'contribution' })}
             onAdjust={() => setSheet({ kind: 'unused' })}
           />
           <RoomCard year={store.year} />
           <RecurringCard onEdit={(s) => setSheet({ kind: 'recurring', series: s })} />
-          <ActivityCard onEdit={(t) => setSheet({ kind: 'contribution', edit: t })} />
+          <ActivityCard
+            fullYear={fullYear}
+            year={store.year}
+            onEdit={(t) => setSheet({ kind: 'contribution', edit: t })}
+          />
         </Column>
         <Column>
           <AccountsCard onEdit={(a) => setSheet({ kind: 'account', edit: a })} />
@@ -135,7 +154,7 @@ function CardHeader({ title, action }: { title: string; action?: { label: string
 
 /* ------------------------------------------------------------------ */
 
-function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => void; onAdjust: () => void }) {
+function UnusedMoneyCard({ onMove, onAdjust }: { onMove: () => void; onAdjust: () => void }) {
   const inv = useInvestments();
   const u = inv.unused;
   const short = u.total < 0;
@@ -146,7 +165,7 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: (amount: number) => voi
         {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
       </Text>
       <View className="pt-3">
-        <Button title="Move to an Account" onPress={() => onMove(u.total)} />
+        <Button title="Move to an Account" onPress={() => onMove()} />
       </View>
     </Card>
   );
@@ -327,45 +346,77 @@ function RecurringCard({ onEdit }: { onEdit: (s: RecurringContribution) => void 
 /* ------------------------------------------------------------------ */
 
 /** Last month's and this month's activity (this month's scheduled rows too). */
-function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
+function ActivityCard({
+  fullYear,
+  year,
+  onEdit,
+}: {
+  fullYear: boolean;
+  year: number;
+  onEdit: (t: InvestmentTxn) => void;
+}) {
   const inv = useInvestments();
   const today = todayKey();
-  const rows = recentActivity(inv.txns, today);
+  // Recent: last month + this month. Full Year: the viewed year by month.
+  const groups = fullYear
+    ? yearActivity(inv.txns, year)
+    : [{ month: null, rows: recentActivity(inv.txns, today), contributed: 0, withdrawn: 0 }];
+  const empty = groups.every((g) => g.rows.length === 0);
+
+  const row = (t: InvestmentTxn) => {
+    const out = t.direction === 'withdrawal';
+    const scheduled = t.date > today;
+    const content = (
+      <View className={`flex-row items-center gap-2 border-t border-gray-100 py-2 ${scheduled ? 'opacity-50' : ''}`}>
+        <Text className="w-14 text-xs text-gray-400">{shortDate(t.date)}</Text>
+        <View className="flex-1">
+          <Text className="text-sm text-gray-800" numberOfLines={1}>
+            {inv.accountById(t.accountId)?.name ?? '-'}
+          </Text>
+          {scheduled || t.note ? (
+            <Text className="text-xs text-gray-400" numberOfLines={1}>
+              {[scheduled ? 'Scheduled' : null, t.note].filter(Boolean).join(' · ')}
+            </Text>
+          ) : null}
+        </View>
+        <Text className={`text-sm font-medium ${out ? 'text-red-600' : 'text-gray-900'}`}>
+          {`${out ? '−' : '+'}${formatCAD(t.amount)}`}
+        </Text>
+      </View>
+    );
+    // Recurring rows are edited from Recurring Contributions.
+    return t.recurringId ? (
+      <View key={t.id}>{content}</View>
+    ) : (
+      <Pressable key={t.id} onPress={() => onEdit(t)} className="active:opacity-70">
+        {content}
+      </Pressable>
+    );
+  };
+
   return (
-    <Card title="Activity">
-      {rows.length === 0 ? (
-        <EmptyText>No contributions or withdrawals last month or this month.</EmptyText>
+    <Card title={fullYear ? `Activity (${year})` : 'Activity'}>
+      {empty ? (
+        <EmptyText>
+          {fullYear
+            ? `No contributions or withdrawals in ${year}.`
+            : 'No contributions or withdrawals last month or this month.'}
+        </EmptyText>
       ) : (
-        rows.map((t) => {
-          const out = t.direction === 'withdrawal';
-          const scheduled = t.date > today;
-          const content = (
-            <View className={`flex-row items-center gap-2 border-t border-gray-100 py-2 ${scheduled ? 'opacity-50' : ''}`}>
-              <Text className="w-14 text-xs text-gray-400">{shortDate(t.date)}</Text>
-              <View className="flex-1">
-                <Text className="text-sm text-gray-800" numberOfLines={1}>
-                  {inv.accountById(t.accountId)?.name ?? '-'}
+        groups.map((g) => (
+          <View key={g.month ?? 'recent'}>
+            {g.month ? (
+              <View className="mt-2 flex-row items-center justify-between rounded-md bg-gray-50 px-2 py-1.5">
+                <Text className="text-xs font-semibold text-gray-600">{monthName(g.month)}</Text>
+                <Text className="text-xs text-gray-500">
+                  {`+${formatCAD(g.contributed)}`}
+                  {g.withdrawn > 0 ? <Text className="text-red-600">{` · −${formatCAD(g.withdrawn)}`}</Text> : null}
                 </Text>
-                {scheduled || t.note ? (
-                  <Text className="text-xs text-gray-400" numberOfLines={1}>
-                    {[scheduled ? 'Scheduled' : null, t.note].filter(Boolean).join(' · ')}
-                  </Text>
-                ) : null}
               </View>
-              <Text className={`text-sm font-medium ${out ? 'text-red-600' : 'text-gray-900'}`}>
-                {`${out ? '−' : '+'}${formatCAD(t.amount)}`}
-              </Text>
-            </View>
-          );
-          // Recurring rows are edited from Recurring Contributions.
-          return t.recurringId ? (
-            <View key={t.id}>{content}</View>
-          ) : (
-            <Pressable key={t.id} onPress={() => onEdit(t)} className="active:opacity-70">
-              {content}
-            </Pressable>
-          );
-        })
+            ) : null}
+            {g.rows.map(row)}
+          </View>
+        ))
       )}
     </Card>
   );

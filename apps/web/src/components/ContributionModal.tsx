@@ -181,22 +181,30 @@ export function ContributionModal({
               <Toggle checked={fromChequing} onChange={setFromChequing} label="Subtract from checking" />
             </div>
             {!edit && (
-              <Field label="Repeat">
+              <div className="flex items-center justify-between gap-3">
+                <div className="min-w-0">
+                  <label htmlFor="contribution-repeat" className="text-sm font-medium">
+                    Repeat
+                  </label>
+                  <div className="text-xs text-gray-400">
+                    {frequency === "none" ? "A one-time contribution." : REPEAT_HINT[frequency]}
+                  </div>
+                </div>
                 <select
-                  className={inputClass}
+                  id="contribution-repeat"
+                  className={`${inputClass.replace("w-full", "w-auto")} shrink-0`}
                   value={frequency}
                   onChange={(e) => setFrequency(e.target.value as RecurringFrequency | "none")}
                 >
-                  <option value="none">Does not repeat</option>
+                  <option value="none">None</option>
                   {RECURRING_FREQUENCIES.map((f) => (
                     <option key={f} value={f}>
                       {RECURRING_FREQUENCY_INFO[f].label}
                     </option>
                   ))}
                 </select>
-              </Field>
+              </div>
             )}
-            {frequency !== "none" && <p className="text-xs text-gray-400">{REPEAT_HINT[frequency]}</p>}
             {repeat && (
               <Field label="Until (Optional)">
                 <DateInput type="month" value={until} onChange={setUntil} placeholder="Ongoing" clearable />
