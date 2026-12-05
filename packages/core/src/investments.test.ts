@@ -406,12 +406,10 @@ test("FHSA: once the lifetime limit is used there's no room left", () => {
 
 test("settings parse defensively", () => {
   assert.deepEqual(parseInvestmentSettings(null), DEFAULT_INVESTMENT_SETTINGS);
-  assert.deepEqual(parseInvestmentSettings({ cashAdjustment: "250", trackingStartMonth: "2026-03" }), {
+  assert.deepEqual(parseInvestmentSettings({ openingBalance: "250", trackingStartMonth: "2026-03" }), {
     trackingStartMonth: "2026-03",
-    openingBalance: 250, // the old "Already in Chequing" amount carries over
+    openingBalance: 250,
   });
-  // A saved opening balance wins over the old amount, even when it's 0.
-  assert.equal(parseInvestmentSettings({ cashAdjustment: 250, openingBalance: 0 }).openingBalance, 0);
   assert.equal(parseInvestmentSettings({ trackingStartMonth: "March" }).trackingStartMonth, null);
 });
 
@@ -421,9 +419,8 @@ test("settings: keys from older versions (birth year, residency, RRSP) are ignor
     residentSince: 2015,
     rrspEarnedIncome: { "2025": 80000 },
     rrspDeductionLimit: { year: 2025, amount: 12000 },
-    cashAdjustment: 10,
   });
-  assert.deepEqual(s, { trackingStartMonth: null, openingBalance: 10 });
+  assert.deepEqual(s, { trackingStartMonth: null, openingBalance: 0 });
 });
 
 /* ================================================================== */
@@ -906,22 +903,6 @@ test("live: a withdrawal this month adds back on its date", () => {
   const w = [{ ...txn("eq", "2026-11-03", 75, "withdrawal"), id: "w" }];
   assert.equal(liveChequing("2026-11-01", w).total, 1500);
   assert.equal(liveChequing("2026-11-09", w).total, 1500 - 600 + 75);
-});
-
-test("chequing: the old \"Already in Chequing\" amount carries over as the opening balance", () => {
-  const o = investmentOverview({
-    accounts: [],
-    txns: [],
-    recurring: [],
-    settings: parseInvestmentSettings({ trackingStartMonth: "2026-11", cashAdjustment: 14532.15 }),
-    birthday: null,
-    year: 2026,
-    today: "2026-11-09",
-    monthSavings: () => ({ planned: 0, actual: 1000 }),
-    fmt: String,
-  });
-  assert.equal(o.unused.total, 15532.15);
-  assert.equal(o.unused.savedWithApp, 1000); // what Banking Book tracked
 });
 
 test("recurring year totals: each series' rows in the year, scheduled included", () => {

@@ -512,9 +512,7 @@ const num = (v: unknown): number | null => {
 };
 
 /** Validate the profile's jsonb; anything malformed falls back to defaults
- *  and keys from older versions (RRSP, birth year, residency) are ignored.
- *  The old "Already in Chequing" amount (cashAdjustment) becomes the
- *  opening balance until one is saved; saving drops the old key. */
+ *  and keys from older versions are ignored. */
 export function parseInvestmentSettings(raw: unknown): InvestmentSettings {
   if (!raw || typeof raw !== "object") return { ...DEFAULT_INVESTMENT_SETTINGS };
   const r = raw as Record<string, unknown>;
@@ -523,7 +521,7 @@ export function parseInvestmentSettings(raw: unknown): InvestmentSettings {
     : null;
   return {
     trackingStartMonth: start,
-    openingBalance: num(r.openingBalance) ?? num(r.cashAdjustment) ?? 0,
+    openingBalance: num(r.openingBalance) ?? 0,
   };
 }
 
