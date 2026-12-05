@@ -345,7 +345,7 @@ export interface Store {
   /** A month's (YYYY-MM) budget savings: the target (savings % × income) and
    *  what it actually saved (see monthSummary). Investments compares these
    *  with what was moved into accounts. */
-  monthSavings: (mk: string) => { planned: number; actual: number; actualToDate: number };
+  monthSavings: (mk: string) => { planned: number; actual: number };
   /** Recurring contributions from chequing dated in a month (YYYY-MM): set
    *  aside on top of the savings target, so Spendable Left excludes them. */
   investmentsFor: (mk: string) => number;
@@ -877,16 +877,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         savingsPercent: pct,
         investments: investmentsFor(mk),
       });
-      // This month so far: income counts from the 1st, expenses on their dates.
-      const today = todayKey();
-      const spentToDate = expenseRowsForMonth(mk)
-        .filter((r) => r.date <= today)
-        .reduce((sum, r) => sum + r.amount, 0);
-      return {
-        planned: s.setAside,
-        actual: s.actualSavings,
-        actualToDate: round2(inc - spentToDate),
-      };
+      return { planned: s.setAside, actual: s.actualSavings };
     };
 
     /* ---- learned categories: description → most-used category ---- */

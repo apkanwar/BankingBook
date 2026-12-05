@@ -1060,10 +1060,10 @@ export function investmentOverview(input: {
   /** Today, YYYY-MM-DD. */
   today: string;
   /** The budget's savings for a month (YYYY-MM): `planned` is what it sets
-   *  aside (target + recurring investments), `actual` income − expenses,
-   *  `actualToDate` the same counting only expenses dated up to today
-   *  (income counts from the 1st). */
-  monthSavings: (mk: string) => { planned: number; actual: number; actualToDate?: number };
+   *  aside (target + recurring investments), `actual` income − expenses
+   *  (this month: all of its income and all of its expenses, even ones not
+   *  yet due, so Chequing shows what's left once the month's bills are paid). */
+  monthSavings: (mk: string) => { planned: number; actual: number };
   fmt: (n: number) => string;
   /** CRA limits (from the contribution_limits table); defaults if omitted. */
   limits?: ContributionLimits;
@@ -1101,7 +1101,7 @@ export function investmentOverview(input: {
       txns,
       currentMonth,
       asOf: input.today,
-      current: { planned: now.planned, savedSoFar: now.actualToDate ?? now.actual },
+      current: { planned: now.planned, savedSoFar: now.actual },
       trackingStartMonth: start,
       openingBalance: input.settings.openingBalance,
     }),

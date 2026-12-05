@@ -980,7 +980,7 @@ test("recurring from chequing: the month's recurring contributions, Not From Che
   assert.equal(recurringFromChequingIn(series, "2026-12"), 700);
 });
 
-test("chequing this month counts income from the 1st and expenses only once they're dated", () => {
+test("chequing this month takes off all of its expenses, even ones not yet due", () => {
   const o = investmentOverview({
     accounts: [],
     txns: [txn("a", "2026-12-05", 600)],
@@ -989,8 +989,8 @@ test("chequing this month counts income from the 1st and expenses only once they
     birthday: null,
     year: 2026,
     today: "2026-12-05",
-    monthSavings: () => ({ planned: 700, actual: 3070.58, actualToDate: 7000 }),
+    monthSavings: () => ({ planned: 700, actual: 3070.58 }),
     fmt: String,
   });
-  assert.equal(o.unused.total, 6400);
+  assert.equal(o.unused.total, 2470.58);
 });
