@@ -836,6 +836,38 @@ export interface UnusedMoney {
  * (source "other") are left out, and a contribution (recurring included)
  * only counts once its date has passed.
  */
+/**
+ * Chequing as it should stand on December 31st of `year`: the balance
+ * before the start date, plus each month from the start through December of
+ * what the budget saved (completed months: actual; this month and later: the
+ * month's savings target), less contributions from chequing dated in the
+ * month, plus withdrawals. Contributions marked as not from chequing
+ * (source "other") are left out. The Full Year View's Chequing figure.
+ */
+export function unusedAtYearEnd(input: {
+  txns: InvestmentTxn[];
+  /** YYYY-MM of the real current month. */
+  currentMonth: string;
+  year: number;
+  trackingStartMonth: string | null;
+  openingBalance?: number;
+  monthSavings: (mk: string) => { planned: number; actual: number };
+}): number {
+  const start = input.trackingStartMonth ?? input.currentMonth;
+  const end = `${input.year}-12`;
+  let total = input.openingBalance ?? 0;
+  for (let mk = start; mk <= end; mk = nextMonthKey(mk)) {
+    const m = input.monthSavings(mk);
+    total += mk < input.currentMonth ? m.actual : m.planned;
+    for (const t of input.txns) {
+      if (!t.date.startsWith(mk)) continue;
+      if (t.direction === "withdrawal") total += t.amount;
+      else if (t.source !== "other") total -= t.amount;
+    }
+  }
+  return round2(total);
+}
+
 export function unusedMoney(input: {
   /** Completed months' savings; months before trackingStartMonth or not
    *  before currentMonth are ignored. */
@@ -977,6 +1009,8 @@ export interface InvestmentOverview {
   /** Room for the viewed year. */
   room: RoomStatus[];
   unused: UnusedMoney;
+  /** Chequing estimated for December 31st of the viewed year. */
+  unusedYearEnd: number;
   /** Over-contribution warnings for the real current year. */
   alerts: InvestmentAlert[];
 }
@@ -1062,6 +1096,14 @@ export function investmentOverview(input: {
       current: { planned: now.planned, savedSoFar: now.actual },
       trackingStartMonth: start,
       openingBalance: input.settings.openingBalance,
+    }),
+    unusedYearEnd: unusedAtYearEnd({
+      txns,
+      currentMonth,
+      year: input.year,
+      trackingStartMonth: start,
+      openingBalance: input.settings.openingBalance,
+      monthSavings: input.monthSavings,
     }),
     alerts: roomAlerts(currentRoom, input.fmt),
   };

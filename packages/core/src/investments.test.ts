@@ -25,6 +25,7 @@ import {
   tfsaLimitFor,
   tfsaRoom,
   unusedMoney,
+  unusedAtYearEnd,
   recurringYearTotals,
   roomAtYearEnd,
   recentActivity,
@@ -960,4 +961,28 @@ test("chequing: the balance before the start date adds to the total", () => {
   assert.equal(o.unused.savedWithApp, 1000);
   assert.equal(parseInvestmentSettings({ openingBalance: "2500.50" }).openingBalance, 2500.5);
   assert.equal(parseInvestmentSettings({}).openingBalance, 0);
+});
+
+test("chequing at year end: actual months, then targets, less contributions through December", () => {
+  const savings: Record<string, { planned: number; actual: number }> = {
+    "2026-10": { planned: 800, actual: 700 },
+    "2026-11": { planned: 1000, actual: 300 },
+    "2026-12": { planned: 1000, actual: 0 },
+  };
+  const end = unusedAtYearEnd({
+    txns: [
+      txn("a", "2026-10-15", 200),
+      txn("a", "2026-12-10", 400),
+      txn("a", "2026-12-12", 999, "contribution", "other"), // never left chequing
+      txn("a", "2026-11-20", 50, "withdrawal"),
+      txn("a", "2027-01-05", 500), // next year
+    ],
+    currentMonth: "2026-11",
+    year: 2026,
+    trackingStartMonth: "2026-10",
+    openingBalance: 100,
+    monthSavings: (mk) => savings[mk] ?? { planned: 0, actual: 0 },
+  });
+  // 100 + (700 − 200) + (1000 + 50) + (1000 − 400)
+  assert.equal(end, 2250);
 });

@@ -108,6 +108,8 @@ export default function Investments() {
       <Columns>
         <Column>
           <UnusedMoneyCard
+            year={store.year}
+            fullYear={fullYear}
             onMove={() => setSheet({ kind: 'contribution' })}
             onAdjust={() => setSheet({ kind: 'unused' })}
           />
@@ -154,15 +156,29 @@ function CardHeader({ title, action }: { title: string; action?: { label: string
 
 /* ------------------------------------------------------------------ */
 
-function UnusedMoneyCard({ onMove, onAdjust }: { onMove: () => void; onAdjust: () => void }) {
+function UnusedMoneyCard({
+  year,
+  fullYear,
+  onMove,
+  onAdjust,
+}: {
+  year: number;
+  fullYear: boolean;
+  onMove: () => void;
+  onAdjust: () => void;
+}) {
   const inv = useInvestments();
-  const u = inv.unused;
-  const short = u.total < 0;
+  // Full Year View: the estimate for December 31st of the viewed year.
+  const total = fullYear ? inv.unusedYearEnd : inv.unused.total;
+  const short = total < 0;
   return (
     <Card>
-      <CardHeader title="Chequing" action={{ label: 'Adjust', onPress: onAdjust }} />
+      <CardHeader
+        title={fullYear ? `Chequing · End of ${year} (Est.)` : 'Chequing'}
+        action={{ label: 'Adjust', onPress: onAdjust }}
+      />
       <Text className={`text-3xl font-bold ${short ? 'text-red-600' : 'text-saved'}`}>
-        {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
+        {short ? `Short ${formatCAD(-total)}` : formatCAD(total)}
       </Text>
       <View className="pt-3">
         <Button title="Move to an Account" onPress={() => onMove()} />

@@ -99,6 +99,8 @@ export default function InvestmentsPage() {
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
           <UnusedMoneyCard
+            year={store.year}
+            fullYear={fullYear}
             onMove={() => setModal({ kind: "contribution" })}
             onAdjust={() => setModal({ kind: "unused" })}
           />
@@ -130,14 +132,25 @@ export default function InvestmentsPage() {
 
 /* ------------------------------------------------------------------ */
 
-function UnusedMoneyCard({ onMove, onAdjust }: { onMove: () => void; onAdjust: () => void }) {
+function UnusedMoneyCard({
+  year,
+  fullYear,
+  onMove,
+  onAdjust,
+}: {
+  year: number;
+  fullYear: boolean;
+  onMove: () => void;
+  onAdjust: () => void;
+}) {
   const inv = useInvestments();
-  const u = inv.unused;
-  const short = u.total < 0;
+  // Full Year View: the estimate for December 31st of the viewed year.
+  const total = fullYear ? inv.unusedYearEnd : inv.unused.total;
+  const short = total < 0;
 
   return (
     <Card
-      title="Chequing"
+      title={fullYear ? `Chequing · End of ${year} (Est.)` : "Chequing"}
       action={
         <button onClick={onAdjust} className={iconEdit} aria-label="Adjust Chequing" title="Adjust">
           <Settings2 className="h-4 w-4" />
@@ -145,7 +158,7 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: () => void; onAdjust: (
       }
     >
       <div className={`text-3xl font-bold tabular-nums ${short ? "text-red-600" : "text-saved"}`}>
-        {short ? `Short ${formatCAD(-u.total)}` : formatCAD(u.total)}
+        {short ? `Short ${formatCAD(-total)}` : formatCAD(total)}
       </div>
       <div className="pt-4">
         <button onClick={() => onMove()} className={btnPrimary}>
