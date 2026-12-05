@@ -820,7 +820,13 @@ export interface UnusedMoney {
     withdrawn: number;
     /** planned − assigned: what's still to move once the month ends. */
     unassigned: number;
+    /** This month's unspent spending budget (savedSoFar − planned, never
+     *  below 0). It's in `total` until it's spent. */
+    leftToSpend: number;
   };
+  /** total − current.leftToSpend: what's in chequing once this month's
+   *  remaining budget is spent. */
+  saved: number;
 }
 
 /**
@@ -918,6 +924,7 @@ export function unusedMoney(input: {
   // The month in progress counts as it happens, like the Yearly tab: what
   // the budget has saved so far, less what's gone into accounts so far.
   const currentUnused = counting ? round2(input.current.savedSoFar - assigned + withdrawn) : 0;
+  const leftToSpend = counting ? round2(Math.max(0, input.current.savedSoFar - input.current.planned)) : 0;
   const savedWithApp = round2(months.reduce((s, m) => s + m.unused, 0) + currentUnused);
   const total = round2(savedWithApp + (input.openingBalance ?? 0));
   return {
@@ -937,7 +944,9 @@ export function unusedMoney(input: {
       unused: currentUnused,
       withdrawn,
       unassigned: round2(input.current.planned - assigned),
+      leftToSpend,
     },
+    saved: round2(total - leftToSpend),
   };
 }
 

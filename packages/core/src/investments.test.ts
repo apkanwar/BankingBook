@@ -969,3 +969,29 @@ test("chequing at year end: actual months, then targets, less contributions thro
   // 100 + (700 − 200) + (1000 + 50) + (1000 − 400)
   assert.equal(end, 2250);
 });
+
+test("chequing splits into saved and this month's left to spend", () => {
+  const u = unusedMoney({
+    months: [{ month: "2026-11", saved: 8051.33 }],
+    txns: [txn("a", "2026-12-04", 8000), txn("a", "2026-12-05", 600)],
+    currentMonth: "2026-12",
+    asOf: "2026-12-05",
+    // A 0% month: everything not yet spent is left to spend.
+    current: { planned: 0, savedSoFar: 3070.58 },
+    trackingStartMonth: "2026-11",
+  });
+  assert.equal(u.current.leftToSpend, 3070.58);
+  assert.equal(u.saved, -548.67);
+  assert.equal(u.total, 2521.91);
+  // Overspent: nothing left to spend, so saved is the whole total.
+  const over = unusedMoney({
+    months: [],
+    txns: [],
+    currentMonth: "2026-12",
+    asOf: "2026-12-05",
+    current: { planned: 500, savedSoFar: 200 },
+    trackingStartMonth: "2026-12",
+  });
+  assert.equal(over.current.leftToSpend, 0);
+  assert.equal(over.saved, over.total);
+});
