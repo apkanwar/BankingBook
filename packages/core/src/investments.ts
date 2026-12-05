@@ -494,9 +494,6 @@ export function accountBalances(
  *  parseInvestmentSettings. (The birthday TFSA room needs is its own profile
  *  column.) */
 export interface InvestmentSettings {
-  /** Legacy: the old "Already in Chequing" amount. Still read so older
-   *  profiles parse, but no longer counted anywhere. */
-  cashAdjustment: number;
   /** YYYY-MM: Unused Money counts budget savings from this month on. */
   trackingStartMonth: string | null;
   /** Money already in chequing before trackingStartMonth (Chequing
@@ -505,7 +502,6 @@ export interface InvestmentSettings {
 }
 
 export const DEFAULT_INVESTMENT_SETTINGS: InvestmentSettings = {
-  cashAdjustment: 0,
   trackingStartMonth: null,
   openingBalance: 0,
 };
@@ -516,7 +512,9 @@ const num = (v: unknown): number | null => {
 };
 
 /** Validate the profile's jsonb; anything malformed falls back to defaults
- *  and keys from older versions (RRSP, birth year, residency) are ignored. */
+ *  and keys from older versions (RRSP, birth year, residency) are ignored.
+ *  The old "Already in Chequing" amount (cashAdjustment) becomes the
+ *  opening balance until one is saved; saving drops the old key. */
 export function parseInvestmentSettings(raw: unknown): InvestmentSettings {
   if (!raw || typeof raw !== "object") return { ...DEFAULT_INVESTMENT_SETTINGS };
   const r = raw as Record<string, unknown>;
@@ -524,9 +522,8 @@ export function parseInvestmentSettings(raw: unknown): InvestmentSettings {
     ? r.trackingStartMonth
     : null;
   return {
-    cashAdjustment: num(r.cashAdjustment) ?? 0,
     trackingStartMonth: start,
-    openingBalance: num(r.openingBalance) ?? 0,
+    openingBalance: num(r.openingBalance) ?? num(r.cashAdjustment) ?? 0,
   };
 }
 
