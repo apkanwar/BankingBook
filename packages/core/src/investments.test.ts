@@ -557,7 +557,7 @@ test("unused money: contributions from chequing count, \"other\" ones don't; wit
   assert.deepEqual(u.months.map((m) => m.unused), [300, 1100]);
 });
 
-test("unused money: the current month counts as it happens, contributions by date", () => {
+test("unused money: the current month takes off all of its contributions, even ones not yet made", () => {
   const u = unusedMoney({
     months: [{ month: "2026-08", saved: 900 }, { month: "2026-10", saved: 400 }],
     txns: [txn("a", "2026-11-01", 500), txn("a", "2026-11-30", 500)],
@@ -566,9 +566,10 @@ test("unused money: the current month counts as it happens, contributions by dat
     current: { planned: 500, savedSoFar: 650 },
     trackingStartMonth: "2026-09",
   });
-  assert.equal(u.total, 400 + (650 - 500)); // Nov 30's 500 hasn't happened yet
+  assert.equal(u.total, 400 + (650 - 1000)); // Nov 30's 500 comes off early
   assert.equal(u.current.assigned, 500);
-  assert.equal(u.current.unused, 150);
+  assert.equal(u.current.scheduled, 500);
+  assert.equal(u.current.unused, -350);
 });
 
 test("unused money: a withdrawal today adds back right away", () => {
@@ -868,22 +869,22 @@ const liveChequing = (asOf: string, extra: InvestmentTxn[] = [], savedSoFar = 15
     trackingStartMonth: "2026-11",
   });
 
-test("live: this month's savings and contributions count right away", () => {
+test("live: this month's savings and all its contributions count right away", () => {
   const u = liveChequing("2026-11-09");
-  assert.equal(u.total, 1500 - 600);
-  assert.equal(u.savedWithApp, 900);
+  assert.equal(u.total, 1500 - 700);
+  assert.equal(u.savedWithApp, 800);
 });
 
-test("live: recurring contributions count on their date", () => {
+test("live: recurring contributions come off before their date", () => {
   const before = liveChequing("2026-11-09");
   assert.equal(before.current.recurringPlanned, 700);
   assert.equal(before.current.recurringMoved, 600);
   const on30th = liveChequing("2026-11-30");
   assert.equal(on30th.current.recurringMoved, 700);
-  assert.equal(on30th.total, before.total - 100);
+  assert.equal(on30th.total, before.total);
 });
 
-test("live: manual contributions count once made, unless not from chequing", () => {
+test("live: manual contributions this month come off, unless not from chequing", () => {
   const u = liveChequing("2026-11-09", [
     { ...txn("eq", "2026-11-09", 250), id: "today" },
     { ...txn("eq", "2026-11-25", 300), id: "later" },
@@ -891,7 +892,7 @@ test("live: manual contributions count once made, unless not from chequing", () 
   ]);
   assert.equal(u.current.manualMoved, 250); // today's; not the 25th's or the "other" 8th's
   assert.equal(u.current.recurringMoved, 600);
-  assert.equal(u.total, 1500 - 600 - 250);
+  assert.equal(u.total, 1500 - 700 - 250 - 300);
 });
 
 test("live: spending more this month lowers Chequing immediately", () => {
@@ -902,8 +903,8 @@ test("live: spending more this month lowers Chequing immediately", () => {
 
 test("live: a withdrawal this month adds back on its date", () => {
   const w = [{ ...txn("eq", "2026-11-03", 75, "withdrawal"), id: "w" }];
-  assert.equal(liveChequing("2026-11-01", w).total, 1500);
-  assert.equal(liveChequing("2026-11-09", w).total, 1500 - 600 + 75);
+  assert.equal(liveChequing("2026-11-01", w).total, 1500 - 700);
+  assert.equal(liveChequing("2026-11-09", w).total, 1500 - 700 + 75);
 });
 
 test("recurring year totals: each series' rows in the year, scheduled included", () => {

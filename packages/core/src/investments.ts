@@ -916,9 +916,9 @@ export function unusedMoney(input: {
   const recurringMoved = sumOf(recurringRows.filter((t) => t.date <= input.asOf));
   const manualMoved = sumOf(thisMonth.filter((t) => !t.recurringId && t.date <= input.asOf));
   const scheduled = sumOf(thisMonth.filter((t) => t.date > input.asOf));
-  // The month in progress counts as it happens, like the Yearly tab: what
-  // the budget has saved so far, less what's gone into accounts so far.
-  const currentUnused = counting ? round2(input.current.savedSoFar - assigned + withdrawn) : 0;
+  // The month in progress counts in full: all of its savings, less every
+  // contribution from chequing dated in it, including ones not made yet.
+  const currentUnused = counting ? round2(input.current.savedSoFar - assigned - scheduled + withdrawn) : 0;
   const savedWithApp = round2(months.reduce((s, m) => s + m.unused, 0) + currentUnused);
   const total = round2(savedWithApp + (input.openingBalance ?? 0));
   return {
