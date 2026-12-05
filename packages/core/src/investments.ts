@@ -499,11 +499,15 @@ export interface InvestmentSettings {
   cashAdjustment: number;
   /** YYYY-MM: Unused Money counts budget savings from this month on. */
   trackingStartMonth: string | null;
+  /** Money already in chequing before trackingStartMonth (Chequing
+   *  Settings' Balance Before Start Date); added to the Chequing total. */
+  openingBalance: number;
 }
 
 export const DEFAULT_INVESTMENT_SETTINGS: InvestmentSettings = {
   cashAdjustment: 0,
   trackingStartMonth: null,
+  openingBalance: 0,
 };
 
 const num = (v: unknown): number | null => {
@@ -522,6 +526,7 @@ export function parseInvestmentSettings(raw: unknown): InvestmentSettings {
   return {
     cashAdjustment: num(r.cashAdjustment) ?? 0,
     trackingStartMonth: start,
+    openingBalance: num(r.openingBalance) ?? 0,
   };
 }
 
@@ -786,10 +791,12 @@ export interface UnusedMonth {
 }
 
 export interface UnusedMoney {
-  /** Σ unused over completed months + this month so far. Negative = short.
+  /** Balance before the start date + Σ unused over completed months + this
+   *  month so far. Negative = short.
    *  Updates as the month happens. */
   total: number;
-  /** Same as total: what budgeting here has saved and not yet invested. */
+  /** What budgeting here has saved and not yet invested (without the
+   *  opening balance). */
   savedWithApp: number;
   /** Completed months from the tracking start, oldest first. */
   months: UnusedMonth[];
@@ -840,6 +847,8 @@ export function unusedMoney(input: {
   asOf: string;
   current: { planned: number; savedSoFar: number };
   trackingStartMonth: string | null;
+  /** Money already in chequing before the tracking start. */
+  openingBalance?: number;
 }): UnusedMoney {
   const start = input.trackingStartMonth ?? input.currentMonth;
   // Contributions that never touched chequing (source "other") don't count.
@@ -882,10 +891,11 @@ export function unusedMoney(input: {
   // The month in progress counts as it happens, like the Yearly tab: what
   // the budget has saved so far, less what's gone into accounts so far.
   const currentUnused = counting ? round2(input.current.savedSoFar - assigned + withdrawn) : 0;
-  const total = round2(months.reduce((s, m) => s + m.unused, 0) + currentUnused);
+  const savedWithApp = round2(months.reduce((s, m) => s + m.unused, 0) + currentUnused);
+  const total = round2(savedWithApp + (input.openingBalance ?? 0));
   return {
     total,
-    savedWithApp: total,
+    savedWithApp,
     months,
     current: {
       month: input.currentMonth,
@@ -1051,6 +1061,7 @@ export function investmentOverview(input: {
       asOf: input.today,
       current: { planned: now.planned, savedSoFar: now.actual },
       trackingStartMonth: start,
+      openingBalance: input.settings.openingBalance,
     }),
     alerts: roomAlerts(currentRoom, input.fmt),
   };

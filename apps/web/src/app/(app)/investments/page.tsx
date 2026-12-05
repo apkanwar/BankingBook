@@ -21,7 +21,7 @@ import {
 import { formatCAD } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
 import { ProgressBar } from "@/components/ProgressBar";
-import { Modal, Field, btnPrimary, btnSecondary, btnGhost, iconEdit, iconDelete } from "@/components/Modal";
+import { Modal, Field, inputClass, btnPrimary, btnSecondary, btnGhost, iconEdit, iconDelete } from "@/components/Modal";
 import { useConfirm } from "@/components/Confirm";
 import { ContributionModal } from "@/components/ContributionModal";
 import { InvestmentAccountModal } from "@/components/InvestmentAccountModal";
@@ -159,14 +159,17 @@ function UnusedMoneyCard({ onMove, onAdjust }: { onMove: () => void; onAdjust: (
 function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
   const inv = useInvestments();
   const [start, setStart] = useState(inv.settings.trackingStartMonth ?? todayKey().slice(0, 7));
+  const [opening, setOpening] = useState(inv.settings.openingBalance ? String(inv.settings.openingBalance) : "");
   return (
     <Modal title="Chequing Settings" onClose={onClose}>
       <form
         className="space-y-4"
         onSubmit={(e) => {
           e.preventDefault();
+          const amt = parseFloat(opening);
           inv.setSettings({
             trackingStartMonth: /^\d{4}-\d{2}$/.test(start) ? start : null,
+            openingBalance: Number.isFinite(amt) && amt > 0 ? Math.round(amt * 100) / 100 : 0,
           });
           onClose();
         }}
@@ -176,6 +179,20 @@ function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
         </Field>
         <p className="-mt-2 text-xs text-gray-400">
           Budget savings from this month on count toward Chequing.
+        </p>
+        <Field label="Balance Before Start Date">
+          <input
+            className={inputClass}
+            type="number"
+            step="0.01"
+            min="0"
+            placeholder="$0.00"
+            value={opening}
+            onChange={(e) => setOpening(e.target.value)}
+          />
+        </Field>
+        <p className="-mt-2 text-xs text-gray-400">
+          Money already in chequing before the Start Date. It&apos;s added to Chequing.
         </p>
         <div className="flex justify-end gap-2 pt-2">
           <button type="button" onClick={onClose} className={btnGhost}>

@@ -408,6 +408,7 @@ test("settings parse defensively", () => {
   assert.deepEqual(parseInvestmentSettings({ cashAdjustment: "250", trackingStartMonth: "2026-03" }), {
     cashAdjustment: 250,
     trackingStartMonth: "2026-03",
+    openingBalance: 0,
   });
   assert.equal(parseInvestmentSettings({ trackingStartMonth: "March" }).trackingStartMonth, null);
 });
@@ -420,7 +421,7 @@ test("settings: keys from older versions (birth year, residency, RRSP) are ignor
     rrspDeductionLimit: { year: 2025, amount: 12000 },
     cashAdjustment: 10,
   });
-  assert.deepEqual(s, { cashAdjustment: 10, trackingStartMonth: null });
+  assert.deepEqual(s, { cashAdjustment: 10, trackingStartMonth: null, openingBalance: 0 });
 });
 
 /* ================================================================== */
@@ -910,7 +911,7 @@ test("chequing: the old \"Already in Chequing\" amount is ignored", () => {
     accounts: [],
     txns: [],
     recurring: [],
-    settings: { trackingStartMonth: "2026-11", cashAdjustment: 14532.15 },
+    settings: { trackingStartMonth: "2026-11", cashAdjustment: 14532.15, openingBalance: 0 },
     birthday: null,
     year: 2026,
     today: "2026-11-09",
@@ -941,4 +942,22 @@ test("room at year end counts scheduled contributions as made", () => {
   assert.equal(end.contributed, 1500);
   assert.equal(end.left, r.projectedLeft);
   assert.equal(end.totalContributed, r.totalContributed + 500);
+});
+
+test("chequing: the balance before the start date adds to the total", () => {
+  const o = investmentOverview({
+    accounts: [],
+    txns: [],
+    recurring: [],
+    settings: { ...DEFAULT_INVESTMENT_SETTINGS, trackingStartMonth: "2026-11", openingBalance: 2500 },
+    birthday: null,
+    year: 2026,
+    today: "2026-11-09",
+    monthSavings: () => ({ planned: 0, actual: 1000 }),
+    fmt: String,
+  });
+  assert.equal(o.unused.total, 3500);
+  assert.equal(o.unused.savedWithApp, 1000);
+  assert.equal(parseInvestmentSettings({ openingBalance: "2500.50" }).openingBalance, 2500.5);
+  assert.equal(parseInvestmentSettings({}).openingBalance, 0);
 });

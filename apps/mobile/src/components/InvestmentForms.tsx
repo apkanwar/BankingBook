@@ -541,17 +541,24 @@ export function RecurringContributionSheet({
 export function UnusedSettingsSheet({ visible, onClose }: { visible: boolean; onClose: () => void }) {
   const inv = useInvestments();
   const [start, setStart] = useState(inv.settings.trackingStartMonth ?? todayKey().slice(0, 7));
+  const [opening, setOpening] = useState(inv.settings.openingBalance ? String(inv.settings.openingBalance) : '');
   return (
     <Sheet visible={visible} onClose={onClose} title="Chequing Settings">
       <Field label="Start Date">
         <DateField value={start} onChange={setStart} mode="month" />
       </Field>
       <Hint>Budget savings from this month on count toward Chequing.</Hint>
+      <Field label="Balance Before Start Date">
+        <Input value={opening} onChangeText={setOpening} keyboardType="decimal-pad" placeholder="$0.00" />
+      </Field>
+      <Hint>Money already in chequing before the Start Date. It&apos;s added to Chequing.</Hint>
       <Button
         title="Save"
         onPress={() => {
+          const amt = parseFloat(opening);
           inv.setSettings({
             trackingStartMonth: /^\d{4}-\d{2}$/.test(start) ? start : null,
+            openingBalance: Number.isFinite(amt) && amt > 0 ? Math.round(amt * 100) / 100 : 0,
           });
           onClose();
         }}
