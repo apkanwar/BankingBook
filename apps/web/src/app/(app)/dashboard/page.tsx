@@ -36,6 +36,7 @@ export default function Dashboard() {
     expenses,
     explicitSavings: (income * percent) / 100,
     savingsPercent: percent,
+    investments: store.investmentsFor(store.monthKey),
   });
 
   // category aggregation for the donut

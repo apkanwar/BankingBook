@@ -27,6 +27,7 @@ import {
   unusedMoney,
   unusedAtYearEnd,
   recurringYearTotals,
+  recurringFromChequingIn,
   roomAtYearEnd,
   recentActivity,
   recentActivityLabel,
@@ -970,28 +971,26 @@ test("chequing at year end: actual months, then targets, less contributions thro
   assert.equal(end, 2250);
 });
 
-test("chequing splits into saved and this month's left to spend", () => {
-  const u = unusedMoney({
-    months: [{ month: "2026-11", saved: 8051.33 }],
-    txns: [txn("a", "2026-12-04", 8000), txn("a", "2026-12-05", 600)],
-    currentMonth: "2026-12",
-    asOf: "2026-12-05",
-    // A 0% month: everything not yet spent is left to spend.
-    current: { planned: 0, savedSoFar: 3070.58 },
-    trackingStartMonth: "2026-11",
+test("recurring from chequing: the month's recurring contributions, Not From Chequing left out", () => {
+  const series: RecurringContribution[] = [
+    { id: "ia", accountId: "a", amount: 600, day: 5, startMonth: "2026-01", endMonth: null, source: "income" },
+    { id: "td", accountId: "a", amount: 100, day: 30, startMonth: "2026-01", endMonth: null, source: "income" },
+    { id: "esop", accountId: "b", amount: 173.08, day: 8, startMonth: "2026-01", endMonth: null, source: "other", frequency: "biweekly" },
+  ];
+  assert.equal(recurringFromChequingIn(series, "2026-12"), 700);
+});
+
+test("chequing this month counts income from the 1st and expenses only once they're dated", () => {
+  const o = investmentOverview({
+    accounts: [],
+    txns: [txn("a", "2026-12-05", 600)],
+    recurring: [],
+    settings: { ...DEFAULT_INVESTMENT_SETTINGS, trackingStartMonth: "2026-12" },
+    birthday: null,
+    year: 2026,
+    today: "2026-12-05",
+    monthSavings: () => ({ planned: 700, actual: 3070.58, actualToDate: 7000 }),
+    fmt: String,
   });
-  assert.equal(u.current.leftToSpend, 3070.58);
-  assert.equal(u.saved, -548.67);
-  assert.equal(u.total, 2521.91);
-  // Overspent: nothing left to spend, so saved is the whole total.
-  const over = unusedMoney({
-    months: [],
-    txns: [],
-    currentMonth: "2026-12",
-    asOf: "2026-12-05",
-    current: { planned: 500, savedSoFar: 200 },
-    trackingStartMonth: "2026-12",
-  });
-  assert.equal(over.current.leftToSpend, 0);
-  assert.equal(over.saved, over.total);
+  assert.equal(o.unused.total, 6400);
 });

@@ -110,3 +110,15 @@ test("an on-track month shows its numbers unchanged", () => {
   assert.equal(s.spendableShown, s.spendableLeft);
   assert.equal(s.savedShown, s.actualSavings);
 });
+
+test("recurring investments are set aside on top of the savings target", () => {
+  const zero = monthSummary({ income: 7297.24, expenses: 4226.66, explicitSavings: 0, savingsPercent: 0, investments: 700 });
+  assert.equal(zero.setAside, 700);
+  assert.equal(zero.expenseBudget, 6597.24);
+  assert.equal(zero.spendableLeft, 2370.58);
+  assert.equal(zero.actualSavings, 3070.58); // income − expenses, unchanged
+  const goal = monthSummary({ income: 1000, expenses: 0, explicitSavings: 300, savingsPercent: 30, investments: 100 });
+  assert.equal(goal.setAside, 400);
+  assert.equal(goal.expenseBudget, 600);
+  assert.equal(goal.actualSavings, 1000);
+});

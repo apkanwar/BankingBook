@@ -38,6 +38,7 @@ export default function QuickActionRunner() {
         expenses,
         explicitSavings: (income * percent) / 100,
         savingsPercent: percent,
+        investments: store.investmentsFor(store.monthKey),
       });
       const fired = runQuickAction(store, action, spendableLeft);
       if (fired) showToast(fired);

@@ -820,13 +820,7 @@ export interface UnusedMoney {
     withdrawn: number;
     /** planned − assigned: what's still to move once the month ends. */
     unassigned: number;
-    /** This month's unspent spending budget (savedSoFar − planned, never
-     *  below 0). It's in `total` until it's spent. */
-    leftToSpend: number;
   };
-  /** total − current.leftToSpend: what's in chequing once this month's
-   *  remaining budget is spent. */
-  saved: number;
 }
 
 /**
@@ -840,9 +834,10 @@ export interface UnusedMoney {
 /**
  * Chequing as it should stand on December 31st of `year`: the balance
  * before the start date, plus each month from the start through December of
- * what the budget saved (completed months: actual; this month and later: the
- * month's savings target), less contributions from chequing dated in the
- * month, plus withdrawals. Contributions marked as not from chequing
+ * what the budget saved (completed months: actual; this month and later:
+ * what the month sets aside, i.e. the savings target plus its recurring
+ * investments from chequing, as if all of Spendable Left gets spent), less
+ * contributions from chequing dated in the month, plus withdrawals. Contributions marked as not from chequing
  * (source "other") are left out. The Full Year View's Chequing figure.
  */
 export function unusedAtYearEnd(input: {
@@ -924,7 +919,6 @@ export function unusedMoney(input: {
   // The month in progress counts as it happens, like the Yearly tab: what
   // the budget has saved so far, less what's gone into accounts so far.
   const currentUnused = counting ? round2(input.current.savedSoFar - assigned + withdrawn) : 0;
-  const leftToSpend = counting ? round2(Math.max(0, input.current.savedSoFar - input.current.planned)) : 0;
   const savedWithApp = round2(months.reduce((s, m) => s + m.unused, 0) + currentUnused);
   const total = round2(savedWithApp + (input.openingBalance ?? 0));
   return {
@@ -944,9 +938,7 @@ export function unusedMoney(input: {
       unused: currentUnused,
       withdrawn,
       unassigned: round2(input.current.planned - assigned),
-      leftToSpend,
     },
-    saved: round2(total - leftToSpend),
   };
 }
 
@@ -979,6 +971,15 @@ export function recentActivity(txns: InvestmentTxn[], today: string): Investment
   return txns
     .filter((t) => t.date.startsWith(last) || t.date.startsWith(current))
     .sort((a, b) => b.date.localeCompare(a.date));
+}
+
+/** Recurring contributions from chequing dated in `monthKey` (YYYY-MM):
+ *  what the month's budget sets aside for investments. Not From Chequing
+ *  series (source "other") are left out. */
+export function recurringFromChequingIn(series: RecurringContribution[], monthKey: string): number {
+  return round2(
+    expandRecurring(series.filter((s) => s.source !== "other"), monthKey, monthKey).reduce((s, t) => s + t.amount, 0),
+  );
 }
 
 /** What each recurring series puts in during `year` (scheduled dates
@@ -1058,8 +1059,11 @@ export function investmentOverview(input: {
   year: number;
   /** Today, YYYY-MM-DD. */
   today: string;
-  /** The budget's savings for a month (YYYY-MM). */
-  monthSavings: (mk: string) => { planned: number; actual: number };
+  /** The budget's savings for a month (YYYY-MM): `planned` is what it sets
+   *  aside (target + recurring investments), `actual` income − expenses,
+   *  `actualToDate` the same counting only expenses dated up to today
+   *  (income counts from the 1st). */
+  monthSavings: (mk: string) => { planned: number; actual: number; actualToDate?: number };
   fmt: (n: number) => string;
   /** CRA limits (from the contribution_limits table); defaults if omitted. */
   limits?: ContributionLimits;
@@ -1097,7 +1101,7 @@ export function investmentOverview(input: {
       txns,
       currentMonth,
       asOf: input.today,
-      current: { planned: now.planned, savedSoFar: now.actual },
+      current: { planned: now.planned, savedSoFar: now.actualToDate ?? now.actual },
       trackingStartMonth: start,
       openingBalance: input.settings.openingBalance,
     }),

@@ -188,6 +188,10 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
     void hydrate();
   }, [hydrate]);
 
+  // The budget sets recurring contributions from chequing aside each month.
+  const { setRecurringContributions } = store;
+  useEffect(() => setRecurringContributions(recurring), [recurring, setRecurringContributions]);
+
   const { monthSavings, year } = store;
   const birthday = store.user?.birthday ?? null;
   const value = useMemo<Investments>(() => {

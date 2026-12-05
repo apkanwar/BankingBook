@@ -6,7 +6,8 @@
  *   Remaining = Income − Savings − Expenses
  *
  * A savings *percentage* target is identical to an *expense cap*:
- *   Expense budget = Income × (1 − savings%)
+ *   Set aside      = Income × savings% + recurring investments from chequing
+ *   Expense budget = Income − Set aside
  *   Spendable left = Expense budget − Expenses
  *   Month-end: any positive Spendable left sweeps into Savings.
  */
@@ -23,12 +24,17 @@ export interface MonthInputs {
   explicitSavings: number;
   /** effective target: month override ?? profile default, 0–100 */
   savingsPercent: number;
+  /** Recurring contributions from chequing dated in the month. Set aside on
+   *  top of the savings target, so they're not spending money. */
+  investments?: number;
 }
 
 export interface MonthSummary {
   /** target% × income — the recommended amount to save */
   targetSavings: number;
-  /** income − targetSavings — the headline spending cap */
+  /** targetSavings + the month's recurring investments from chequing */
+  setAside: number;
+  /** income − setAside — the headline spending cap */
   expenseBudget: number;
   /** expenseBudget − expenses — the headline "left to spend" */
   spendableLeft: number;
@@ -56,7 +62,9 @@ export interface MonthSummary {
 
 export function monthSummary(m: MonthInputs): MonthSummary {
   const targetSavings = round2(m.income * (m.savingsPercent / 100));
-  const expenseBudget = round2(m.income - targetSavings);
+  const investments = round2(m.investments ?? 0);
+  const setAside = round2(targetSavings + investments);
+  const expenseBudget = round2(m.income - setAside);
   // `|| 0` collapses negative zero (a sub-cent float overage that rounds to
   // 0.00) to a clean positive 0, so it never renders as "-$0.00".
   const spendableLeft = round2(expenseBudget - m.expenses) || 0;
@@ -65,10 +73,12 @@ export function monthSummary(m: MonthInputs): MonthSummary {
   // of the savings. `sweep` stays a deposit and never goes negative, but actual
   // savings has to absorb the shortfall, or a month reports "saved 55%" and
   // "over budget by $296.49" in the same breath. Identical to
-  // `explicitSavings + sweep` whenever the month is on track.
-  const actualSavings = round2(m.explicitSavings + spendableLeft);
+  // `explicitSavings + sweep` whenever the month is on track. Investments
+  // count as saved (they're money kept, just moved into an account).
+  const actualSavings = round2(m.explicitSavings + investments + spendableLeft);
   return {
     targetSavings,
+    setAside,
     expenseBudget,
     spendableLeft,
     sweep,

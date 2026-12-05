@@ -160,21 +160,6 @@ function UnusedMoneyCard({
       <div className={`text-3xl font-bold tabular-nums ${short ? "text-red-600" : "text-saved"}`}>
         {short ? `Short ${formatCAD(-total)}` : formatCAD(total)}
       </div>
-      {/* What's saved vs. this month's budget not yet spent (in the total until it is). */}
-      {!fullYear && inv.unused.current.leftToSpend > 0 && (
-        <div className="mt-3 space-y-1 text-sm">
-          <div className="flex justify-between gap-3">
-            <span className="text-gray-500">Saved</span>
-            <span className={`font-medium tabular-nums ${inv.unused.saved < 0 ? "text-red-600" : ""}`}>
-              {inv.unused.saved < 0 ? `Short ${formatCAD(-inv.unused.saved)}` : formatCAD(inv.unused.saved)}
-            </span>
-          </div>
-          <div className="flex justify-between gap-3">
-            <span className="text-gray-500">Left to Spend in {MONTHS[Number(inv.unused.current.month.slice(5)) - 1]}</span>
-            <span className="font-medium tabular-nums">{formatCAD(inv.unused.current.leftToSpend)}</span>
-          </div>
-        </div>
-      )}
       <div className="pt-4">
         <button onClick={() => onMove()} className={btnPrimary}>
           Move to an Account

@@ -32,6 +32,7 @@ export default function Dashboard() {
     expenses,
     explicitSavings: (income * percent) / 100,
     savingsPercent: percent,
+    investments: store.investmentsFor(store.monthKey),
   });
 
   const byCat = new Map<string, number>();

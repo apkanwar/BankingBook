@@ -180,21 +180,6 @@ function UnusedMoneyCard({
       <Text className={`text-3xl font-bold ${short ? 'text-red-600' : 'text-saved'}`}>
         {short ? `Short ${formatCAD(-total)}` : formatCAD(total)}
       </Text>
-      {/* What's saved vs. this month's budget not yet spent (in the total until it is). */}
-      {!fullYear && inv.unused.current.leftToSpend > 0 ? (
-        <View className="mt-3 gap-1">
-          <View className="flex-row justify-between gap-3">
-            <Text className="text-sm text-gray-500">Saved</Text>
-            <Text className={`text-sm font-medium ${inv.unused.saved < 0 ? 'text-red-600' : 'text-gray-900'}`}>
-              {inv.unused.saved < 0 ? `Short ${formatCAD(-inv.unused.saved)}` : formatCAD(inv.unused.saved)}
-            </Text>
-          </View>
-          <View className="flex-row justify-between gap-3">
-            <Text className="text-sm text-gray-500">{`Left to Spend in ${monthName(inv.unused.current.month).split(' ')[0]}`}</Text>
-            <Text className="text-sm font-medium text-gray-900">{formatCAD(inv.unused.current.leftToSpend)}</Text>
-          </View>
-        </View>
-      ) : null}
       <View className="pt-3">
         <Button title="Move to an Account" onPress={() => onMove()} />
       </View>

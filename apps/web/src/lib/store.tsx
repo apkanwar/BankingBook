@@ -12,6 +12,9 @@ import {
 import {
   monthSummary,
   round2,
+  dateInMonth,
+  recurringFromChequingIn,
+  type RecurringContribution,
   savingsCatchUp as computeCatchUp,
   achievableYearPercent,
   savingsPlanAdvice,
@@ -342,7 +345,12 @@ export interface Store {
   /** A month's (YYYY-MM) budget savings: the target (savings % × income) and
    *  what it actually saved (see monthSummary). Investments compares these
    *  with what was moved into accounts. */
-  monthSavings: (mk: string) => { planned: number; actual: number };
+  monthSavings: (mk: string) => { planned: number; actual: number; actualToDate: number };
+  /** Recurring contributions from chequing dated in a month (YYYY-MM): set
+   *  aside on top of the savings target, so Spendable Left excludes them. */
+  investmentsFor: (mk: string) => number;
+  /** The Investments provider hands its recurring contributions here. */
+  setRecurringContributions: (r: RecurringContribution[]) => void;
   /** Category the user has most often used for this description, if any. */
   categoryFor: (description: string) => string | undefined;
   /** Non-plan expense rows dated within [start, end] inclusive (trip pull). */
@@ -465,6 +473,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
   const [recExpenses, setRecExpenses] = useState<RecExpSeries[]>([]);
   const [oneTime, setOneTime] = useState<OneTimeExpense[]>([]);
   const [plans, setPlans] = useState<PaymentPlan[]>([]);
+  const [recurringContributions, setRecurringContributions] = useState<RecurringContribution[]>([]);
   const [categories, setCategories] = useState<Category[]>([]);
   const [descriptions, setDescriptions] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -750,19 +759,20 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       }, 0);
 
     const expenseRowsForMonth = (mk: string) => {
-      const rows: { category: string; amount: number }[] = [];
+      const rows: { category: string; amount: number; date: string }[] = [];
       for (const ser of recExpenses) {
         if (ser.endMonth && mk > ser.endMonth) continue;
         const r = resolve(ser.revisions, mk);
-        if (r) rows.push({ category: r.category, amount: r.amount });
+        if (r) rows.push({ category: r.category, amount: r.amount, date: dateInMonth(mk, r.day) });
       }
       for (const e of oneTime)
-        if (e.date.startsWith(mk)) rows.push({ category: e.category, amount: e.amount });
+        if (e.date.startsWith(mk)) rows.push({ category: e.category, amount: e.amount, date: e.date });
       for (const plan of plans)
         for (const p of plan.payments)
-          if (p.date.startsWith(mk)) rows.push({ category: plan.category, amount: p.amount });
+          if (p.date.startsWith(mk)) rows.push({ category: plan.category, amount: p.amount, date: p.date });
       return rows;
     };
+    const investmentsFor = (mk: string) => recurringFromChequingIn(recurringContributions, mk);
 
     // Full expense rows dated within [start, end] — one-time + resolved
     // recurring instances, but NOT plan payoffs (those already pay down a plan's
@@ -830,6 +840,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         expenses: exp,
         explicitSavings: (inc * pct) / 100,
         savingsPercent: pct,
+        investments: investmentsFor(mk),
       });
       const byCategory: Record<string, number> = {};
       for (const r of rows) {
@@ -864,8 +875,18 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         expenses: exp,
         explicitSavings: (inc * pct) / 100,
         savingsPercent: pct,
+        investments: investmentsFor(mk),
       });
-      return { planned: s.targetSavings, actual: s.actualSavings };
+      // This month so far: income counts from the 1st, expenses on their dates.
+      const today = todayKey();
+      const spentToDate = expenseRowsForMonth(mk)
+        .filter((r) => r.date <= today)
+        .reduce((sum, r) => sum + r.amount, 0);
+      return {
+        planned: s.setAside,
+        actual: s.actualSavings,
+        actualToDate: round2(inc - spentToDate),
+      };
     };
 
     /* ---- learned categories: description → most-used category ---- */
@@ -964,6 +985,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         expenses: 0,
         explicitSavings: 0,
         savingsPercent: pctForMonth(mk),
+        investments: investmentsFor(mk),
       });
       let booked = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
       for (const id of excludePlanIds) {
@@ -1097,6 +1119,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         expenses: exp,
         explicitSavings: (inc * pct) / 100,
         savingsPercent: pct,
+        investments: investmentsFor(mk),
       });
       completed.push({ month: mk, income: inc, actualSavings: s.actualSavings });
     }
@@ -1261,6 +1284,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       monthExpenseRows,
       yearSummary,
       monthSavings,
+      investmentsFor,
+      setRecurringContributions,
       categoryFor,
       expenseRowsInRange,
 
@@ -1883,6 +1908,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     supabase, loading, user, merchantRules, quickActions, lookupPresets,
     year, month, monthKey, yearToDate, yearlyGoals, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
+    recurringContributions,
     dismissedAdviceKey, clearedAdviceKey, notificationSettings,
   ]);
 
@@ -1906,6 +1932,8 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       incomeSeries.map((s) => [s.id, s.revisions]),
       savingsOverrides,
       yearlyGoals,
+      // Recurring investments change each month's spending room.
+      recurringContributions.map((r) => [r.amount, r.day, r.frequency, r.startMonth, r.endMonth, r.source]),
       plans.map((p) => [
         p.id,
         p.autoPlan,
