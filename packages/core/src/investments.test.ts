@@ -946,7 +946,7 @@ test("chequing: the balance before the start date adds to the total", () => {
   assert.equal(parseInvestmentSettings({}).openingBalance, 0);
 });
 
-test("chequing at year end: actual months, then targets, less contributions through December", () => {
+test("chequing at year end: actual through this month, then targets, less contributions through December", () => {
   const savings: Record<string, { planned: number; actual: number }> = {
     "2026-10": { planned: 800, actual: 700 },
     "2026-11": { planned: 1000, actual: 300 },
@@ -966,6 +966,6 @@ test("chequing at year end: actual months, then targets, less contributions thro
     openingBalance: 100,
     monthSavings: (mk) => savings[mk] ?? { planned: 0, actual: 0 },
   });
-  // 100 + (700 − 200) + (1000 + 50) + (1000 − 400)
-  assert.equal(end, 2250);
+  // 100 + (700 − 200) + (300 so far + 50) + (1000 target − 400)
+  assert.equal(end, 1550);
 });
