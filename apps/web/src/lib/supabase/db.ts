@@ -753,6 +753,17 @@ export async function inviteToBook(
   return "Couldn't send the invite. Try again.";
 }
 
+/** Email the people just invited (send-invite-email Edge Function). Best
+ *  effort: the in-app invite works without it. */
+export function emailInvites(s: Db, shareIds: string[]) {
+  if (shareIds.length === 0) return;
+  void s.functions
+    .invoke("send-invite-email", { body: { shareIds } })
+    .then(({ error }) => {
+      if (error) console.error("[budget:sharing.email]", error.message);
+    });
+}
+
 export function pUpdateShareTabs(s: Db, id: string, tabs: string[]) {
   void s.from("book_shares").update({ tabs }).eq("id", id).then(log("sharing.tabs"));
 }

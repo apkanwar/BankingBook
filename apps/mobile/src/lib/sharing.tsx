@@ -22,6 +22,7 @@ import {
 } from "@bankingbook/core";
 import {
   db,
+  emailInvites,
   fetchSharing,
   inviteToBook,
   leaveBook,
@@ -191,11 +192,13 @@ export function SharingProvider({ children }: { children: ReactNode }) {
         if (toBookTabs(tabs).length === 0) return whole("Pick at least one tab to share.");
         const existing = members.map((m) => m.email);
         const result: InviteResult = { sent: [], failed: [] };
+        const created: string[] = [];
         for (const email of emails) {
+          const id = uid();
           const error =
             inviteError(email, tabs, { ownEmail: me.email, existing }) ??
             (await inviteToBook(supabase, {
-              id: uid(),
+              id,
               owner_id: me.id,
               invitee_email: email,
               tabs: toBookTabs(tabs),
@@ -204,8 +207,10 @@ export function SharingProvider({ children }: { children: ReactNode }) {
           else {
             result.sent.push(email);
             existing.push(email);
+            created.push(id);
           }
         }
+        emailInvites(supabase, created);
         if (result.sent.length) await refresh();
         return result;
       },
