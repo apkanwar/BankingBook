@@ -191,21 +191,23 @@ function PlanCard({ plan }: { plan: PaymentPlan }) {
           </div>
           <div className="text-xs text-gray-400">{plan.category}</div>
         </div>
-        <button
-          onClick={async () => {
-            if (
-              await confirm({
-                title: "Delete plan?",
-                message: `“${plan.name}” and all its costs and payoffs will be removed.`,
-              })
-            )
-              store.deletePlan(plan.id);
-          }}
-          className={iconDelete}
-          aria-label="Delete plan"
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
+        {!store.readOnly && (
+          <button
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: "Delete plan?",
+                  message: `“${plan.name}” and all its costs and payoffs will be removed.`,
+                })
+              )
+                store.deletePlan(plan.id);
+            }}
+            className={iconDelete}
+            aria-label="Delete plan"
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
+        )}
       </div>
 
       <div className="flex items-center justify-between text-sm">
@@ -235,7 +237,7 @@ function PlanCard({ plan }: { plan: PaymentPlan }) {
       {/* Auto-Plan: schedules the balance as end-of-month payoffs through
           December; turning it off removes the upcoming payoffs. Hidden once
           there's nothing left to spread (no costs, or fully paid). */}
-      {hasCosts && !paidOff && (
+      {hasCosts && !paidOff && !store.readOnly && (
         <div className="mt-4 rounded-xl border border-gray-200 bg-gray-50 p-3">
           {/* Toggle on the title row, description underneath: the text changes
               length when toggled, so the switch must not be centred on it. */}

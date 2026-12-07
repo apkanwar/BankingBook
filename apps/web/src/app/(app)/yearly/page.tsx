@@ -10,9 +10,16 @@ import { Toggle } from "@/components/Toggle";
 import { ExpenseLookup } from "@/components/ExpenseLookup";
 import { Masonry } from "@/components/Masonry";
 import { useStore, categoryColor } from "@/lib/store";
+import { useSharing } from "@/lib/sharing";
 
 export default function Yearly() {
   const store = useStore();
+  // A shared book may leave tabs out; their figures read "Hidden" here.
+  const { canSee } = useSharing();
+  const showIncome = canSee("income");
+  const showExpenses = canSee("expenses");
+  const showBudget = showIncome && showExpenses;
+  const hidden = (show: boolean, text: string) => (show ? text : "Hidden");
   const { totals, categoryTotals, monthly } = store.yearSummary;
 
   const totalExpenses = totals.expenses;
@@ -75,67 +82,83 @@ export default function Yearly() {
       ) : (
         <>
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <StatCard label="Income" value={formatCAD(totals.income)} tone="info" />
+            <StatCard
+              label="Income"
+              value={hidden(showIncome, formatCAD(totals.income))}
+              tone={showIncome ? "info" : undefined}
+            />
             <StatCard
               label="Saved"
-              value={formatCAD(totals.savings)}
-              tone={totals.savings >= 0 ? "good" : "bad"}
+              value={hidden(showBudget, formatCAD(totals.savings))}
+              tone={!showBudget ? undefined : totals.savings >= 0 ? "good" : "bad"}
             />
-            <StatCard label="Spent" value={formatCAD(totals.expenses)} tone="bad" />
+            <StatCard
+              label="Spent"
+              value={hidden(showExpenses, formatCAD(totals.expenses))}
+              tone={showExpenses ? "bad" : undefined}
+            />
             <StatCard
               label="Savings Rate"
-              value={formatPercentAccounting(savingsRate)}
-              tone={savingsRate >= 0 ? "good" : "bad"}
-              sub={`spent ${formatPercent(expenseRate)}`}
+              value={hidden(showBudget, formatPercentAccounting(savingsRate))}
+              tone={!showBudget ? undefined : savingsRate >= 0 ? "good" : "bad"}
+              sub={showBudget ? `spent ${formatPercent(expenseRate)}` : undefined}
             />
           </div>
 
           {/* A collage, not rows: each card drops into the shorter column and
               re-packs as cards grow or shrink (lookup ticks, Full Year View). */}
           <Masonry>
-            <Card key="category" title="Expenses by Category (Year)">
-              {donut.length === 0 ? (
-                <p className="py-6 text-center text-sm text-gray-400">
-                  No expenses this year.
-                </p>
-              ) : (
-                <DonutWithLegend
-                  data={donut}
-                  centerValue={formatCAD(totalExpenses)}
-                  centerLabel="spent"
+            {showExpenses && (
+              <Card key="category" title="Expenses by Category (Year)">
+                {donut.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-gray-400">
+                    No expenses this year.
+                  </p>
+                ) : (
+                  <DonutWithLegend
+                    data={donut}
+                    centerValue={formatCAD(totalExpenses)}
+                    centerLabel="spent"
+                  />
+                )}
+              </Card>
+            )}
+
+            {showBudget && (
+              <Card key="totals" title="Income · Saved · Spent (Year)">
+                <BarChart
+                  data={[
+                    { label: "Income", value: totals.income, color: colors.income },
+                    { label: "Saved", value: totals.savings, color: colors.saved },
+                    { label: "Spent", value: totals.expenses, color: colors.spent },
+                  ]}
+                  formatValue={(n) => formatCAD(n)}
                 />
-              )}
-            </Card>
+              </Card>
+            )}
 
-            <Card key="totals" title="Income · Saved · Spent (Year)">
-              <BarChart
-                data={[
-                  { label: "Income", value: totals.income, color: colors.income },
-                  { label: "Saved", value: totals.savings, color: colors.saved },
-                  { label: "Spent", value: totals.expenses, color: colors.spent },
-                ]}
-                formatValue={(n) => formatCAD(n)}
-              />
-            </Card>
+            {showExpenses && (
+              <Card key="trends" title="Spending Trends">
+                {trendSeries.length === 0 ? (
+                  <p className="py-6 text-center text-sm text-gray-400">
+                    No expenses this year.
+                  </p>
+                ) : (
+                  <CategoryTrendChart
+                    // Remount when the year or months change so trend picks reset.
+                    key={`${store.year}-${monthly.length}`}
+                    months={monthly.map((m) => m.month)}
+                    series={trendSeries}
+                  />
+                )}
+              </Card>
+            )}
 
-            <Card key="trends" title="Spending Trends">
-              {trendSeries.length === 0 ? (
-                <p className="py-6 text-center text-sm text-gray-400">
-                  No expenses this year.
-                </p>
-              ) : (
-                <CategoryTrendChart
-                  // Remount when the year or months change so trend picks reset.
-                  key={`${store.year}-${monthly.length}`}
-                  months={monthly.map((m) => m.month)}
-                  series={trendSeries}
-                />
-              )}
-            </Card>
-
-            <Card key="lookup" title="Expense Lookup">
-              <ExpenseLookup key={store.year} rows={lookupRows} />
-            </Card>
+            {showExpenses && (
+              <Card key="lookup" title="Expense Lookup">
+                <ExpenseLookup key={store.year} rows={lookupRows} />
+              </Card>
+            )}
 
             <Card key="monthly" title="Monthly Breakdown">
               <table className="w-full text-sm">
@@ -154,16 +177,19 @@ export default function Yearly() {
                     <tr key={m.month} className="border-t border-gray-100">
                       <td className="py-2 font-medium">{m.month}</td>
                       <td className="py-2 text-right tabular-nums">
-                        {formatCAD(m.income)}
+                        {hidden(showIncome, formatCAD(m.income))}
                       </td>
                       <td className="py-2 text-right tabular-nums text-saved">
-                        {formatCAD(m.savings)}
+                        {hidden(showBudget, formatCAD(m.savings))}
                       </td>
                       <td className="py-2 text-right tabular-nums text-spent">
-                        {formatCAD(m.expenses)}
+                        {hidden(showExpenses, formatCAD(m.expenses))}
                       </td>
                       <td className="hidden py-2 text-right tabular-nums text-gray-500 sm:table-cell">
-                        {formatPercentAccounting(m.income ? (m.savings / m.income) * 100 : 0)}
+                        {hidden(
+                          showBudget,
+                          formatPercentAccounting(m.income ? (m.savings / m.income) * 100 : 0),
+                        )}
                       </td>
                     </tr>
                   ))}

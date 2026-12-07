@@ -3,25 +3,27 @@ import { Image, Pressable, Text, View } from 'react-native';
 import { router, usePathname, type Href } from 'expo-router';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
+import type { BookTab } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
 
 import { Avatar } from './Avatar';
+import { BookSwitcherSheet } from './BookSwitcher';
 import { Badge } from './ui';
 import { useLayout } from '@/lib/layout';
 import { useStore } from '@/lib/store';
-import { useInvestments } from '@/lib/investments';
+import { useNotificationBadge, useSharing } from '@/lib/sharing';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
 // Mirrors the web app's Sidebar NAV (apps/web/src/components/Sidebar.tsx);
 // icons match the Details menu cards.
-const NAV: { href: Href & string; label: string; icon: IconName; badge?: string }[] = [
-  { href: '/', label: 'Dashboard', icon: 'home-outline' },
-  { href: '/budget/income', label: 'Income', icon: 'wallet-outline' },
-  { href: '/budget/expenses', label: 'Expenses', icon: 'receipt-outline' },
-  { href: '/budget/plans', label: 'Payment Plans', icon: 'flag-outline' },
-  { href: '/budget/investments', label: 'Investments', icon: 'trending-up-outline' },
-  { href: '/budget/year', label: 'Yearly', icon: 'calendar-outline' },
+const NAV: { href: Href & string; label: string; icon: IconName; tab: BookTab; badge?: string }[] = [
+  { href: '/', label: 'Dashboard', icon: 'home-outline', tab: 'dashboard' },
+  { href: '/budget/income', label: 'Income', icon: 'wallet-outline', tab: 'income' },
+  { href: '/budget/expenses', label: 'Expenses', icon: 'receipt-outline', tab: 'expenses' },
+  { href: '/budget/plans', label: 'Payment Plans', icon: 'flag-outline', tab: 'plans' },
+  { href: '/budget/investments', label: 'Investments', icon: 'trending-up-outline', tab: 'investments' },
+  { href: '/budget/year', label: 'Yearly', icon: 'calendar-outline', tab: 'yearly' },
 ];
 
 // Modal routes (opened over a section) that shouldn't clear its highlight.
@@ -118,9 +120,10 @@ export function Sidebar() {
   }
   const store = useStore();
   const { rail, sidebarWidth } = useLayout();
-  const inv = useInvestments();
-  // Over-contribution warnings count in the badge while they hold.
-  const unread = store.unreadCount + inv.alerts.length;
+  const unread = useNotificationBadge();
+  // A shared book may leave tabs out.
+  const { canSee, activeBook } = useSharing();
+  const [booksOpen, setBooksOpen] = useState(false);
 
   return (
     <SafeAreaView
@@ -150,7 +153,7 @@ export function Sidebar() {
       )}
 
       <View style={{ flex: 1, gap: rail ? 8 : 4, paddingHorizontal: rail ? 0 : 12 }}>
-        {NAV.map((item) => {
+        {NAV.filter((item) => canSee(item.tab)).map((item) => {
           const active = isActive(pathname, item.href);
           return (
             <NavRow
@@ -193,13 +196,57 @@ export function Sidebar() {
             )
           }
         />
+        {/* The user's own picture, and the arrow that opens the books they
+            can switch between (a badge on the rail, beside it expanded). */}
         <NavRow
-          label="Profile"
+          label={activeBook ? `Profile, viewing ${activeBook.name}'s book` : 'Profile'}
           icon={store.user ? <Avatar name={store.user.avatar} size={rail ? 28 : 24} /> : null}
           rail={rail}
           onPress={() => router.push('/profile')}
+          trailing={
+            rail ? (
+              // A badge on the avatar, so the row keeps its place beside "+".
+              <Pressable
+                onPress={() => setBooksOpen(true)}
+                hitSlop={10}
+                accessibilityRole="button"
+                accessibilityLabel="Switch banking book"
+                className="active:opacity-60"
+                style={{
+                  position: 'absolute',
+                  right: 4,
+                  bottom: 2,
+                  width: 18,
+                  height: 18,
+                  borderRadius: 9,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.white,
+                  borderWidth: 1,
+                  borderColor: colors.gray[200],
+                }}
+              >
+                <Ionicons name="chevron-down" size={12} color={colors.gray[600]} />
+              </Pressable>
+            ) : (
+              <Pressable
+                onPress={() => setBooksOpen(true)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Switch banking book"
+                className="-my-1 rounded-full p-1 active:opacity-60"
+              >
+                <Ionicons name="chevron-down" size={16} color={colors.gray[500]} />
+              </Pressable>
+            )
+          }
         />
       </View>
+      <BookSwitcherSheet
+        visible={booksOpen}
+        onClose={() => setBooksOpen(false)}
+        from={pathname}
+      />
     </SafeAreaView>
   );
 }

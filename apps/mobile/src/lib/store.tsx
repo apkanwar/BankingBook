@@ -287,6 +287,11 @@ export interface Store {
   setMonth: (m: number) => void;
 
   user: AppUser | null;
+  /** The open book owner's birthday (mine, or a shared book's): Investments
+   *  reads TFSA room from it. */
+  bookBirthday: string | null;
+  /** Viewing someone else's book: every change to it is ignored. */
+  readOnly: boolean;
   setAvatar: (avatar: string) => void;
   /** Save the profile birthday (YYYY-MM-DD, or null to clear). */
   setBirthday: (birthday: string | null) => void;
@@ -451,7 +456,49 @@ const ADVICE_DISMISSED_KEY = "bankingbook.savingsAdviceDismissed";
 /** Device-local key of the last cleared (not-following) savings-plan advice. */
 const ADVICE_CLEARED_KEY = "bankingbook.savingsAdviceCleared";
 
-export function BudgetProvider({ children }: { children: ReactNode }) {
+/** Everything that changes the open book. View-only (shared) books swap these
+ *  for no-ops, so nothing a guest taps can write to the owner's data. */
+const BOOK_MUTATIONS = [
+  "setSavingsGoalForYear", "setMonthSavingsOverride",
+  "addIncome", "updateIncome", "deleteIncome",
+  "addExpense", "updateExpense", "deleteExpense", "setRecurringEnd",
+  "addCategory", "addDescription",
+  "addPlan", "deletePlan", "addPlanItem", "updatePlanItem", "deletePlanItem",
+  "addPlanPayment", "setPlanAutoPlan", "rebalanceAutoPlans", "updatePlanPayment",
+  "deletePlanPayment", "setPlanDates", "setTripExpenseOverride",
+  "applySavingsCatchUp", "applySavingsAdvice",
+  "addMerchantRule", "deleteMerchantRule", "setQuickActions",
+  "saveLookupPreset", "deleteLookupPreset",
+] as const satisfies readonly (keyof Store)[];
+
+function readOnlyStore(store: Store): Store {
+  const guarded: Store = { ...store };
+  for (const key of BOOK_MUTATIONS) {
+    (guarded as unknown as Record<string, unknown>)[key] = () => undefined;
+  }
+  guarded.addExpense = () => "";
+  guarded.addPlanPayment = () => "";
+  guarded.addCategory = (name) =>
+    store.categories.find((c) => c.name === name) ?? { name, color: "#78716C" };
+  guarded.saveLookupPreset = () => ({ ok: false, error: "This book is view-only." });
+  return guarded;
+}
+
+export function BudgetProvider({
+  children,
+  ownerId = null,
+}: {
+  children: ReactNode;
+  /** Whose book to show: one shared with me (view-only), or mine (null).
+   *  Changing it reloads in place (the navigation stack below stays put). */
+  ownerId?: string | null;
+}) {
+  // The book the data on hand belongs to. Until a switch finishes loading,
+  // the old book's data is still showing: nothing may write, and the
+  // write-back effects below (Auto-Plan, year pins) must not run.
+  const [loadedOwner, setLoadedOwner] = useState<string | null | undefined>(undefined);
+  const switching = loadedOwner !== undefined && loadedOwner !== ownerId;
+  const readOnly = ownerId != null || switching;
   const supabase = useMemo(() => db(), []);
   // Reactive (not a ref): the actions memo derives `uoid` from this, and under
   // the React Compiler a ref read wouldn't re-trigger the memo after hydration,
@@ -463,6 +510,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
 
   const [loading, setLoading] = useState(true);
   const [user, setUser] = useState<AppUser | null>(null);
+  const [bookBirthday, setBookBirthday] = useState<string | null>(null);
   const [year, setYear] = useState(() => new Date().getFullYear());
   const [month, setMonth] = useState(() => new Date().getMonth() + 1);
   const [yearToDate, setYearToDate] = useState(true);
@@ -509,7 +557,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     [],
   );
   const hydrate = useCallback(async () => {
-    const raw = await fetchAll(supabase);
+    const raw = await fetchAll(supabase, ownerId);
     if (!mounted.current) return;
       if (!raw) {
         setLoading(false);
@@ -523,6 +571,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         memberSince: raw.identity.createdAt,
         birthday: raw.profile?.birthday ?? null,
       });
+      setBookBirthday(raw.bookProfile?.birthday ?? null);
 
       const idByName = new Map<string, string>();
       const nameById = new Map<string, string>();
@@ -540,11 +589,11 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       usedColors.current = new Set(cats.map((c) => c.color));
       setCategories(cats);
 
+      const goals: YearlySavingsGoals = {};
+      for (const [y, v] of Object.entries(raw.bookProfile?.yearly_savings_goals ?? {}))
+        goals[y] = Number(v);
+      setYearlyGoals(goals);
       if (raw.profile) {
-        const goals: YearlySavingsGoals = {};
-        for (const [y, v] of Object.entries(raw.profile.yearly_savings_goals))
-          goals[y] = Number(v);
-        setYearlyGoals(goals);
         setMerchantRules(raw.profile.merchant_rules);
         setQuickActions(raw.profile.quick_actions as QuickAction[]);
         setLookupPresets(parsePresets(raw.profile.lookup_presets));
@@ -661,8 +710,9 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
         })),
       );
 
+      setLoadedOwner(ownerId);
       setLoading(false);
-  }, [supabase]);
+  }, [supabase, ownerId]);
 
   useEffect(() => {
     // Every setState inside hydrate happens after `await fetchAll`, so this
@@ -1180,7 +1230,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     const savingsAdviceScope = `${realMonthKey}|${goalFor(currentYear)}|${pctForMonth(realMonthKey)}`;
     const inScope = (key: string | null | undefined) => key === savingsAdviceScope;
     const savingsAdvice =
-      computedAdvice && savingsPlanAlerts && !inScope(clearedAdviceKey)
+      computedAdvice && !readOnly && savingsPlanAlerts && !inScope(clearedAdviceKey)
         ? computedAdvice
         : null;
     const savingsAdviceDismissed =
@@ -1236,12 +1286,15 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       setYear,
       setMonth,
       user,
+      bookBirthday,
+      readOnly,
       setAvatar: (avatar) => {
         setUser((u) => (u ? { ...u, avatar } : u));
         if (uoid) pUpdateProfile(supabase, uoid, { avatar });
       },
       setBirthday: (birthday) => {
         setUser((u) => (u ? { ...u, birthday } : u));
+        if (!readOnly) setBookBirthday(birthday);
         if (uoid) pUpdateProfile(supabase, uoid, { birthday });
       },
       availableYears,
@@ -1933,7 +1986,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
       },
     };
   }, [
-    supabase, hydrate, authId, loading, user, merchantRules, quickActions, lookupPresets,
+    supabase, hydrate, authId, loading, user, bookBirthday, readOnly, merchantRules, quickActions, lookupPresets,
     year, month, monthKey, yearToDate, yearlyGoals, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
     recurringContributions,
@@ -1980,12 +2033,12 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
           .map((x) => [x.date, x.amount, x.locked ?? false]),
       ]),
     ]);
-    if (autoPlanFp.current === fp) return;
+    if (autoPlanFp.current === fp || readOnly) return;
     autoPlanFp.current = fp;
     value.rebalanceAutoPlans();
   }, [
     loading, oneTime, recExpenses, incomeSeries, savingsOverrides,
-    yearlyGoals, plans, value,
+    yearlyGoals, plans, value, readOnly,
   ]);
 
   /**
@@ -1996,7 +2049,7 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
    */
   const savedPins = useRef<string | null>(null);
   useEffect(() => {
-    if (loading || !authId) return;
+    if (loading || !authId || readOnly) return;
     const currentYear = new Date().getFullYear();
     const pinned = withPinnedYears(
       yearlyGoals,
@@ -2007,9 +2060,14 @@ export function BudgetProvider({ children }: { children: ReactNode }) {
     if (savedPins.current === json) return;
     savedPins.current = json;
     pUpdateProfile(supabase, authId, { yearly_savings_goals: pinned });
-  }, [loading, authId, supabase, yearlyGoals, value.availableYears]);
+  }, [loading, authId, supabase, yearlyGoals, value.availableYears, readOnly]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const exposed = useMemo(() => {
+    if (!readOnly) return value;
+    const guarded = readOnlyStore(value);
+    return switching ? { ...guarded, loading: true } : guarded;
+  }, [readOnly, switching, value]);
+  return <Ctx.Provider value={exposed}>{children}</Ctx.Provider>;
 }
 
 export function useStore() {

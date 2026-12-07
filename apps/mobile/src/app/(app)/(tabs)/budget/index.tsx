@@ -2,11 +2,13 @@ import { useCallback } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter, type Href } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import type { BookTab } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
 
 import { Badge, Screen } from '@/components/ui';
 import { AppHeader } from '@/components/AppHeader';
 import { useLayout } from '@/lib/layout';
+import { useSharing } from '@/lib/sharing';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -43,18 +45,30 @@ function MenuCard({
   );
 }
 
+// Details sections, in menu order. A shared book may leave some out.
+const SECTIONS: { tab: BookTab; icon: IconName; label: string; href: Href & string }[] = [
+  { tab: 'expenses', icon: 'receipt-outline', label: 'Expenses', href: '/budget/expenses' },
+  { tab: 'income', icon: 'wallet-outline', label: 'Income', href: '/budget/income' },
+  { tab: 'plans', icon: 'flag-outline', label: 'Plans', href: '/budget/plans' },
+  { tab: 'investments', icon: 'trending-up-outline', label: 'Investments', href: '/budget/investments' },
+  { tab: 'yearly', icon: 'calendar-outline', label: 'Year', href: '/budget/year' },
+];
+
 export default function Budget() {
   const router = useRouter();
   const go = (href: Href) => () => router.push(href);
+  const { canSee } = useSharing();
+  const sections = SECTIONS.filter((s) => canSee(s.tab));
 
   // With the open-landscape sidebar listing every section, this menu would
-  // only duplicate it, so open Expenses on top (pushed, so rotating back to
-  // the tab bar still has the menu underneath).
+  // only duplicate it, so open the first section on top (pushed, so rotating
+  // back to the tab bar still has the menu underneath).
   const { sidebar } = useLayout();
   useFocusEffect(
     useCallback(() => {
-      if (sidebar) router.push('/budget/expenses');
-    }, [sidebar, router]),
+      const first = SECTIONS.find((s) => canSee(s.tab));
+      if (sidebar && first) router.push(first.href);
+    }, [sidebar, router, canSee]),
   );
 
   return (
@@ -62,11 +76,14 @@ export default function Budget() {
       <AppHeader title="Details" />
 
       <View className="mt-1">
-        <MenuCard icon="receipt-outline" label="Expenses" onPress={go('/budget/expenses')} />
-        <MenuCard icon="wallet-outline" label="Income" onPress={go('/budget/income')} />
-        <MenuCard icon="flag-outline" label="Plans" onPress={go('/budget/plans')} />
-        <MenuCard icon="trending-up-outline" label="Investments" onPress={go('/budget/investments')} />
-        <MenuCard icon="calendar-outline" label="Year" onPress={go('/budget/year')} />
+        {sections.map((s) => (
+          <MenuCard key={s.tab} icon={s.icon} label={s.label} onPress={go(s.href)} />
+        ))}
+        {sections.length === 0 ? (
+          <Text className="py-8 text-center text-sm text-gray-400">
+            Nothing else is shared with you in this book.
+          </Text>
+        ) : null}
       </View>
     </Screen>
   );

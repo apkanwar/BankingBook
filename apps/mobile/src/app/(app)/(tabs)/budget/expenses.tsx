@@ -12,6 +12,7 @@ import { useStore, categoryColor, type ExpenseRow } from '@/lib/store';
 import { useLayout } from '@/lib/layout';
 import { barButton } from '@/lib/native-header';
 import { useSectionStack } from '@/lib/section-stack';
+import { SharedSection } from '@/components/NotSharedScreen';
 
 // The sort chip cycles through these in order.
 type Sort = 'newest' | 'oldest' | 'highest' | 'lowest';
@@ -23,7 +24,16 @@ const SORT_LABEL: Record<Sort, string> = {
   lowest: 'Lowest',
 };
 
+/** Hidden when the open shared book doesn't include it. */
 export default function Expenses() {
+  return (
+    <SharedSection tab="expenses" title="Expenses">
+      <ExpensesScreen />
+    </SharedSection>
+  );
+}
+
+function ExpensesScreen() {
   useSectionStack();
   const store = useStore();
   const router = useRouter();
@@ -75,8 +85,10 @@ export default function Expenses() {
   // Folded and in open landscape, the select controls are native buttons in
   // iOS 27.1's vertical bar (see budget/_layout).
   const { nativeBack: nativeSelect } = useLayout();
+  // A shared book is view-only: no select mode, rows don't open the editor.
+  const { readOnly } = store;
   const selectItems =
-    rows.length === 0
+    rows.length === 0 || readOnly
       ? []
       : !selecting
         ? [barButton('Select', 'checkmark.circle', () => setSelecting(true))]
@@ -91,7 +103,7 @@ export default function Expenses() {
           ];
 
   const selectControls =
-    rows.length === 0 ? null : !selecting ? (
+    rows.length === 0 || readOnly ? null : !selecting ? (
       <GlassIconButton icon="checkmark-circle-outline" onPress={() => setSelecting(true)} />
     ) : (
       // X + select-all + trash, connected in one glass pill.
@@ -202,6 +214,7 @@ export default function Expenses() {
             <Pressable
               key={e.id}
               onPress={() => (selecting ? toggle(e.id) : setEdit(e))}
+              disabled={readOnly}
               className="active:opacity-70"
             >
               <Card>

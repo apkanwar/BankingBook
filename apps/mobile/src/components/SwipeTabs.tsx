@@ -13,10 +13,21 @@ const GUTTER = 16;
  * than the space down to the bottom of the screen, so a short page can still
  * be swiped anywhere below its content.
  */
-export function SwipeTabs({ tabs, children }: { tabs: string[]; children: ReactNode }) {
+export function SwipeTabs({
+  tabs,
+  children,
+  initialIndex = 0,
+}: {
+  tabs: string[];
+  children: ReactNode;
+  /** The page to open on (read once, on mount). */
+  initialIndex?: number;
+}) {
   const pages = Children.toArray(children);
   const scrollRef = useRef<ScrollView>(null);
-  const [index, setIndex] = useState(0);
+  const [index, setIndex] = useState(initialIndex);
+  // Where the pager opens: the pager mounts once its width is known.
+  const [startIndex] = useState(initialIndex);
   // Set while a tapped tab scrolls into place, so the pages it passes don't
   // flash as active on the way.
   const target = useRef<number | null>(null);
@@ -52,6 +63,8 @@ export function SwipeTabs({ tabs, children }: { tabs: string[]; children: ReactN
               className={`flex-1 items-center rounded-full py-2 ${active ? 'bg-white shadow-sm' : ''}`}
             >
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 className={`text-sm ${active ? 'font-semibold text-brand-700' : 'font-medium text-gray-600'}`}
               >
                 {t}
@@ -71,6 +84,7 @@ export function SwipeTabs({ tabs, children }: { tabs: string[]; children: ReactN
           <ScrollView
             ref={scrollRef}
             horizontal
+            contentOffset={{ x: startIndex * pageWidth, y: 0 }}
             pagingEnabled
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={16}

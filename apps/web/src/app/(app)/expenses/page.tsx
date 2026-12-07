@@ -36,6 +36,7 @@ function Section({
   onToggle,
   onEdit,
   onDelete,
+  editable,
 }: {
   title: string;
   items: ExpenseRow[];
@@ -45,6 +46,8 @@ function Section({
   onToggle: (id: string, shiftKey: boolean) => void;
   onEdit: (e: ExpenseRow) => void;
   onDelete: (e: ExpenseRow) => void;
+  /** False in a shared (view-only) book: no edit or delete buttons. */
+  editable: boolean;
 }) {
   const sum = items.reduce((s, e) => s + e.amount, 0);
   if (items.length === 0) return null;
@@ -62,7 +65,7 @@ function Section({
             {/* On phones the category folds under the description instead. */}
             <th className="hidden w-44 pb-2 font-medium md:table-cell">Category</th>
             <th className="w-20 pb-2 text-right font-medium sm:w-28">Amount</th>
-            {!selecting && <th className="w-16 pb-2" />}
+            {!selecting && editable && <th className="w-16 pb-2" />}
           </tr>
         </thead>
         <tbody>
@@ -97,7 +100,7 @@ function Section({
                   </span>
                 </td>
                 <td className="py-2 text-right font-medium tabular-nums">{formatCAD(e.amount)}</td>
-                {!selecting && (
+                {!selecting && editable && (
                   <td className="py-2 text-right">
                     <span className="inline-flex gap-1">
                       <button onClick={() => onEdit(e)} className={iconEdit} aria-label="Edit"><Pencil className="h-4 w-4" /></button>
@@ -255,9 +258,11 @@ export default function Expenses() {
                 </button>
               </>
             ) : (
-              <button onClick={() => setSelecting(true)} className={btnSecondary}>
-                Select
-              </button>
+              !store.readOnly && (
+                <button onClick={() => setSelecting(true)} className={btnSecondary}>
+                  Select
+                </button>
+              )
             )}
           </div>
         )}
@@ -296,6 +301,7 @@ export default function Expenses() {
           onToggle={toggle}
           onEdit={setEdit}
           onDelete={deleteOne}
+          editable={!store.readOnly}
         />
       ))}
 

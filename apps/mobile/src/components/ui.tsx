@@ -32,6 +32,7 @@ import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context'
 import { colors } from '@bankingbook/ui';
 
 import { GlassIconButton } from './glass';
+import { SharedBookBanner } from './SharedBookBanner';
 import {
   DUO_BOTTOM_GAP,
   pick,
@@ -521,29 +522,33 @@ export function DetailHeader({
   const { sidebar, chrome } = useLayout();
   const showBack = !hideBack && !(hideBackWithSidebar && (sidebar || chrome === 'strip'));
   // Back on the left, controls on the right, title centered as an overlay that
-  // ignores touches so it never shifts as the right controls grow.
+  // ignores touches so it never shifts as the right controls grow. A shared
+  // book's banner sits under it.
   return (
-    <View className="h-10 flex-row items-center justify-between">
-      {showBack ? <GlassIconButton icon="chevron-back" onPress={onBack} /> : <View className="w-10" />}
-      {/* `absolute` is load-bearing: without it RN treats inset-0 as a zero
-          offset on a normal flex child, so justify-between shoves the title
-          left as soon as the right-hand controls grow (e.g. select mode). */}
-      <View
-        pointerEvents="none"
-        className="absolute inset-0 items-center justify-center px-14"
-      >
-        <Text className="text-2xl font-bold text-gray-900" numberOfLines={1}>
-          {title}
-        </Text>
-      </View>
-      {badge || right ? (
-        <View className="flex-row items-center gap-2">
-          {badge ? <Badge label={badge} /> : null}
-          {right}
+    <View className="gap-3">
+      <View className="h-10 flex-row items-center justify-between">
+        {showBack ? <GlassIconButton icon="chevron-back" onPress={onBack} /> : <View className="w-10" />}
+        {/* `absolute` is load-bearing: without it RN treats inset-0 as a zero
+            offset on a normal flex child, so justify-between shoves the title
+            left as soon as the right-hand controls grow (e.g. select mode). */}
+        <View
+          pointerEvents="none"
+          className="absolute inset-0 items-center justify-center px-14"
+        >
+          <Text className="text-2xl font-bold text-gray-900" numberOfLines={1}>
+            {title}
+          </Text>
         </View>
-      ) : (
-        <View className="w-10" />
-      )}
+        {badge || right ? (
+          <View className="flex-row items-center gap-2">
+            {badge ? <Badge label={badge} /> : null}
+            {right}
+          </View>
+        ) : (
+          <View className="w-10" />
+        )}
+      </View>
+      <SharedBookBanner />
     </View>
   );
 }

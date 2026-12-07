@@ -110,38 +110,45 @@ export default function PlanDetail() {
           toward this plan’s real cost - no need to re-enter anything. Recurring
           charges stay off by default; tick any that were part of the trip below.
         </p>
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-gray-500">From</span>
-            <DateInput
-              value={plan.startDate ?? ""}
-              max={plan.endDate ?? undefined}
-              onChange={(v) => store.setPlanDates(plan.id, v || null, plan.endDate)}
-              placeholder="Not set"
-              clearable
-              className="min-w-36 rounded-full border border-gray-200 px-4 py-2 text-sm"
-            />
-          </label>
-          <label className="block">
-            <span className="mb-1 block text-xs font-medium text-gray-500">To</span>
-            <DateInput
-              value={plan.endDate ?? ""}
-              min={plan.startDate ?? undefined}
-              onChange={(v) => store.setPlanDates(plan.id, plan.startDate, v || null)}
-              placeholder="Not set"
-              clearable
-              className="min-w-36 rounded-full border border-gray-200 px-4 py-2 text-sm"
-            />
-          </label>
-          {hasTrip && (
-            <button
-              onClick={() => store.setPlanDates(plan.id, null, null)}
-              className="rounded-full px-3 py-2 text-sm font-medium text-gray-500 hover:bg-brand-100"
-            >
-              Clear
-            </button>
-          )}
-        </div>
+        {!store.readOnly && (
+          <div className="flex flex-wrap items-end gap-3">
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-gray-500">From</span>
+              <DateInput
+                value={plan.startDate ?? ""}
+                max={plan.endDate ?? undefined}
+                onChange={(v) => store.setPlanDates(plan.id, v || null, plan.endDate)}
+                placeholder="Not set"
+                clearable
+                className="min-w-36 rounded-full border border-gray-200 px-4 py-2 text-sm"
+              />
+            </label>
+            <label className="block">
+              <span className="mb-1 block text-xs font-medium text-gray-500">To</span>
+              <DateInput
+                value={plan.endDate ?? ""}
+                min={plan.startDate ?? undefined}
+                onChange={(v) => store.setPlanDates(plan.id, plan.startDate, v || null)}
+                placeholder="Not set"
+                clearable
+                className="min-w-36 rounded-full border border-gray-200 px-4 py-2 text-sm"
+              />
+            </label>
+            {hasTrip && (
+              <button
+                onClick={() => store.setPlanDates(plan.id, null, null)}
+                className="rounded-full px-3 py-2 text-sm font-medium text-gray-500 hover:bg-brand-100"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+        )}
+        {store.readOnly && (
+          <p className="text-sm text-gray-700">
+            {hasTrip ? `${plan.startDate} to ${plan.endDate}` : "No trip dates set."}
+          </p>
+        )}
       </Card>
 
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
@@ -230,6 +237,7 @@ export default function PlanDetail() {
                             )
                           }
                           className="h-4 w-4 accent-brand-500"
+                          disabled={store.readOnly}
                           aria-label="Include in trip"
                         />
                       </td>
@@ -248,13 +256,15 @@ export default function PlanDetail() {
                         {formatCAD(r.amount)}
                       </td>
                       <td className="py-2 text-right">
-                        <button
-                          onClick={() => setEditExpense(r)}
-                          className={iconEdit}
-                          aria-label="Edit expense"
-                        >
-                          <Pencil className="h-4 w-4" />
-                        </button>
+                        {!store.readOnly && (
+                          <button
+                            onClick={() => setEditExpense(r)}
+                            className={iconEdit}
+                            aria-label="Edit expense"
+                          >
+                            <Pencil className="h-4 w-4" />
+                          </button>
+                        )}
                       </td>
                     </tr>
                   );

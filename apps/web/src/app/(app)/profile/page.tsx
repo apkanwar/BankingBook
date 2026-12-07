@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Image from "next/image";
+import { useSearchParams } from "next/navigation";
 import { Trash2, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
 import {
   AVATAR_PRESETS,
@@ -16,13 +17,25 @@ import { useStore, categoryColor } from "@/lib/store";
 import { useConfirm } from "@/components/Confirm";
 import { createClient } from "@/lib/supabase/client";
 import { DateInput } from "@/components/DateInput";
+import { BookSwitcherCard, SharingSettings } from "@/components/SharingSettings";
 
-const TABS = ["About", "Settings", "Notifications"] as const;
+const TABS = ["About", "Settings", "Sharing", "Notifications"] as const;
 type Tab = (typeof TABS)[number];
 
 export default function Profile() {
-  const { user, setAvatar } = useStore();
-  const [tab, setTab] = useState<Tab>("About");
+  const { user, setAvatar, readOnly } = useStore();
+  // "/profile?tab=sharing" (the sidebar's Manage Sharing) opens that tab,
+  // even when the page is already open on another one.
+  const tabParam = useSearchParams().get("tab");
+  const linked = TABS.find((t) => t.toLowerCase() === tabParam) ?? null;
+  const [picked, setPicked] = useState<Tab | null>(null);
+  const [seenParam, setSeenParam] = useState(tabParam);
+  if (seenParam !== tabParam) {
+    setSeenParam(tabParam);
+    setPicked(null);
+  }
+  const tab: Tab = picked ?? linked ?? "About";
+  const setTab = setPicked;
   const memberSince = user
     ? new Intl.DateTimeFormat("en-CA", {
         month: "long",
@@ -58,6 +71,8 @@ export default function Profile() {
 
       {tab === "About" && (
         <>
+          <BookSwitcherCard />
+
           <Card>
             <div className="flex flex-col items-center gap-3 text-center">
               <Image
@@ -122,12 +137,21 @@ export default function Profile() {
         </>
       )}
 
-      {tab === "Settings" && (
-        <>
-          <YearlySavingsGoal />
-          <MerchantRules />
-        </>
-      )}
+      {tab === "Settings" &&
+        (readOnly ? (
+          <Card>
+            <p className="text-sm text-gray-500">
+              Settings belong to each book. Switch back to your own book to change yours.
+            </p>
+          </Card>
+        ) : (
+          <>
+            <YearlySavingsGoal />
+            <MerchantRules />
+          </>
+        ))}
+
+      {tab === "Sharing" && <SharingSettings />}
 
       {tab === "Notifications" && <NotificationSettingsCard />}
     </div>

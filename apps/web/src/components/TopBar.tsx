@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Bell, ChevronDown, ChevronLeft, ChevronRight, Plus, Receipt, Wallet, Target, FileUp, type LucideIcon } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useInvestments } from "@/lib/investments";
+import { useSharing } from "@/lib/sharing";
 import { ExpenseModal } from "./ExpenseModal";
 import { IncomeModal } from "./IncomeModal";
 import { PlanModal } from "./PlanModal";
@@ -21,8 +22,11 @@ type AddModal = "expense" | "income" | "plan";
 export function TopBar() {
   const store = useStore();
   const inv = useInvestments();
-  // Over-contribution warnings stay in the badge while they hold.
-  const badge = store.unreadCount + inv.alerts.length;
+  const sharing = useSharing();
+  const { readOnly } = store;
+  // Over-contribution warnings stay in the badge while they hold, and so do
+  // invites until they're answered.
+  const badge = store.unreadCount + inv.alerts.length + sharing.invites.length;
   const [menuOpen, setMenuOpen] = useState(false);
   const [modal, setModal] = useState<AddModal | null>(null);
   const [showUpload, setShowUpload] = useState(false);
@@ -70,6 +74,8 @@ export function TopBar() {
   // Global add shortcuts: ⌘/Ctrl + Shift + E / I / P / G, and U to import.
   useEffect(() => {
     function onKey(e: KeyboardEvent) {
+      // Shared books are view-only: nothing to add.
+      if (readOnly) return;
       if (!(e.metaKey || e.ctrlKey) || !e.shiftKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === "u") {
@@ -91,7 +97,7 @@ export function TopBar() {
     }
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, []);
+  }, [readOnly]);
 
   return (
     <div className="flex items-center justify-between gap-2 border-b border-gray-200 bg-white px-4 py-3 sm:px-8">
@@ -145,35 +151,38 @@ export function TopBar() {
           )}
         </button>
 
-        <div className="relative">
-          <button
-            onClick={() => setMenuOpen((o) => !o)}
-            className="flex items-center gap-1.5 rounded-full bg-brand p-2 text-sm font-semibold text-white hover:brightness-95 sm:px-3 sm:py-1.5"
-            aria-label="Add"
-          >
-            <Plus className="h-4 w-4" />
-            <span className="hidden sm:inline">Add</span>
-          </button>
-          {menuOpen && (
-            <>
-              <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
-              <div className="absolute right-0 z-20 mt-1 w-64 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
-                <MenuItem icon={Receipt} label="Expense" shortcut={`${modKey}⇧E`} onClick={() => open("expense")} />
-                <MenuItem icon={Wallet} label="Income" shortcut={`${modKey}⇧I`} onClick={() => open("income")} />
-                <MenuItem icon={Target} label="Payment Plan" shortcut={`${modKey}⇧P`} onClick={() => open("plan")} />
-                <MenuItem
-                  icon={FileUp}
-                  label="Import Transactions"
-                  shortcut={`${modKey}⇧U`}
-                  onClick={() => {
-                    setShowUpload(true);
-                    setMenuOpen(false);
-                  }}
-                />
-              </div>
-            </>
-          )}
-        </div>
+        {/* Shared books are view-only: nothing to add. */}
+        {!readOnly && (
+          <div className="relative">
+            <button
+              onClick={() => setMenuOpen((o) => !o)}
+              className="flex items-center gap-1.5 rounded-full bg-brand p-2 text-sm font-semibold text-white hover:brightness-95 sm:px-3 sm:py-1.5"
+              aria-label="Add"
+            >
+              <Plus className="h-4 w-4" />
+              <span className="hidden sm:inline">Add</span>
+            </button>
+            {menuOpen && (
+              <>
+                <div className="fixed inset-0 z-10" onClick={() => setMenuOpen(false)} />
+                <div className="absolute right-0 z-20 mt-1 w-64 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+                  <MenuItem icon={Receipt} label="Expense" shortcut={`${modKey}⇧E`} onClick={() => open("expense")} />
+                  <MenuItem icon={Wallet} label="Income" shortcut={`${modKey}⇧I`} onClick={() => open("income")} />
+                  <MenuItem icon={Target} label="Payment Plan" shortcut={`${modKey}⇧P`} onClick={() => open("plan")} />
+                  <MenuItem
+                    icon={FileUp}
+                    label="Import Transactions"
+                    shortcut={`${modKey}⇧U`}
+                    onClick={() => {
+                      setShowUpload(true);
+                      setMenuOpen(false);
+                    }}
+                  />
+                </div>
+              </>
+            )}
+          </div>
+        )}
       </div>
 
       {modal === "expense" && (

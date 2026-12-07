@@ -3,7 +3,7 @@ import { Stack } from 'expo-router';
 import { useLayout } from '@/lib/layout';
 import { BACK_HEADER, landscapeHeader, rootHeader } from '@/lib/native-header';
 import { useStore } from '@/lib/store';
-import { useInvestments } from '@/lib/investments';
+import { useNotificationBadge } from '@/lib/sharing';
 
 // The Details menu stays under any section opened from the sidebar, so the
 // tab bar's back button still leads to it after rotating out of landscape.
@@ -19,7 +19,7 @@ export default function BudgetLayout() {
   // gets a back button there.
   const { chrome, nativeBack } = useLayout();
   const store = useStore();
-  const alerts = useInvestments().alerts.length;
+  const badge = useNotificationBadge();
   return (
     <Stack
       screenOptions={({ route }) => {
@@ -31,7 +31,7 @@ export default function BudgetLayout() {
           if (route.name === 'plans/[id]') return landscapeHeader(true);
           return { headerShown: false };
         }
-        if (route.name === 'index') return rootHeader(store.user?.avatar, store.unreadCount + alerts);
+        if (route.name === 'index') return rootHeader(store.user?.avatar, badge);
         return { ...BACK_HEADER, headerShown: true };
       }}
     />

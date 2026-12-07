@@ -63,9 +63,11 @@ export default function InvestmentsPage() {
           </p>
         </div>
         <div className="flex items-center gap-4">
-          <button onClick={() => setModal({ kind: "account" })} className={btnSecondary}>
-            Add Account
-          </button>
+          {!store.readOnly && (
+            <button onClick={() => setModal({ kind: "account" })} className={btnSecondary}>
+              Add Account
+            </button>
+          )}
           <div className="flex items-center gap-2 text-sm font-medium text-gray-600">
             Full Year View
             <Toggle checked={fullYear} onChange={setFullYear} label="Full year view" />
@@ -144,6 +146,7 @@ function UnusedMoneyCard({
   onAdjust: () => void;
 }) {
   const inv = useInvestments();
+  const { readOnly } = useStore();
   // Full Year View: the estimate for December 31st of the viewed year.
   const total = fullYear ? inv.unusedYearEnd : inv.unused.total;
   const short = total < 0;
@@ -152,19 +155,23 @@ function UnusedMoneyCard({
     <Card
       title={fullYear ? `Chequing · End of ${year} (Est.)` : "Chequing"}
       action={
-        <button onClick={onAdjust} className={iconEdit} aria-label="Adjust Chequing" title="Adjust">
-          <Settings2 className="h-4 w-4" />
-        </button>
+        readOnly ? undefined : (
+          <button onClick={onAdjust} className={iconEdit} aria-label="Adjust Chequing" title="Adjust">
+            <Settings2 className="h-4 w-4" />
+          </button>
+        )
       }
     >
       <div className={`text-3xl font-bold tabular-nums ${short ? "text-red-600" : "text-saved"}`}>
         {short ? `Short ${formatCAD(-total)}` : formatCAD(total)}
       </div>
-      <div className="pt-4">
-        <button onClick={() => onMove()} className={btnPrimary}>
-          Move to an Account
-        </button>
-      </div>
+      {!readOnly && (
+        <div className="pt-4">
+          <button onClick={() => onMove()} className={btnPrimary}>
+            Move to an Account
+          </button>
+        </div>
+      )}
     </Card>
   );
 }
@@ -316,6 +323,7 @@ function AccountsCard({
   onContribute: (a: InvestmentAccount) => void;
 }) {
   const inv = useInvestments();
+  const { readOnly } = useStore();
   const confirm = useConfirm();
   const today = todayKey();
   // Full Year View: everything dated through December 31st, scheduled included.
@@ -363,31 +371,33 @@ function AccountsCard({
                         </div>
                       </div>
                       <div className="text-right text-sm font-semibold tabular-nums">{formatCAD(net)}</div>
-                      <span className="inline-flex gap-1">
-                        {!a.archived && (
-                          <button onClick={() => onContribute(a)} className={iconEdit} aria-label={`Add to ${a.name}`} title="Add Contribution">
-                            <Plus className="h-4 w-4" />
+                      {!readOnly && (
+                        <span className="inline-flex gap-1">
+                          {!a.archived && (
+                            <button onClick={() => onContribute(a)} className={iconEdit} aria-label={`Add to ${a.name}`} title="Add Contribution">
+                              <Plus className="h-4 w-4" />
+                            </button>
+                          )}
+                          <button onClick={() => onEdit(a)} className={iconEdit} aria-label={`Edit ${a.name}`}>
+                            <Pencil className="h-4 w-4" />
                           </button>
-                        )}
-                        <button onClick={() => onEdit(a)} className={iconEdit} aria-label={`Edit ${a.name}`}>
-                          <Pencil className="h-4 w-4" />
-                        </button>
-                        <button
-                          onClick={async () => {
-                            if (
-                              await confirm({
-                                title: "Delete account?",
-                                message: `“${a.name}” and every contribution and withdrawal recorded for it will be deleted. To keep its history (and its effect on room), archive it instead.`,
-                              })
-                            )
-                              inv.deleteAccount(a.id);
-                          }}
-                          className={iconDelete}
-                          aria-label={`Delete ${a.name}`}
-                        >
-                          <Trash2 className="h-4 w-4" />
-                        </button>
-                      </span>
+                          <button
+                            onClick={async () => {
+                              if (
+                                await confirm({
+                                  title: "Delete account?",
+                                  message: `“${a.name}” and every contribution and withdrawal recorded for it will be deleted. To keep its history (and its effect on room), archive it instead.`,
+                                })
+                              )
+                                inv.deleteAccount(a.id);
+                            }}
+                            className={iconDelete}
+                            aria-label={`Delete ${a.name}`}
+                          >
+                            <Trash2 className="h-4 w-4" />
+                          </button>
+                        </span>
+                      )}
                     </div>
                   );
                 })}
@@ -416,6 +426,7 @@ function RecurringCard({
   onEdit: (s: RecurringContribution) => void;
 }) {
   const inv = useInvestments();
+  const { readOnly } = useStore();
   const thisMonth = todayKey().slice(0, 7);
   // Full Year View: what each series puts in over the viewed year.
   const yearTotals = recurringYearTotals(inv.txns, year);
@@ -456,9 +467,11 @@ function RecurringCard({
                   {formatCAD(fullYear ? (yearTotals.get(r.id) ?? 0) : r.amount)}
                   {fullYear && <div className="text-xs font-normal text-gray-400">{formatCAD(r.amount)} each</div>}
                 </div>
-                <button onClick={() => onEdit(r)} className={iconEdit} aria-label="Edit recurring contribution">
-                  <Pencil className="h-4 w-4" />
-                </button>
+                {!readOnly && (
+                  <button onClick={() => onEdit(r)} className={iconEdit} aria-label="Edit recurring contribution">
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                )}
               </div>
             );
           })}
@@ -479,6 +492,7 @@ function RecurringCard({
 /** Last month's and this month's activity (this month's scheduled rows too). */
 function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
   const inv = useInvestments();
+  const { readOnly } = useStore();
   const confirm = useConfirm();
   const today = todayKey();
   const rows = recentActivity(inv.txns, today);
@@ -517,7 +531,7 @@ function ActivityCard({ onEdit }: { onEdit: (t: InvestmentTxn) => void }) {
                       {formatCAD(t.amount)}
                     </td>
                     <td className="py-2 text-right">
-                      {!t.recurringId && (
+                      {!t.recurringId && !readOnly && (
                         <span className="inline-flex gap-1">
                           <button onClick={() => onEdit(t)} className={iconEdit} aria-label="Edit">
                             <Pencil className="h-4 w-4" />

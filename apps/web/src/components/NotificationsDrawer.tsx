@@ -5,6 +5,9 @@ import Link from "next/link";
 import { AlertTriangle, CheckCheck, Trash2, X } from "lucide-react";
 import { useStore } from "@/lib/store";
 import { useInvestments } from "@/lib/investments";
+import { useSharing } from "@/lib/sharing";
+import { describeTabs, type BookInvite } from "@bankingbook/core";
+import { AvatarImage } from "@/components/BookSwitcher";
 import { useConfirm } from "@/components/Confirm";
 import { SavingsAdviceCard, notificationBtn } from "@/components/SavingsAdvice";
 import { NotificationTitle } from "@/components/NotificationTitle";
@@ -15,6 +18,8 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
   const inv = useInvestments();
   const advice = store.savingsAdvice;
   const alerts = inv.alerts;
+  const sharing = useSharing();
+  const invites = sharing.invites;
   const hasAny = store.notifications.length > 0 || advice !== null;
   // Confirmation after Apply — the advice itself clears once every month
   // matches its suggestion.
@@ -99,6 +104,18 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
               {applied}
             </p>
           )}
+          {/* Invites stay pinned until they're answered. */}
+          {invites.map((i) => (
+            <InviteCard
+              key={i.id}
+              invite={i}
+              onAccept={async () => {
+                await sharing.respond(i, true);
+                onClose();
+              }}
+              onDecline={() => void sharing.respond(i, false)}
+            />
+          ))}
           {/* Room warnings are computed, not stored: they stay until the
               contributions change. */}
           {alerts.map((a) => (
@@ -124,7 +141,11 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
               </Link>
             </div>
           ))}
-          {store.notifications.length === 0 && !advice && alerts.length === 0 && applied === null && (
+          {store.notifications.length === 0 &&
+            !advice &&
+            alerts.length === 0 &&
+            invites.length === 0 &&
+            applied === null && (
             <p className="p-5 text-sm text-gray-400">You&apos;re all caught up.</p>
           )}
           {store.notifications.map((n) => (
@@ -150,6 +171,54 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           ))}
         </div>
       </aside>
+    </div>
+  );
+}
+
+/** An invite to someone's banking book, with Accept and Decline. */
+function InviteCard({
+  invite,
+  onAccept,
+  onDecline,
+}: {
+  invite: BookInvite;
+  onAccept: () => void;
+  onDecline: () => void;
+}) {
+  const [busy, setBusy] = useState(false);
+  return (
+    <div className="m-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-900">
+      <div className="flex items-center gap-2">
+        <AvatarImage avatar={invite.avatar} size={28} />
+        <div className="min-w-0 font-semibold">
+          {invite.name} shared their banking book
+        </div>
+      </div>
+      <p className="mt-2 text-brand-800">
+        You&apos;ll be able to view {describeTabs(invite.tabs)}. You can&apos;t change anything in it.
+      </p>
+      <div className="mt-3 flex gap-2">
+        <button
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            onAccept();
+          }}
+          className={`${notificationBtn} bg-brand px-3 text-white hover:brightness-95 disabled:opacity-50`}
+        >
+          Accept
+        </button>
+        <button
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            onDecline();
+          }}
+          className={`${notificationBtn} px-3 text-gray-600 hover:bg-brand-100 disabled:opacity-50`}
+        >
+          Decline
+        </button>
+      </div>
     </div>
   );
 }

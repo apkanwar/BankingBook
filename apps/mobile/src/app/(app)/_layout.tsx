@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type ReactNode } from 'react';
 import { Stack, usePathname } from 'expo-router';
 import { useQuickActionRouting } from 'expo-quick-actions/router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -12,6 +12,7 @@ import { useLayout } from '@/lib/layout';
 import { NATIVE_CLOSE_HEADER } from '@/lib/native-header';
 import { BudgetProvider, useStore } from '@/lib/store';
 import { InvestmentsProvider } from '@/lib/investments';
+import { SharingProvider, useSharing } from '@/lib/sharing';
 import { refreshVerticalBar } from '../../../modules/vertical-bar';
 
 /** Keep the native splash up until the budget store has hydrated. */
@@ -33,6 +34,27 @@ function VerticalBarSync() {
   return null;
 }
 
+/** The budget for the open book: mine, or one shared with me (view-only).
+ *  Waits for the shared books to load (behind the splash) so a shared book
+ *  that was open last time reopens without loading mine first. */
+function BookScope({ children }: { children: ReactNode }) {
+  const { ready, activeBook } = useSharing();
+  if (!ready) return null;
+  const ownerId = activeBook?.ownerId ?? null;
+  return (
+    <BudgetProvider ownerId={ownerId}>
+      <InvestmentsProvider ownerId={ownerId}>{children}</InvestmentsProvider>
+    </BudgetProvider>
+  );
+}
+
+/** Device features that act on my own book: Siri's queued expenses, the
+ *  numbers Siri reads out, and bill reminders. Off while viewing another's. */
+function OwnBookOnly({ children }: { children: ReactNode }) {
+  const { readOnly } = useStore();
+  return readOnly ? null : <>{children}</>;
+}
+
 export default function AppLayout() {
   // Navigate to a quick action's `params.href` (must be inside the auth-gated
   // layout, not the root one, so the push lands after the session check).
@@ -43,15 +65,17 @@ export default function AppLayout() {
   const modalHeader = nativeBack ? { headerShown: true, ...NATIVE_CLOSE_HEADER } : null;
 
   return (
-    <BudgetProvider>
-      <InvestmentsProvider>
+    <SharingProvider>
+      <BookScope>
         <NotificationSettingsProvider>
           <ToastProvider>
             <SplashHider />
-            <SiriExpenseDrain />
-            <SiriSummaryMirror />
-            <SiriLookupMirror />
-            <ReminderScheduler />
+            <OwnBookOnly>
+              <SiriExpenseDrain />
+              <SiriSummaryMirror />
+              <SiriLookupMirror />
+              <ReminderScheduler />
+            </OwnBookOnly>
             <SavingsAdviceToast />
             <QuickActionShortcuts />
             <VerticalBarSync />
@@ -73,7 +97,7 @@ export default function AppLayout() {
             </Stack>
           </ToastProvider>
         </NotificationSettingsProvider>
-      </InvestmentsProvider>
-    </BudgetProvider>
+      </BookScope>
+    </SharingProvider>
   );
 }

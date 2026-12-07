@@ -156,8 +156,23 @@ const fromRecurring = (r: RecurringContribution, userId: string): DbInvestmentRe
   source: r.source,
 });
 
-export function InvestmentsProvider({ children }: { children: ReactNode }) {
+/** View-only (shared) books swap these for no-ops. */
+const INVESTMENT_MUTATIONS = [
+  "addAccount", "updateAccount", "deleteAccount",
+  "addTxn", "updateTxn", "deleteTxn",
+  "addRecurring", "updateRecurringFrom", "stopRecurringFrom", "setSettings",
+] as const satisfies readonly (keyof Investments)[];
+
+export function InvestmentsProvider({
+  children,
+  ownerId = null,
+}: {
+  children: ReactNode;
+  /** Whose book (see BudgetProvider); mount with `key={ownerId}`. */
+  ownerId?: string | null;
+}) {
   const store = useStore();
+  const { readOnly } = store;
   const supabase = useMemo(() => db(), []);
   const userId = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -169,7 +184,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
   const [limits, setLimits] = useState<ContributionLimits>(DEFAULT_CONTRIBUTION_LIMITS);
 
   const hydrate = useCallback(async () => {
-    const raw = await fetchInvestments(supabase);
+    const raw = await fetchInvestments(supabase, ownerId);
     if (raw) {
       userId.current = raw.userId;
       setAvailable(raw.ok);
@@ -180,7 +195,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
       setLimits(parseContributionLimits(raw.limits));
     }
     setLoading(false);
-  }, [supabase]);
+  }, [supabase, ownerId]);
 
   useEffect(() => {
     // Fire-and-forget load on mount; state updates once the fetch settles.
@@ -193,7 +208,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
   useEffect(() => setRecurringContributions(recurring), [recurring, setRecurringContributions]);
 
   const { monthSavings, year } = store;
-  const birthday = store.user?.birthday ?? null;
+  const birthday = store.bookBirthday;
   const value = useMemo<Investments>(() => {
     const uoid = userId.current;
     const overview = investmentOverview({
@@ -303,7 +318,16 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
     };
   }, [accounts, oneTimeTxns, recurring, settings, limits, birthday, year, monthSavings, loading, store.loading, available, supabase, hydrate]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const exposed = useMemo<Investments>(() => {
+    if (!readOnly) return value;
+    // Over-contribution alerts are the owner's to act on, not a guest's.
+    const guarded: Investments = { ...value, alerts: [] };
+    for (const key of INVESTMENT_MUTATIONS)
+      (guarded as unknown as Record<string, unknown>)[key] = () => "";
+    return guarded;
+  }, [readOnly, value]);
+
+  return <Ctx.Provider value={exposed}>{children}</Ctx.Provider>;
 }
 
 export function useInvestments() {

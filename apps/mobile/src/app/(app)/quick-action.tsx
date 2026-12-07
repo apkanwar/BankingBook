@@ -12,6 +12,7 @@ import { monthSummary } from '@bankingbook/core';
 
 import { useToast } from '@/components/Toast';
 import { runQuickAction } from '@/lib/quick-action-run';
+import { useSharing } from '@/lib/sharing';
 import { useStore } from '@/lib/store';
 
 export default function QuickActionRunner() {
@@ -21,9 +22,15 @@ export default function QuickActionRunner() {
   // A cold start renders this before the store arrives, so the effect runs again
   // once loading flips. Without the guard that would log the expense twice.
   const firedRef = useRef(false);
+  // Shortcuts log to my own book: leave a shared one first (the store reloads
+  // and stays `loading` until mine is back, then the effect below fires).
+  const { readOnly: viewingShared, switchBook } = useSharing();
+  useEffect(() => {
+    if (viewingShared) switchBook(null);
+  }, [viewingShared, switchBook]);
 
   useEffect(() => {
-    if (store.loading || firedRef.current) return;
+    if (store.loading || store.readOnly || firedRef.current) return;
     firedRef.current = true;
 
     const action = store.quickActions.find((a) => a.id === id);

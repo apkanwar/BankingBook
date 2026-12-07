@@ -1,0 +1,125 @@
+/**
+ * Shared banking books: an owner invites people by email to view their book,
+ * choosing which tabs each person sees. The database enforces it
+ * (supabase/migrations/0008_shared_books.sql); these helpers keep the apps'
+ * navigation and invite form in step with it.
+ */
+
+export const BOOK_TABS = [
+  { id: "dashboard", label: "Dashboard" },
+  { id: "income", label: "Income" },
+  { id: "expenses", label: "Expenses" },
+  { id: "plans", label: "Payment Plans" },
+  { id: "investments", label: "Investments" },
+  { id: "yearly", label: "Yearly" },
+] as const;
+
+export type BookTab = (typeof BOOK_TABS)[number]["id"];
+
+export const ALL_BOOK_TABS: BookTab[] = BOOK_TABS.map((t) => t.id);
+
+export type ShareStatus = "pending" | "accepted" | "declined";
+
+/** A book someone shared with me and I accepted. */
+export interface SharedBook {
+  ownerId: string;
+  name: string;
+  avatar: string | null;
+  tabs: BookTab[];
+}
+
+/** An invite waiting for my answer. */
+export interface BookInvite {
+  id: string;
+  ownerId: string;
+  name: string;
+  avatar: string | null;
+  tabs: BookTab[];
+  date: string;
+}
+
+/** Someone I invited to my book. */
+export interface BookMember {
+  id: string;
+  email: string;
+  status: ShareStatus;
+  tabs: BookTab[];
+  /** Set once they have an account. */
+  name: string | null;
+  avatar: string | null;
+}
+
+export function isBookTab(value: unknown): value is BookTab {
+  return ALL_BOOK_TABS.includes(value as BookTab);
+}
+
+/** Known tabs only, in display order, without repeats. */
+export function toBookTabs(value: unknown): BookTab[] {
+  if (!Array.isArray(value)) return [];
+  return ALL_BOOK_TABS.filter((t) => value.includes(t));
+}
+
+export function bookTabLabel(tab: BookTab): string {
+  return BOOK_TABS.find((t) => t.id === tab)!.label;
+}
+
+/** "Income, Expenses and Yearly" */
+export function describeTabs(tabs: BookTab[]): string {
+  const labels = toBookTabs(tabs).map(bookTabLabel);
+  if (labels.length === ALL_BOOK_TABS.length) return "every tab";
+  if (labels.length <= 1) return labels.join("");
+  return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+}
+
+export function normalizeEmail(email: string): string {
+  return email.trim().toLowerCase();
+}
+
+/** Why an invite can't be sent yet, or null when it's good to go. */
+export function inviteError(
+  email: string,
+  tabs: BookTab[],
+  opts: { ownEmail?: string; existing?: string[] } = {},
+): string | null {
+  const e = normalizeEmail(email);
+  if (!e) return "Enter an email address.";
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return "That doesn't look like an email address.";
+  if (opts.ownEmail && e === normalizeEmail(opts.ownEmail)) return "You can't invite yourself.";
+  if (opts.existing?.some((x) => normalizeEmail(x) === e)) return "You've already invited them.";
+  if (toBookTabs(tabs).length === 0) return "Pick at least one tab to share.";
+  return null;
+}
+
+/**
+ * The tab a route belongs to, for both apps' paths: web `/income`,
+ * `/plans/123`, mobile `/budget/income`, `/budget/plans/123`, `/` (home).
+ * Null for routes outside a book's tabs (profile, notifications, ...).
+ */
+export function tabForPath(path: string): BookTab | null {
+  const parts = path.split(/[?#]/)[0]!.split("/").filter((p) => p && !p.startsWith("("));
+  const first = parts[0] === "budget" ? parts[1] : parts[0];
+  switch (first) {
+    case undefined:
+    case "dashboard":
+      // mobile's /budget menu lists the tabs; it isn't one itself
+      return parts[0] === "budget" ? null : "dashboard";
+    case "income":
+      return "income";
+    case "expenses":
+      return "expenses";
+    case "plans":
+      return "plans";
+    case "investments":
+      return "investments";
+    case "yearly":
+    case "year":
+      return "yearly";
+    default:
+      return null;
+  }
+}
+
+/** Where to land in a book: its first tab in display order. */
+export function firstVisibleTab(tabs: BookTab[]): BookTab {
+  return toBookTabs(tabs)[0] ?? "dashboard";
+}

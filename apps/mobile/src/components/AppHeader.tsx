@@ -5,17 +5,16 @@ import { colors } from '@bankingbook/ui';
 
 import { Avatar } from './Avatar';
 import { GlassSurface, DARK_TINT } from './glass';
+import { SharedBookBanner } from './SharedBookBanner';
 import { useLayout } from '@/lib/layout';
 import { useStore } from '@/lib/store';
-import { useInvestments } from '@/lib/investments';
+import { useNotificationBadge } from '@/lib/sharing';
 
 const PILL = 44; // shared size for the profile + bell circles
 
 export function AppHeader({ title }: { title?: string }) {
   const store = useStore();
-  const inv = useInvestments();
-  // Over-contribution warnings count in the badge while they hold.
-  const badge = store.unreadCount + inv.alerts.length;
+  const badge = useNotificationBadge();
   const user = store.user;
   // The open-screen sidebar has its own Profile and Notifications rows; folded,
   // native buttons in the vertical bar replace both circles (see
@@ -66,6 +65,7 @@ export function AppHeader({ title }: { title?: string }) {
       )}
 
       {title ? <Text className="text-3xl font-bold text-gray-900 text-center">{title}</Text> : null}
+      <SharedBookBanner />
     </View>
   );
 }

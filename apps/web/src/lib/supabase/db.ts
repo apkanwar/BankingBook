@@ -135,6 +135,12 @@ export interface DbProfile {
   investment_settings?: unknown;
 }
 
+/** What shared_book_profile() returns to a guest (migration 0008). */
+export type SharedBookProfile = Pick<
+  DbProfile,
+  "id" | "avatar" | "yearly_savings_goals" | "birthday" | "investment_settings"
+>;
+
 export interface DbNotification {
   id: string;
   user_id: string;
@@ -162,7 +168,10 @@ export interface AuthIdentity {
 export interface RawData {
   userId: string;
   identity: AuthIdentity;
+  /** My own profile (avatar, settings), whichever book is open. */
   profile: DbProfile | null;
+  /** The open book owner's profile: mine, or the parts a guest may read. */
+  bookProfile: SharedBookProfile | null;
   categories: DbCategory[];
   templates: DbTemplate[];
   revisions: DbRevision[];
@@ -176,7 +185,11 @@ export interface RawData {
 }
 
 /** Loads the full dataset for the current user. Returns null if signed out. */
-export async function fetchAll(supabase: Db): Promise<RawData | null> {
+export async function fetchAll(
+  supabase: Db,
+  /** Whose book to load: another user's book shared with me, or mine (null). */
+  ownerId: string | null = null,
+): Promise<RawData | null> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
@@ -192,8 +205,12 @@ export async function fetchAll(supabase: Db): Promise<RawData | null> {
     createdAt: user.created_at,
   };
 
+  // RLS also returns books shared with me, so every query names the owner.
+  const owner = ownerId ?? user.id;
+  const shared = owner !== user.id;
   const [
     profile,
+    bookProfile,
     categories,
     templates,
     revisions,
@@ -206,18 +223,36 @@ export async function fetchAll(supabase: Db): Promise<RawData | null> {
     notifications,
   ] = await Promise.all([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
-    supabase.from("categories").select("*"), // RLS returns system + own
-    supabase.from("recurring_templates").select("*"),
-    supabase.from("recurring_revisions").select("*"),
-    supabase.from("expenses").select("*"),
-    supabase.from("payment_plans").select("*"),
-    supabase.from("payment_plan_items").select("*"),
-    supabase.from("payment_plan_payments").select("*"),
-    supabase.from("payment_plan_expense_overrides").select("*"),
-    supabase.from("month_settings").select("*"),
+    shared
+      ? supabase.rpc("shared_book_profile", { owner })
+      : Promise.resolve({ data: null, error: null }),
+    // system categories + the owner's
+    supabase.from("categories").select("*").or(`user_id.is.null,user_id.eq.${owner}`),
+    supabase.from("recurring_templates").select("*").eq("user_id", owner),
+    supabase
+      .from("recurring_revisions")
+      .select("*, recurring_templates!inner(user_id)")
+      .eq("recurring_templates.user_id", owner),
+    supabase.from("expenses").select("*").eq("user_id", owner),
+    supabase.from("payment_plans").select("*").eq("user_id", owner),
+    supabase
+      .from("payment_plan_items")
+      .select("*, payment_plans!inner(user_id)")
+      .eq("payment_plans.user_id", owner),
+    supabase
+      .from("payment_plan_payments")
+      .select("*, payment_plans!inner(user_id)")
+      .eq("payment_plans.user_id", owner),
+    supabase
+      .from("payment_plan_expense_overrides")
+      .select("*, payment_plans!inner(user_id)")
+      .eq("payment_plans.user_id", owner),
+    supabase.from("month_settings").select("*").eq("user_id", owner),
+    // always my own inbox, whichever book is open
     supabase
       .from("notifications")
       .select("*")
+      .eq("user_id", user.id)
       .order("created_at", { ascending: false }),
   ]);
 
@@ -225,6 +260,9 @@ export async function fetchAll(supabase: Db): Promise<RawData | null> {
     userId: user.id,
     identity,
     profile: (profile.data as DbProfile | null) ?? null,
+    bookProfile: shared
+      ? ((bookProfile.data as SharedBookProfile | null) ?? null)
+      : ((profile.data as DbProfile | null) ?? null),
     categories: (categories.data as DbCategory[]) ?? [],
     templates: (templates.data as DbTemplate[]) ?? [],
     revisions: (revisions.data as DbRevision[]) ?? [],
@@ -596,16 +634,23 @@ export interface InvestmentData {
 }
 
 /** Loads the signed-in user's investment data. Null if signed out. */
-export async function fetchInvestments(supabase: Db): Promise<InvestmentData | null> {
+export async function fetchInvestments(
+  supabase: Db,
+  /** Whose book: another user's shared with me, or mine (null). */
+  ownerId: string | null = null,
+): Promise<InvestmentData | null> {
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user) return null;
+  const owner = ownerId ?? user.id;
   const [accounts, txns, recurring, profile, limits] = await Promise.all([
-    supabase.from("investment_accounts").select("*").order("created_at"),
-    supabase.from("investment_transactions").select("*"),
-    supabase.from("investment_recurring").select("*"),
-    supabase.from("profiles").select("investment_settings").eq("id", user.id).maybeSingle(),
+    supabase.from("investment_accounts").select("*").eq("user_id", owner).order("created_at"),
+    supabase.from("investment_transactions").select("*").eq("user_id", owner),
+    supabase.from("investment_recurring").select("*").eq("user_id", owner),
+    owner === user.id
+      ? supabase.from("profiles").select("investment_settings").eq("id", user.id).maybeSingle()
+      : supabase.rpc("shared_book_profile", { owner }),
     // CRA limits, editable in Supabase; the app falls back to its built-in
     // limits when this can't be read.
     supabase.from("contribution_limits").select("kind, year, amount"),
@@ -633,4 +678,102 @@ export function pUpsertInvestmentTxn(s: Db, row: DbInvestmentTxn) {
 
 export function pUpsertInvestmentRecurring(s: Db, row: DbInvestmentRecurring) {
   void s.from("investment_recurring").upsert(row).then(log("investmentRecurring.upsert"));
+}
+
+/* ------------------------------------------------------------------ */
+/* Shared banking books (migration 0008)                               */
+/* ------------------------------------------------------------------ */
+
+export interface DbSharedBook {
+  owner_id: string;
+  name: string;
+  avatar: string | null;
+  tabs: string[];
+}
+
+export interface DbBookInvite {
+  id: string;
+  owner_id: string;
+  name: string;
+  avatar: string | null;
+  tabs: string[];
+  created_at: string;
+}
+
+export interface DbBookMember {
+  id: string;
+  invitee_email: string;
+  status: "pending" | "accepted" | "declined";
+  tabs: string[];
+  created_at: string;
+  name: string | null;
+  avatar: string | null;
+}
+
+export interface SharingData {
+  userId: string;
+  email: string;
+  books: DbSharedBook[];
+  invites: DbBookInvite[];
+  members: DbBookMember[];
+}
+
+/** Books shared with me, invites waiting for me and the people I've invited. */
+export async function fetchSharing(s: Db): Promise<SharingData | null> {
+  const {
+    data: { user },
+  } = await s.auth.getUser();
+  if (!user) return null;
+  const [books, invites, members] = await Promise.all([
+    s.rpc("my_books"),
+    s.rpc("my_invites"),
+    s.rpc("book_members"),
+  ]);
+  for (const r of [books, invites, members])
+    if (r.error) console.error("[budget:sharing.load]", r.error.message);
+  return {
+    userId: user.id,
+    email: user.email ?? "",
+    books: (books.data as DbSharedBook[] | null) ?? [],
+    invites: (invites.data as DbBookInvite[] | null) ?? [],
+    members: (members.data as DbBookMember[] | null) ?? [],
+  };
+}
+
+/** Awaited (unlike the p* writes) so the form can show why an invite failed. */
+export async function inviteToBook(
+  s: Db,
+  row: { id: string; owner_id: string; invitee_email: string; tabs: string[] },
+): Promise<string | null> {
+  const { error } = await s.from("book_shares").insert(row);
+  if (!error) return null;
+  console.error("[budget:sharing.invite]", error.message);
+  if (error.code === "23505") return "You've already invited them.";
+  if (error.message.includes("invite yourself")) return "You can't invite yourself.";
+  return "Couldn't send the invite. Try again.";
+}
+
+export function pUpdateShareTabs(s: Db, id: string, tabs: string[]) {
+  void s.from("book_shares").update({ tabs }).eq("id", id).then(log("sharing.tabs"));
+}
+
+/** Owner removes someone, or a guest leaves (RLS allows both to delete). */
+export function pDeleteShare(s: Db, id: string) {
+  void s.from("book_shares").delete().eq("id", id).then(log("sharing.delete"));
+}
+
+/** A guest leaves a book they accepted. */
+export async function leaveBook(s: Db, ownerId: string, userId: string) {
+  const { error } = await s
+    .from("book_shares")
+    .delete()
+    .eq("owner_id", ownerId)
+    .eq("invitee_id", userId);
+  if (error) console.error("[budget:sharing.leave]", error.message);
+}
+
+export async function respondToInvite(s: Db, shareId: string, accept: boolean) {
+  const { error } = await s.rpc("respond_to_invite", { share_id: shareId, accept });
+  if (error) console.error("[budget:sharing.respond]", error.message);
+  return !error;
 }

@@ -8,8 +8,18 @@ import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { IncomeFormModal } from '@/components/IncomeFormModal';
 import { useStore, type Income as IncomeRow } from '@/lib/store';
 import { useSectionStack } from '@/lib/section-stack';
+import { SharedSection } from '@/components/NotSharedScreen';
 
+/** Hidden when the open shared book doesn't include it. */
 export default function Income() {
+  return (
+    <SharedSection tab="income" title="Income">
+      <IncomeScreen />
+    </SharedSection>
+  );
+}
+
+function IncomeScreen() {
   useSectionStack();
   const store = useStore();
   const router = useRouter();
@@ -30,7 +40,13 @@ export default function Income() {
         </Card>
       ) : (
         rows.map((i) => (
-          <Pressable key={i.id} onPress={() => setEdit(i)} className="active:opacity-70">
+          <Pressable
+            key={i.id}
+            onPress={() => setEdit(i)}
+            // A shared book is view-only.
+            disabled={store.readOnly}
+            className="active:opacity-70"
+          >
             <Card>
               <View className="flex-row items-center gap-2">
                 <Text className="w-10 text-xs text-gray-400">{i.date.slice(5)}</Text>

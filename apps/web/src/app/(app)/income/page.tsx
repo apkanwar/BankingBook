@@ -45,7 +45,7 @@ export default function IncomePage() {
                 <th className="w-24 pb-2 font-medium">Date</th>
                 <th className="pb-2 font-medium">Source</th>
                 <th className="w-32 pb-2 text-right font-medium">Amount</th>
-                <th className="w-16 pb-2" />
+                {!store.readOnly && <th className="w-16 pb-2" />}
               </tr>
             </thead>
             <tbody>
@@ -56,32 +56,34 @@ export default function IncomePage() {
                   <td className="py-2 text-right font-medium tabular-nums">
                     {formatCAD(i.amount)}
                   </td>
-                  <td className="py-2 text-right">
-                    <span className="inline-flex gap-1">
-                      <button
-                        onClick={() => setEdit(i)}
-                        className="rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-700"
-                        aria-label="Edit"
-                      >
-                        <Pencil className="h-4 w-4" />
-                      </button>
-                      <button
-                        onClick={async () => {
-                          if (
-                            await confirm({
-                              title: "Delete income?",
-                              message: `“${i.source}” - ${formatCAD(i.amount)}. This applies from ${MONTH_NAMES[store.month - 1]} onward.`,
-                            })
-                          )
-                            store.deleteIncome(i.id);
-                        }}
-                        className="rounded-full p-1 text-red-500 hover:bg-red-50 hover:text-red-600"
-                        aria-label="Delete"
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </button>
-                    </span>
-                  </td>
+                  {!store.readOnly && (
+                    <td className="py-2 text-right">
+                      <span className="inline-flex gap-1">
+                        <button
+                          onClick={() => setEdit(i)}
+                          className="rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-700"
+                          aria-label="Edit"
+                        >
+                          <Pencil className="h-4 w-4" />
+                        </button>
+                        <button
+                          onClick={async () => {
+                            if (
+                              await confirm({
+                                title: "Delete income?",
+                                message: `“${i.source}” - ${formatCAD(i.amount)}. This applies from ${MONTH_NAMES[store.month - 1]} onward.`,
+                              })
+                            )
+                              store.deleteIncome(i.id);
+                          }}
+                          className="rounded-full p-1 text-red-500 hover:bg-red-50 hover:text-red-600"
+                          aria-label="Delete"
+                        >
+                          <Trash2 className="h-4 w-4" />
+                        </button>
+                      </span>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

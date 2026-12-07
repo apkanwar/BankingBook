@@ -1,0 +1,244 @@
+"use client";
+
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react";
+import {
+  inviteError,
+  normalizeEmail,
+  toBookTabs,
+  type BookInvite,
+  type BookMember,
+  type BookTab,
+  type SharedBook,
+} from "@bankingbook/core";
+import {
+  db,
+  fetchSharing,
+  inviteToBook,
+  leaveBook,
+  pDeleteShare,
+  pUpdateShareTabs,
+  respondToInvite,
+} from "./supabase/db";
+
+/**
+ * Shared banking books: which book is open (mine, or one shared with me),
+ * the invites waiting for me, and the people I've shared my book with.
+ * Mounted above the budget providers, which reload whenever the book changes.
+ */
+export interface Sharing {
+  /** False until the books shared with me are known. */
+  ready: boolean;
+  /** The last session ended in a shared book, and it's being reopened. */
+  restoring: boolean;
+  books: SharedBook[];
+  invites: BookInvite[];
+  members: BookMember[];
+  /** The book being viewed when it isn't mine; null = my own book. */
+  activeBook: SharedBook | null;
+  /** Viewing someone else's book: everything is view-only. */
+  readOnly: boolean;
+  canSee: (tab: BookTab) => boolean;
+  switchBook: (ownerId: string | null) => void;
+  /** Returns an error message, or null once sent. */
+  invite: (email: string, tabs: BookTab[]) => Promise<string | null>;
+  updateMemberTabs: (id: string, tabs: BookTab[]) => void;
+  removeMember: (id: string) => void;
+  /** Accept (then open the book) or decline an invite. */
+  respond: (invite: BookInvite, accept: boolean) => Promise<void>;
+  leave: (ownerId: string) => Promise<void>;
+  refresh: () => Promise<void>;
+}
+
+const Ctx = createContext<Sharing | null>(null);
+
+/** Device-local key of the open book's owner id. */
+const ACTIVE_BOOK_KEY = "bankingbook.activeBook";
+
+function readActive(): string | null {
+  try {
+    return window.localStorage.getItem(ACTIVE_BOOK_KEY);
+  } catch {
+    return null;
+  }
+}
+
+function writeActive(ownerId: string | null) {
+  try {
+    if (ownerId) window.localStorage.setItem(ACTIVE_BOOK_KEY, ownerId);
+    else window.localStorage.removeItem(ACTIVE_BOOK_KEY);
+  } catch {
+    /* storage unavailable: the book just resets on reload */
+  }
+}
+
+/** The saved book only changes through switchBook, which updates state itself. */
+const subscribeNever = () => () => {};
+
+const uid = () =>
+  typeof crypto !== "undefined" && crypto.randomUUID
+    ? crypto.randomUUID()
+    : Math.random().toString(36).slice(2);
+
+export function SharingProvider({ children }: { children: ReactNode }) {
+  const supabase = useMemo(() => db(), []);
+  const [ready, setReady] = useState(false);
+  // The book saved on this device (null on the server, so hydration matches).
+  const storedOwnerId = useSyncExternalStore(subscribeNever, readActive, () => null);
+  const restoring = !ready && storedOwnerId != null;
+  const [me, setMe] = useState<{ id: string; email: string } | null>(null);
+  const [books, setBooks] = useState<SharedBook[]>([]);
+  const [invites, setInvites] = useState<BookInvite[]>([]);
+  const [members, setMembers] = useState<BookMember[]>([]);
+  const [activeOwnerId, setActiveOwnerId] = useState<string | null>(null);
+
+  const load = useCallback(async (): Promise<SharedBook[] | null> => {
+    const raw = await fetchSharing(supabase);
+    if (!raw) return null;
+    setMe({ id: raw.userId, email: raw.email });
+    const list: SharedBook[] = raw.books.map((b) => ({
+      ownerId: b.owner_id,
+      name: b.name,
+      avatar: b.avatar,
+      tabs: toBookTabs(b.tabs),
+    }));
+    setBooks(list);
+    setInvites(
+      raw.invites.map((i) => ({
+        id: i.id,
+        ownerId: i.owner_id,
+        name: i.name,
+        avatar: i.avatar,
+        tabs: toBookTabs(i.tabs),
+        date: i.created_at.slice(0, 10),
+      })),
+    );
+    setMembers(
+      raw.members.map((m) => ({
+        id: m.id,
+        email: m.invitee_email,
+        status: m.status,
+        tabs: toBookTabs(m.tabs),
+        name: m.name,
+        avatar: m.avatar,
+      })),
+    );
+    // Access was removed (or the book left on another device): back to mine.
+    setActiveOwnerId((cur) => {
+      if (cur && !list.some((b) => b.ownerId === cur)) {
+        writeActive(null);
+        return null;
+      }
+      return cur;
+    });
+    return list;
+  }, [supabase]);
+
+  const refresh = useCallback(async () => {
+    await load();
+  }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    const stored = readActive();
+    (async () => {
+      const list = await load();
+      if (cancelled) return;
+      // Reopen the last book, if it's still shared with me.
+      if (stored && list?.some((b) => b.ownerId === stored)) setActiveOwnerId(stored);
+      else if (stored) writeActive(null);
+      setReady(true);
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [load]);
+
+  // Pick up new invites and changed access when the tab comes back.
+  useEffect(() => {
+    const onFocus = () => void refresh();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refresh]);
+
+  const activeBook = useMemo(
+    () => (activeOwnerId ? books.find((b) => b.ownerId === activeOwnerId) ?? null : null),
+    [activeOwnerId, books],
+  );
+
+  const switchBook = useCallback((ownerId: string | null) => {
+    writeActive(ownerId);
+    setActiveOwnerId(ownerId);
+  }, []);
+
+  const value = useMemo<Sharing>(
+    () => ({
+      ready,
+      restoring,
+      books,
+      invites,
+      members,
+      activeBook,
+      readOnly: activeBook != null,
+      canSee: (tab) => !activeBook || activeBook.tabs.includes(tab),
+      switchBook,
+      invite: async (email, tabs) => {
+        if (!me) return "You're signed out.";
+        const err = inviteError(email, tabs, {
+          ownEmail: me.email,
+          existing: members.map((m) => m.email),
+        });
+        if (err) return err;
+        const failed = await inviteToBook(supabase, {
+          id: uid(),
+          owner_id: me.id,
+          invitee_email: normalizeEmail(email),
+          tabs: toBookTabs(tabs),
+        });
+        if (!failed) await refresh();
+        return failed;
+      },
+      updateMemberTabs: (id, tabs) => {
+        const next = toBookTabs(tabs);
+        if (!next.length) return;
+        setMembers((list) => list.map((m) => (m.id === id ? { ...m, tabs: next } : m)));
+        pUpdateShareTabs(supabase, id, next);
+      },
+      removeMember: (id) => {
+        setMembers((list) => list.filter((m) => m.id !== id));
+        pDeleteShare(supabase, id);
+      },
+      respond: async (inv, accept) => {
+        setInvites((list) => list.filter((i) => i.id !== inv.id));
+        const ok = await respondToInvite(supabase, inv.id, accept);
+        await refresh();
+        if (ok && accept) switchBook(inv.ownerId);
+      },
+      leave: async (ownerId) => {
+        if (!me) return;
+        if (activeOwnerId === ownerId) switchBook(null);
+        setBooks((list) => list.filter((b) => b.ownerId !== ownerId));
+        await leaveBook(supabase, ownerId, me.id);
+        await refresh();
+      },
+      refresh,
+    }),
+    [ready, restoring, books, invites, members, activeBook, activeOwnerId, me, supabase, switchBook, refresh],
+  );
+
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+}
+
+export function useSharing(): Sharing {
+  const v = useContext(Ctx);
+  if (!v) throw new Error("useSharing must be used inside <SharingProvider>");
+  return v;
+}

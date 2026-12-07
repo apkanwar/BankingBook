@@ -6,6 +6,7 @@ import { AddFab } from '@/components/AddFab';
 import { SidebarAddButton } from '@/components/SidebarAddButton';
 import { Sidebar } from '@/components/Sidebar';
 import { useLayout } from '@/lib/layout';
+import { useStore } from '@/lib/store';
 import { ADD_ACTIONS, openAdd, type AddKind } from '@/lib/native-header';
 import { useTabMenu, type TabMenuItem } from '../../../../modules/vertical-bar';
 
@@ -23,9 +24,11 @@ export default function TabsLayout() {
   // tab bar hidden, with a lone "+" in the vertical bar. NativeTabs stays
   // mounted, so rotating keeps your place.
   const { sidebar, chrome } = useLayout();
+  // A shared book is view-only: no "+" anywhere.
+  const { readOnly } = useStore();
   // Regular iPhones and the folded Duo: the "+" tab opens a native menu of the
   // add actions, like the open Duo's "+" (SidebarAddButton).
-  const tabMenu = !isAndroid && (chrome === 'native' || chrome === 'strip');
+  const tabMenu = !isAndroid && !readOnly && (chrome === 'native' || chrome === 'strip');
   useTabMenu(tabMenu ? ADD_TAB_MENU : null, onAddTabMenu);
   // Folded, react-native-screens' automatic content insets add the 24pt top
   // inset of a native header with nothing on show (its buttons are in the
@@ -62,6 +65,7 @@ export default function TabsLayout() {
               // Folded, iOS puts the prominent "+" below Home/Details in the
               // vertical bar, as its own circle.
               disabled
+              hidden={readOnly}
               listeners={{ tabPress: () => router.push('/add-menu') }}
             >
               <NativeTabs.Trigger.Label>Add</NativeTabs.Trigger.Label>
@@ -70,10 +74,10 @@ export default function TabsLayout() {
           )}
         </NativeTabs>
 
-        {isAndroid ? <AddFab /> : null}
+        {isAndroid && !readOnly ? <AddFab /> : null}
       </View>
 
-      {isAndroid ? null : <SidebarAddButton />}
+      {isAndroid || readOnly ? null : <SidebarAddButton />}
     </View>
   );
 }

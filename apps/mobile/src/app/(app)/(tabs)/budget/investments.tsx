@@ -29,6 +29,7 @@ import { useInvestments } from '@/lib/investments';
 import { useStore } from '@/lib/store';
 import { useSectionStack } from '@/lib/section-stack';
 import { todayKey } from '@/lib/dates';
+import { SharedSection } from '@/components/NotSharedScreen';
 
 type SheetState =
   | { kind: 'account'; edit?: InvestmentAccount }
@@ -40,14 +41,28 @@ const shortDate = (d: string) =>
   new Intl.DateTimeFormat('en-CA', { month: 'short', day: 'numeric' }).format(new Date(`${d}T12:00:00`));
 
 /** Investments: where the month's savings go (the web's /investments). */
+/** Hidden when the open shared book doesn't include it. */
 export default function Investments() {
+  return (
+    <SharedSection tab="investments" title="Investments">
+      <InvestmentsScreen />
+    </SharedSection>
+  );
+}
+
+function InvestmentsScreen() {
   useSectionStack();
   const router = useRouter();
   const store = useStore();
   const inv = useInvestments();
-  const [sheet, setSheet] = useState<SheetState | null>(null);
+  const [sheet, setSheetState] = useState<SheetState | null>(null);
   const [refreshing, setRefreshing] = useState(false);
   const [fullYear, setFullYear] = useState(false);
+  // A shared book is view-only: rows don't open the editors.
+  const { readOnly } = store;
+  const setSheet = (next: SheetState | null) => {
+    if (!readOnly || next === null) setSheetState(next);
+  };
   const close = () => setSheet(null);
 
   return (
@@ -70,12 +85,16 @@ export default function Investments() {
         Where your savings go. Money in and out only, no market values.
       </Text>
       <View className="flex-row items-center justify-between gap-3">
-        <Button
-          title="Add Account"
-          variant="secondary"
-          className="border border-brand-200"
-          onPress={() => setSheet({ kind: 'account' })}
-        />
+        {readOnly ? (
+          <View />
+        ) : (
+          <Button
+            title="Add Account"
+            variant="secondary"
+            className="border border-brand-200"
+            onPress={() => setSheet({ kind: 'account' })}
+          />
+        )}
         <View className="flex-row items-center gap-2">
           <Text className="text-sm font-medium text-gray-600">Full Year</Text>
           <Switch
@@ -168,6 +187,7 @@ function UnusedMoneyCard({
   onAdjust: () => void;
 }) {
   const inv = useInvestments();
+  const { readOnly } = useStore();
   // Full Year View: the estimate for December 31st of the viewed year.
   const total = fullYear ? inv.unusedYearEnd : inv.unused.total;
   const short = total < 0;
@@ -175,14 +195,16 @@ function UnusedMoneyCard({
     <Card>
       <CardHeader
         title={fullYear ? `Chequing · End of ${year} (Est.)` : 'Chequing'}
-        action={{ label: 'Adjust', onPress: onAdjust }}
+        action={readOnly ? undefined : { label: 'Adjust', onPress: onAdjust }}
       />
       <Text className={`text-3xl font-bold ${short ? 'text-red-600' : 'text-saved'}`}>
         {short ? `Short ${formatCAD(-total)}` : formatCAD(total)}
       </Text>
-      <View className="pt-3">
-        <Button title="Move to an Account" onPress={() => onMove()} />
-      </View>
+      {readOnly ? null : (
+        <View className="pt-3">
+          <Button title="Move to an Account" onPress={() => onMove()} />
+        </View>
+      )}
     </Card>
   );
 }

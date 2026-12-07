@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -11,6 +11,7 @@ import { IncomeFormModal } from '@/components/IncomeFormModal';
 import { PlanFormModal } from '@/components/PlanModals';
 import { ImportSheet } from '@/components/ImportSheet';
 import { useLayout } from '@/lib/layout';
+import { useSharing } from '@/lib/sharing';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 type Kind = 'expense' | 'income' | 'plan' | 'import' | null;
@@ -42,6 +43,11 @@ export default function AddModal() {
       : null,
   );
   const close = () => router.back();
+  // Adding is for my own book: leave a shared one (view-only) first.
+  const { readOnly: viewingShared, switchBook } = useSharing();
+  useEffect(() => {
+    if (viewingShared) switchBook(null);
+  }, [viewingShared, switchBook]);
 
   if (kind === 'expense') return <ExpenseFormModal visible onClose={close} />;
   if (kind === 'income') return <IncomeFormModal visible onClose={close} />;

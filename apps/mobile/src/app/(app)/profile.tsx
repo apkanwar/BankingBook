@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
-import { router, Stack } from 'expo-router';
+import { router, Stack, useLocalSearchParams } from 'expo-router';
 import * as WebBrowser from 'expo-web-browser';
 import { Ionicons } from '@expo/vector-icons';
 import { AVATAR_PRESETS, lockedInSavingsPercent } from '@bankingbook/core';
@@ -12,6 +12,7 @@ import { DateField } from '@/components/DateField';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { MerchantRulesCard } from '@/components/MerchantRulesCard';
 import { NotificationSettingsList } from '@/components/NotificationSettingsList';
+import { BookSwitcherCard, SharingSettings } from '@/components/SharingSettings';
 import { SwipeTabs } from '@/components/SwipeTabs';
 import { useAuth } from '@/lib/auth';
 import { useLayout } from '@/lib/layout';
@@ -136,6 +137,7 @@ export default function Profile() {
   const store = useStore();
   const { nativeBack } = useLayout();
   const { signOut, deleteAccount } = useAuth();
+  const { tab } = useLocalSearchParams<{ tab?: string }>();
   const user = store.user;
   const [pickerOpen, setPickerOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
@@ -197,7 +199,10 @@ export default function Profile() {
         )}
       </View>
 
-      <SwipeTabs tabs={['About', 'Settings', 'Notifications']}>
+      <SwipeTabs
+        tabs={['About', 'Sharing', 'Settings', 'Notifications']}
+        initialIndex={tab === 'sharing' ? 1 : 0}
+      >
         <View className="gap-4">
           <Card>
             <View className="items-center gap-2">
@@ -207,6 +212,8 @@ export default function Profile() {
               <Text className="text-xs text-gray-400">Member since {memberSince}</Text>
             </View>
           </Card>
+
+          <BookSwitcherCard />
 
           <BirthdayCard />
 
@@ -237,6 +244,18 @@ export default function Profile() {
         </View>
 
         <View className="gap-4">
+          <SharingSettings />
+        </View>
+
+        <View className="gap-4">
+          {store.readOnly ? (
+            <Card>
+              <Text className="text-sm text-gray-500">
+                You&apos;re viewing a book shared with you. Switch back to your own book to
+                change its savings goals and merchant rules.
+              </Text>
+            </Card>
+          ) : null}
           <YearlySavingsGoal />
           <MerchantRulesCard />
         </View>

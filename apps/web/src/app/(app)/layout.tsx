@@ -4,8 +4,9 @@ import { Sidebar } from "@/components/Sidebar";
 import { TabBar } from "@/components/TabBar";
 import { TopBar } from "@/components/TopBar";
 import { ConfirmProvider } from "@/components/Confirm";
-import { BudgetProvider } from "@/lib/store";
-import { InvestmentsProvider } from "@/lib/investments";
+import { BookScope } from "@/components/BookScope";
+import { SharedBookBanner } from "@/components/BookSwitcher";
+import { SharingProvider } from "@/lib/sharing";
 
 // Authenticated, per-user pages — render on demand, never statically
 // prerendered (the client-side store hydrates from Supabase per session).
@@ -21,12 +22,13 @@ export const metadata: Metadata = {
 
 export default function AppLayout({ children }: { children: ReactNode }) {
   return (
-    <BudgetProvider>
-      <InvestmentsProvider>
+    <SharingProvider>
+      <BookScope>
         <ConfirmProvider>
           <div className="flex h-screen overflow-hidden">
             <Sidebar />
             <div className="flex min-w-0 flex-1 flex-col">
+              <SharedBookBanner />
               <TopBar />
               {/* Extra bottom padding below md clears the fixed TabBar. */}
               <main className="flex-1 overflow-y-auto px-4 py-6 pb-24 md:px-8 md:pb-6">
@@ -36,7 +38,7 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             <TabBar />
           </div>
         </ConfirmProvider>
-      </InvestmentsProvider>
-    </BudgetProvider>
+      </BookScope>
+    </SharingProvider>
   );
 }

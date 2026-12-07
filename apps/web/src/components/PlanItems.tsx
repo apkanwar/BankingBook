@@ -95,19 +95,23 @@ export function PlanCosts({
             )}
             <span className="flex-1">{i.label}</span>
             <span className="font-medium tabular-nums">{formatCAD(i.amount)}</span>
-            <button className={iconEdit} onClick={() => setEdit(i)} aria-label="Edit cost">
-              <Pencil className="h-4 w-4" />
-            </button>
-            <button
-              className={iconDelete}
-              aria-label="Delete cost"
-              onClick={async () => {
-                if (await confirm({ title: "Delete cost?", message: `“${i.label}” - ${formatCAD(i.amount)}.` }))
-                  store.deletePlanItem(plan.id, i.id);
-              }}
-            >
-              <Trash2 className="h-4 w-4" />
-            </button>
+            {!store.readOnly && (
+              <>
+                <button className={iconEdit} onClick={() => setEdit(i)} aria-label="Edit cost">
+                  <Pencil className="h-4 w-4" />
+                </button>
+                <button
+                  className={iconDelete}
+                  aria-label="Delete cost"
+                  onClick={async () => {
+                    if (await confirm({ title: "Delete cost?", message: `“${i.label}” - ${formatCAD(i.amount)}.` }))
+                      store.deletePlanItem(plan.id, i.id);
+                  }}
+                >
+                  <Trash2 className="h-4 w-4" />
+                </button>
+              </>
+            )}
           </li>
         ))}
         {plan.items.length === 0 && (
@@ -115,31 +119,33 @@ export function PlanCosts({
         )}
       </ul>
 
-      <form
-        className="mt-2 space-y-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <div className="flex gap-2">
-          <input className={inputClass} placeholder="Cost item" value={label} onChange={(e) => setLabel(e.target.value)} />
-          <input className={`${inputClass} w-28`} type="number" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        </div>
-        <div className="flex gap-2">
-          <div className="flex-1">
-            <Combobox
-              value={category}
-              onChange={setCategory}
-              options={store.categories.map((c) => c.name)}
-              placeholder="Category"
-              allowCreate
-              colorFor={(name) => categoryColor(store.categories, name)}
-            />
+      {!store.readOnly && (
+        <form
+          className="mt-2 space-y-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+        >
+          <div className="flex gap-2">
+            <input className={inputClass} placeholder="Cost item" value={label} onChange={(e) => setLabel(e.target.value)} />
+            <input className={`${inputClass} w-28`} type="number" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </div>
-          <button type="submit" disabled={!label.trim() || !amount} className={inlineAddBtn}>Add</button>
-        </div>
-      </form>
+          <div className="flex gap-2">
+            <div className="flex-1">
+              <Combobox
+                value={category}
+                onChange={setCategory}
+                options={store.categories.map((c) => c.name)}
+                placeholder="Category"
+                allowCreate
+                colorFor={(name) => categoryColor(store.categories, name)}
+              />
+            </div>
+            <button type="submit" disabled={!label.trim() || !amount} className={inlineAddBtn}>Add</button>
+          </div>
+        </form>
+      )}
 
       {edit && (
         <CostModal
@@ -241,19 +247,23 @@ export function PlanPayoffs({
             <li key={p.id} className="flex items-center gap-2 py-1.5 text-sm">
               <span className="flex-1 tabular-nums text-gray-500">{p.date}</span>
               <span className="font-medium tabular-nums">{formatCAD(p.amount)}</span>
-              <button className={iconEdit} onClick={() => setEdit(p)} aria-label="Edit payoff">
-                <Pencil className="h-4 w-4" />
-              </button>
-              <button
-                className={iconDelete}
-                aria-label="Delete payoff"
-                onClick={async () => {
-                  if (await confirm({ title: "Delete payoff?", message: `${formatCAD(p.amount)} on ${p.date}.` }))
-                    store.deletePlanPayment(plan.id, p.id);
-                }}
-              >
-                <Trash2 className="h-4 w-4" />
-              </button>
+              {!store.readOnly && (
+                <>
+                  <button className={iconEdit} onClick={() => setEdit(p)} aria-label="Edit payoff">
+                    <Pencil className="h-4 w-4" />
+                  </button>
+                  <button
+                    className={iconDelete}
+                    aria-label="Delete payoff"
+                    onClick={async () => {
+                      if (await confirm({ title: "Delete payoff?", message: `${formatCAD(p.amount)} on ${p.date}.` }))
+                        store.deletePlanPayment(plan.id, p.id);
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </>
+              )}
             </li>
           ))}
         {plan.payments.length === 0 && (
@@ -261,17 +271,19 @@ export function PlanPayoffs({
         )}
       </ul>
 
-      <form
-        className="mt-2 flex gap-2"
-        onSubmit={(e) => {
-          e.preventDefault();
-          add();
-        }}
-      >
-        <DateInput value={date} onChange={setDate} />
-        <input className={`${inputClass} w-28`} type="number" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
-        <button type="submit" disabled={!amount} className={inlineAddBtn}>Add</button>
-      </form>
+      {!store.readOnly && (
+        <form
+          className="mt-2 flex gap-2"
+          onSubmit={(e) => {
+            e.preventDefault();
+            add();
+          }}
+        >
+          <DateInput value={date} onChange={setDate} />
+          <input className={`${inputClass} w-28`} type="number" step="0.01" placeholder="0.00" value={amount} onChange={(e) => setAmount(e.target.value)} />
+          <button type="submit" disabled={!amount} className={inlineAddBtn}>Add</button>
+        </form>
+      )}
 
       {edit && (
         <PayoffModal planId={plan.id} edit={edit} onClose={() => setEdit(null)} />

@@ -7,6 +7,7 @@ import { colors, formatCAD } from '@bankingbook/ui';
 import { Card, DetailHeader, EmptyText, ProgressBar, Screen } from '@/components/ui';
 import { useStore, categoryColor, type PaymentPlan } from '@/lib/store';
 import { useSectionStack } from '@/lib/section-stack';
+import { SharedSection } from '@/components/NotSharedScreen';
 
 // A plan is only "paid off" once payments dated up to today cover the cost —
 // future-dated (scheduled) payoffs are commitments, not payments made. Goes
@@ -49,7 +50,16 @@ function planRank(plan: PaymentPlan, today: string): number {
   return 3; // no unpaid expenses, end date passed
 }
 
+/** Hidden when the open shared book doesn't include it. */
 export default function Plans() {
+  return (
+    <SharedSection tab="plans" title="Payment Plans">
+      <PlansScreen />
+    </SharedSection>
+  );
+}
+
+function PlansScreen() {
   useSectionStack();
   const store = useStore();
   const router = useRouter();

@@ -156,8 +156,23 @@ const fromRecurring = (r: RecurringContribution, userId: string): DbInvestmentRe
   source: r.source,
 });
 
-export function InvestmentsProvider({ children }: { children: ReactNode }) {
+/** View-only (shared) books swap these for no-ops. */
+const INVESTMENT_MUTATIONS = [
+  "addAccount", "updateAccount", "deleteAccount",
+  "addTxn", "updateTxn", "deleteTxn",
+  "addRecurring", "updateRecurringFrom", "stopRecurringFrom", "setSettings",
+] as const satisfies readonly (keyof Investments)[];
+
+export function InvestmentsProvider({
+  children,
+  ownerId = null,
+}: {
+  children: ReactNode;
+  /** Whose book (see BudgetProvider); mount with `key={ownerId}`. */
+  ownerId?: string | null;
+}) {
   const store = useStore();
+  const { readOnly } = store;
   const supabase = useMemo(() => db(), []);
   const userId = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
@@ -171,7 +186,7 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const raw = await fetchInvestments(supabase);
+      const raw = await fetchInvestments(supabase, ownerId);
       if (cancelled) return;
       if (raw) {
         userId.current = raw.userId;
@@ -187,14 +202,14 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
     return () => {
       cancelled = true;
     };
-  }, [supabase]);
+  }, [supabase, ownerId]);
 
   // The budget sets recurring contributions from chequing aside each month.
   const { setRecurringContributions } = store;
   useEffect(() => setRecurringContributions(recurring), [recurring, setRecurringContributions]);
 
   const { monthSavings, year } = store;
-  const birthday = store.user?.birthday ?? null;
+  const birthday = store.bookBirthday;
   const value = useMemo<Investments>(() => {
     const uoid = userId.current;
     const overview = investmentOverview({
@@ -303,7 +318,16 @@ export function InvestmentsProvider({ children }: { children: ReactNode }) {
     };
   }, [accounts, oneTimeTxns, recurring, settings, limits, birthday, year, monthSavings, loading, store.loading, available, supabase]);
 
-  return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
+  const exposed = useMemo<Investments>(() => {
+    if (!readOnly) return value;
+    // Over-contribution alerts are the owner's to act on, not a guest's.
+    const guarded: Investments = { ...value, alerts: [] };
+    for (const key of INVESTMENT_MUTATIONS)
+      (guarded as unknown as Record<string, unknown>)[key] = () => "";
+    return guarded;
+  }, [readOnly, value]);
+
+  return <Ctx.Provider value={exposed}>{children}</Ctx.Provider>;
 }
 
 export function useInvestments() {

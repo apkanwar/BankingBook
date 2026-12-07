@@ -1,7 +1,8 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { describeTabs, firstVisibleTab, type BookInvite } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
 
 import { Card, EmptyText, Screen, confirmDelete } from '@/components/ui';
@@ -11,6 +12,68 @@ import { GlassCloseButton } from '@/components/glass';
 import { useLayout } from '@/lib/layout';
 import { useStore } from '@/lib/store';
 import { useInvestments } from '@/lib/investments';
+import { Avatar } from '@/components/Avatar';
+import { TAB_HREF } from '@/lib/book-nav';
+import { useSharing } from '@/lib/sharing';
+
+/** Invites to other people's books: pinned until they're answered. */
+function InviteCards() {
+  const sharing = useSharing();
+  return (
+    <>
+      {sharing.invites.map((i) => (
+        <InviteCard key={i.id} invite={i} />
+      ))}
+    </>
+  );
+}
+
+function InviteCard({ invite }: { invite: BookInvite }) {
+  const sharing = useSharing();
+  const { showToast } = useToast();
+  const [busy, setBusy] = useState(false);
+  return (
+    <View className="rounded-2xl border border-brand-200 bg-brand-50 p-4">
+      <View className="flex-row items-center gap-2">
+        <Avatar name={invite.avatar ?? ''} size={28} />
+        <Text className="flex-1 text-sm font-semibold text-brand-800">
+          {invite.name} shared their banking book
+        </Text>
+      </View>
+      <Text className="mt-2 text-sm text-brand-800">
+        You&apos;ll be able to view {describeTabs(invite.tabs)}. You can&apos;t change anything in it.
+      </Text>
+      <View className="mt-3 flex-row gap-2">
+        <Pressable
+          disabled={busy}
+          onPress={async () => {
+            setBusy(true);
+            await sharing.respond(invite, true);
+            router.back();
+            // respond() opens the book; land on a screen it shares.
+            router.navigate(TAB_HREF[firstVisibleTab(invite.tabs)], { withAnchor: true });
+            showToast({ message: `Viewing ${invite.name}'s book.` });
+          }}
+          accessibilityRole="button"
+          className={`rounded-full bg-brand px-3 py-1 active:opacity-80 ${busy ? 'opacity-50' : ''}`}
+        >
+          <Text className="text-sm font-medium text-white">Accept</Text>
+        </Pressable>
+        <Pressable
+          disabled={busy}
+          onPress={() => {
+            setBusy(true);
+            void sharing.respond(invite, false);
+          }}
+          accessibilityRole="button"
+          className={`rounded-full px-3 py-1 active:opacity-60 ${busy ? 'opacity-50' : ''}`}
+        >
+          <Text className="text-sm font-medium text-gray-600">Decline</Text>
+        </Pressable>
+      </View>
+    </View>
+  );
+}
 
 /** Over-contribution warnings: computed from the contributions, not stored,
  *  so they stay until the contributions change. */
@@ -123,6 +186,7 @@ function SavingsAdviceCard() {
 export default function Notifications() {
   const store = useStore();
   const { nativeBack } = useLayout();
+  const { invites } = useSharing();
   const hasAny = store.notifications.length > 0 || store.savingsAdvice !== null;
 
   // Opening Notifications counts as seeing the savings plan: the toast and its
@@ -167,10 +231,11 @@ export default function Notifications() {
         </Pressable>
       </View>
 
+      <InviteCards />
       <InvestmentAlertCards />
       <SavingsAdviceCard />
 
-      {!hasAny && !store.savingsAdvice ? (
+      {!hasAny && !store.savingsAdvice && invites.length === 0 ? (
         <Card>
           <EmptyText>You&apos;re all caught up.</EmptyText>
         </Card>

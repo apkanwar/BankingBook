@@ -9,12 +9,31 @@ import { DonutChart, Legend } from '@/components/charts';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { AppHeader } from '@/components/AppHeader';
 import { QuickActionsCard } from '@/components/QuickActionsCard';
+import { NotSharedNotice } from '@/components/SharedBookBanner';
 import { todayKey } from '@/lib/dates';
+import { useSharing } from '@/lib/sharing';
 import { useStore, categoryColor } from '@/lib/store';
 
 export default function Dashboard() {
   const store = useStore();
   const [refreshing, setRefreshing] = useState(false);
+  // A shared book may leave tabs out; their figures read "Hidden" here.
+  const { canSee } = useSharing();
+  const showIncome = canSee('income');
+  const showExpenses = canSee('expenses');
+  const showPlans = canSee('plans');
+  // Spendable, saved and the rate all need both income and spending.
+  const showBudget = showIncome && showExpenses;
+  const HIDDEN = 'Hidden';
+
+  if (!canSee('dashboard')) {
+    return (
+      <Screen>
+        <AppHeader title="Home" />
+        <NotSharedNotice label="The dashboard" />
+      </Screen>
+    );
+  }
 
   if (store.loading) {
     return (
@@ -78,98 +97,112 @@ export default function Dashboard() {
             chequing (what earlier months saved) — so it never reads below $0. */}
         <StatCard
           label="Spendable Left"
-          value={formatCAD(summary.spendableShown)}
-          tone={summary.onTrack ? 'good' : 'default'}
+          value={showBudget ? formatCAD(summary.spendableShown) : HIDDEN}
+          tone={showBudget && summary.onTrack ? 'good' : 'default'}
           sub={
-            summary.onTrack
-              ? `of ${formatCAD(summary.expenseBudget)}`
-              : `${formatCAD(summary.overBudgetBy)} over, covered`
+            !showBudget
+              ? undefined
+              : summary.onTrack
+                ? `of ${formatCAD(summary.expenseBudget)}`
+                : `${formatCAD(summary.overBudgetBy)} over, covered`
           }
         />
-        <StatCard label="Income" value={formatCAD(income)} tone="info" />
+        <StatCard
+          label="Income"
+          value={showIncome ? formatCAD(income) : HIDDEN}
+          tone={showIncome ? 'info' : 'default'}
+        />
         {/* A month that spends past its income saved nothing — the rest came
             out of chequing, which the rate still shows as (x)%. */}
         <StatCard
           label="Saved"
-          value={formatCAD(summary.savedShown)}
-          tone={summary.fromChequing > 0 ? 'default' : 'good'}
+          value={showBudget ? formatCAD(summary.savedShown) : HIDDEN}
+          tone={!showBudget || summary.fromChequing > 0 ? 'default' : 'good'}
           sub={
-            summary.fromChequing > 0
-              ? `${formatCAD(summary.fromChequing)} from chequing`
-              : `target ${percent}%`
+            !showBudget
+              ? undefined
+              : summary.fromChequing > 0
+                ? `${formatCAD(summary.fromChequing)} from chequing`
+                : `target ${percent}%`
           }
         />
         <StatCard
           label="Savings Rate"
-          value={formatPercentAccounting(summary.savingsRate)}
-          tone={summary.savingsRate >= 0 ? 'good' : 'bad'}
+          value={showBudget ? formatPercentAccounting(summary.savingsRate) : HIDDEN}
+          tone={!showBudget ? 'default' : summary.savingsRate >= 0 ? 'good' : 'bad'}
         />
       </Grid>
 
-      <QuickActionsCard spendableLeft={summary.spendableLeft} />
+      {store.readOnly ? null : <QuickActionsCard spendableLeft={summary.spendableLeft} />}
 
-      <SavingsControl />
+      {showIncome ? <SavingsControl /> : null}
 
-      <Card title="Spending by Category">
-        {donut.length === 0 ? (
-          <EmptyText>No expenses this month.</EmptyText>
-        ) : (
-          <View className="items-center gap-4">
-            <DonutChart data={donut} centerValue={formatCAD(expenses)} centerLabel="spent" />
-            <Legend data={donut} formatValue={formatCAD} />
-          </View>
-        )}
-      </Card>
+      {showExpenses && (
+        <Card title="Spending by Category">
+          {donut.length === 0 ? (
+            <EmptyText>No expenses this month.</EmptyText>
+          ) : (
+            <View className="items-center gap-4">
+              <DonutChart data={donut} centerValue={formatCAD(expenses)} centerLabel="spent" />
+              <Legend data={donut} formatValue={formatCAD} />
+            </View>
+          )}
+        </Card>
+      )}
 
-      <Card title="Payment Plans">
-        {visiblePlans.length === 0 ? (
-          <EmptyText>No active payment plans.</EmptyText>
-        ) : (
-          <View className="gap-3">
-            {visiblePlans.map((plan) => {
-              const { totalCost, paidUpTo } = planAsOf(plan, store.monthKey);
-              const paidOff = totalCost > 0 && paidUpTo >= totalCost;
-              const pct = totalCost > 0 ? Math.min(1, paidUpTo / totalCost) : 0;
-              return (
-                <View key={plan.id} className="gap-1.5">
-                  <View className="flex-row items-center justify-between">
-                    <Text className="font-medium text-gray-900">{plan.name}</Text>
-                    <Text className="text-sm text-gray-500">
-                      {formatCAD(paidUpTo)} / {formatCAD(totalCost)}
+      {showPlans && (
+        <Card title="Payment Plans">
+          {visiblePlans.length === 0 ? (
+            <EmptyText>No active payment plans.</EmptyText>
+          ) : (
+            <View className="gap-3">
+              {visiblePlans.map((plan) => {
+                const { totalCost, paidUpTo } = planAsOf(plan, store.monthKey);
+                const paidOff = totalCost > 0 && paidUpTo >= totalCost;
+                const pct = totalCost > 0 ? Math.min(1, paidUpTo / totalCost) : 0;
+                return (
+                  <View key={plan.id} className="gap-1.5">
+                    <View className="flex-row items-center justify-between">
+                      <Text className="font-medium text-gray-900">{plan.name}</Text>
+                      <Text className="text-sm text-gray-500">
+                        {formatCAD(paidUpTo)} / {formatCAD(totalCost)}
+                      </Text>
+                    </View>
+                    <ProgressBar pct={pct} color={paidOff ? colors.positive : colors.brand.DEFAULT} />
+                    <Text className="text-right text-xs text-gray-400">
+                      {paidOff ? 'Paid off 🎉' : `Remaining ${formatCAD(totalCost - paidUpTo)}`}
                     </Text>
                   </View>
-                  <ProgressBar pct={pct} color={paidOff ? colors.positive : colors.brand.DEFAULT} />
-                  <Text className="text-right text-xs text-gray-400">
-                    {paidOff ? 'Paid off 🎉' : `Remaining ${formatCAD(totalCost - paidUpTo)}`}
-                  </Text>
-                </View>
-              );
-            })}
-          </View>
-        )}
-      </Card>
+                );
+              })}
+            </View>
+          )}
+        </Card>
+      )}
 
-      <Card title="Recent Expenses">
-        {recent.length === 0 ? (
-          <EmptyText>No expenses yet this month.</EmptyText>
-        ) : (
-          <View className="gap-2">
-            {recent.map((e) => (
-              <View key={e.id} className="flex-row items-center gap-2">
-                <View
-                  className="h-2 w-2 rounded-full"
-                  style={{ backgroundColor: categoryColor(store.categories, e.category) }}
-                />
-                <Text className="w-10 text-xs text-gray-400">{e.date.slice(5)}</Text>
-                <Text className="flex-1 text-sm text-gray-700" numberOfLines={1}>
-                  {e.description}
-                </Text>
-                <Text className="text-sm font-medium text-gray-900">{formatCAD(e.amount)}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-      </Card>
+      {showExpenses && (
+        <Card title="Recent Expenses">
+          {recent.length === 0 ? (
+            <EmptyText>No expenses yet this month.</EmptyText>
+          ) : (
+            <View className="gap-2">
+              {recent.map((e) => (
+                <View key={e.id} className="flex-row items-center gap-2">
+                  <View
+                    className="h-2 w-2 rounded-full"
+                    style={{ backgroundColor: categoryColor(store.categories, e.category) }}
+                  />
+                  <Text className="w-10 text-xs text-gray-400">{e.date.slice(5)}</Text>
+                  <Text className="flex-1 text-sm text-gray-700" numberOfLines={1}>
+                    {e.description}
+                  </Text>
+                  <Text className="text-sm font-medium text-gray-900">{formatCAD(e.amount)}</Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </Card>
+      )}
     </Screen>
   );
 }
@@ -178,19 +211,25 @@ function SavingsControl() {
   const store = useStore();
   const pct = store.savingsPercentForMonth;
   const set = (v: number) => store.setMonthSavingsOverride(Math.max(0, Math.min(90, v)));
+  // Read-only in a shared book: just the rate.
+  const editable = !store.readOnly;
   return (
     <Card title="Savings Goal (This Month)">
       <View className="flex-row items-center gap-3">
         <Pressable
           onPress={() => set(pct - 5)}
-          className="h-10 w-10 items-center justify-center rounded-full bg-gray-100 active:opacity-70"
+          disabled={!editable}
+          accessibilityLabel="Decrease savings goal"
+          className={`h-10 w-10 items-center justify-center rounded-full bg-gray-100 active:opacity-70 ${editable ? '' : 'opacity-0'}`}
         >
           <Ionicons name="remove" size={20} color={colors.gray[700]} />
         </Pressable>
         <Text className="flex-1 text-center text-2xl font-semibold text-saved">{pct}%</Text>
         <Pressable
           onPress={() => set(pct + 5)}
-          className="h-10 w-10 items-center justify-center rounded-full bg-gray-100 active:opacity-70"
+          disabled={!editable}
+          accessibilityLabel="Increase savings goal"
+          className={`h-10 w-10 items-center justify-center rounded-full bg-gray-100 active:opacity-70 ${editable ? '' : 'opacity-0'}`}
         >
           <Ionicons name="add" size={20} color={colors.gray[700]} />
         </Pressable>
@@ -201,7 +240,7 @@ function SavingsControl() {
             ? `Overriding your ${store.year} goal this month`
             : `Using your ${store.year} goal of ${store.savingsGoal}%`}
         </Text>
-        {store.hasMonthOverride ? (
+        {store.hasMonthOverride && editable ? (
           <Pressable onPress={() => store.setMonthSavingsOverride(null)}>
             <Text className="text-xs font-medium text-blue-600">Reset</Text>
           </Pressable>
