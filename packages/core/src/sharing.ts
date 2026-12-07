@@ -75,6 +75,19 @@ export function normalizeEmail(email: string): string {
   return email.trim().toLowerCase();
 }
 
+/** Every address in an invite box: commas, semicolons, spaces or new lines
+ *  between them, normalized, repeats dropped. */
+export function splitEmails(input: string): string[] {
+  return [...new Set(input.split(/[\s,;]+/).map(normalizeEmail).filter(Boolean))];
+}
+
+/** How a batch of invites went. A failure with no email applies to the whole
+ *  batch (nothing entered, no tabs picked, signed out). */
+export type InviteResult = {
+  sent: string[];
+  failed: { email: string; error: string }[];
+};
+
 /** Why an invite can't be sent yet, or null when it's good to go. */
 export function inviteError(
   email: string,

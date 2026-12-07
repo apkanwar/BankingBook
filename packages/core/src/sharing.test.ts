@@ -6,6 +6,7 @@ import {
   firstVisibleTab,
   inviteError,
   normalizeEmail,
+  splitEmails,
   tabForPath,
   toBookTabs,
 } from "./sharing";
@@ -23,6 +24,15 @@ test("describeTabs reads naturally", () => {
 
 test("normalizeEmail trims and lowercases", () => {
   assert.equal(normalizeEmail("  Sam@Example.COM "), "sam@example.com");
+});
+
+test("splitEmails takes commas, semicolons, spaces and new lines", () => {
+  assert.deepEqual(splitEmails(" Sam@x.com, lee@y.com;kim@z.com\nSAM@x.com  ,, "), [
+    "sam@x.com",
+    "lee@y.com",
+    "kim@z.com",
+  ]);
+  assert.deepEqual(splitEmails(" , "), []);
 });
 
 test("inviteError validates the form", () => {

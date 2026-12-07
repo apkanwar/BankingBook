@@ -9,6 +9,7 @@ import {
   firstVisibleTab,
   type BookMember,
   type BookTab,
+  type InviteResult,
   type ShareStatus,
 } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
@@ -89,8 +90,8 @@ function InviteCard() {
   const sharing = useSharing();
   const [email, setEmail] = useState('');
   const [tabs, setTabs] = useState<BookTab[]>(ALL_BOOK_TABS);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
+  const [failed, setFailed] = useState<InviteResult['failed']>([]);
+  const [sent, setSent] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   if (sharing.readOnly) {
@@ -105,14 +106,12 @@ function InviteCard() {
 
   const submit = async () => {
     setBusy(true);
-    setSent(null);
-    const err = await sharing.invite(email, tabs);
+    const result = await sharing.invite(email, tabs);
     setBusy(false);
-    setError(err);
-    if (!err) {
-      setSent(email.trim());
-      setEmail('');
-    }
+    setSent(result.sent);
+    setFailed(result.failed);
+    // Keep only the addresses that still need fixing.
+    setEmail(result.failed.map((f) => f.email).filter(Boolean).join(', '));
   };
 
   return (
@@ -126,8 +125,8 @@ function InviteCard() {
         <Input
           value={email}
           onChangeText={setEmail}
-          placeholder="Their email"
-          accessibilityLabel="Email to invite"
+          placeholder="Their email (separate with commas)"
+          accessibilityLabel="Emails to invite"
           keyboardType="email-address"
           autoCapitalize="none"
           autoCorrect={false}
@@ -142,10 +141,18 @@ function InviteCard() {
             Dashboard and Yearly only show data from the other tabs you share.
           </Text>
         </View>
-        {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
-        {sent ? <Text className="text-sm text-emerald-700">Invite sent to {sent}.</Text> : null}
+        {failed.map((f) => (
+          <Text key={f.email || 'all'} className="text-sm text-red-600">
+            {f.email ? `${f.email}: ${f.error}` : f.error}
+          </Text>
+        ))}
+        {sent.length > 0 ? (
+          <Text className="text-sm text-emerald-700">
+            {sent.length === 1 ? 'Invite' : 'Invites'} sent to {sent.join(', ')}.
+          </Text>
+        ) : null}
         <Button
-          title={busy ? 'Sending…' : 'Send Invite'}
+          title={busy ? 'Sending…' : 'Send Invites'}
           disabled={busy}
           onPress={() => void submit()}
         />

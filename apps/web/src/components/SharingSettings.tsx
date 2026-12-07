@@ -9,6 +9,7 @@ import {
   firstVisibleTab,
   type BookMember,
   type BookTab,
+  type InviteResult,
   type ShareStatus,
 } from "@bankingbook/core";
 import { Card } from "./Card";
@@ -87,8 +88,8 @@ function InviteCard() {
   const sharing = useSharing();
   const [email, setEmail] = useState("");
   const [tabs, setTabs] = useState<BookTab[]>(ALL_BOOK_TABS);
-  const [error, setError] = useState<string | null>(null);
-  const [sent, setSent] = useState<string | null>(null);
+  const [failed, setFailed] = useState<InviteResult["failed"]>([]);
+  const [sent, setSent] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
 
   if (sharing.readOnly) {
@@ -104,14 +105,12 @@ function InviteCard() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    setSent(null);
-    const err = await sharing.invite(email, tabs);
+    const result = await sharing.invite(email, tabs);
     setBusy(false);
-    setError(err);
-    if (!err) {
-      setSent(email.trim());
-      setEmail("");
-    }
+    setSent(result.sent);
+    setFailed(result.failed);
+    // Keep only the addresses that still need fixing.
+    setEmail(result.failed.map((f) => f.email).filter(Boolean).join(", "));
   };
 
   return (
@@ -123,11 +122,13 @@ function InviteCard() {
       </p>
       <form onSubmit={submit} className="space-y-4">
         <input
-          type="email"
+          type="text"
+          inputMode="email"
+          autoComplete="off"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder="Their email"
-          aria-label="Email to invite"
+          placeholder="Their email (separate several with commas)"
+          aria-label="Emails to invite"
           className={inputClass}
         />
         <div>
@@ -137,14 +138,24 @@ function InviteCard() {
             Dashboard and Yearly only show data from the other tabs you share.
           </p>
         </div>
-        {error && <p className="text-sm text-red-600">{error}</p>}
-        {sent && <p className="text-sm text-emerald-700">Invite sent to {sent}.</p>}
+        {failed.length > 0 && (
+          <ul className="space-y-1 text-sm text-red-600">
+            {failed.map((f) => (
+              <li key={f.email || "all"}>{f.email ? `${f.email}: ${f.error}` : f.error}</li>
+            ))}
+          </ul>
+        )}
+        {sent.length > 0 && (
+          <p className="text-sm text-emerald-700">
+            {sent.length === 1 ? "Invite" : "Invites"} sent to {sent.join(", ")}.
+          </p>
+        )}
         <button
           type="submit"
           disabled={busy}
           className="rounded-full bg-brand px-5 py-2 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
         >
-          {busy ? "Sending…" : "Send Invite"}
+          {busy ? "Sending…" : "Send Invites"}
         </button>
       </form>
     </Card>

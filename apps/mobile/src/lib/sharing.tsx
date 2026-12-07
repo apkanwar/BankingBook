@@ -12,8 +12,9 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import {
   inviteError,
-  normalizeEmail,
+  splitEmails,
   toBookTabs,
+  type InviteResult,
   type BookInvite,
   type BookMember,
   type BookTab,
@@ -50,7 +51,8 @@ export interface Sharing {
   canSee: (tab: BookTab) => boolean;
   switchBook: (ownerId: string | null) => void;
   /** Returns an error message, or null once sent. */
-  invite: (email: string, tabs: BookTab[]) => Promise<string | null>;
+  /** Invite every address in `input` (comma- or space-separated). */
+  invite: (input: string, tabs: BookTab[]) => Promise<InviteResult>;
   updateMemberTabs: (id: string, tabs: BookTab[]) => void;
   removeMember: (id: string) => void;
   /** Accept (then open the book) or decline an invite. */
@@ -181,21 +183,31 @@ export function SharingProvider({ children }: { children: ReactNode }) {
       readOnly: activeBook != null,
       canSee: (tab) => !activeBook || activeBook.tabs.includes(tab),
       switchBook,
-      invite: async (email, tabs) => {
-        if (!me) return "You're signed out.";
-        const err = inviteError(email, tabs, {
-          ownEmail: me.email,
-          existing: members.map((m) => m.email),
-        });
-        if (err) return err;
-        const failed = await inviteToBook(supabase, {
-          id: uid(),
-          owner_id: me.id,
-          invitee_email: normalizeEmail(email),
-          tabs: toBookTabs(tabs),
-        });
-        if (!failed) await refresh();
-        return failed;
+      invite: async (input, tabs) => {
+        const whole = (error: string): InviteResult => ({ sent: [], failed: [{ email: "", error }] });
+        if (!me) return whole("You're signed out.");
+        const emails = splitEmails(input);
+        if (emails.length === 0) return whole("Enter an email address.");
+        if (toBookTabs(tabs).length === 0) return whole("Pick at least one tab to share.");
+        const existing = members.map((m) => m.email);
+        const result: InviteResult = { sent: [], failed: [] };
+        for (const email of emails) {
+          const error =
+            inviteError(email, tabs, { ownEmail: me.email, existing }) ??
+            (await inviteToBook(supabase, {
+              id: uid(),
+              owner_id: me.id,
+              invitee_email: email,
+              tabs: toBookTabs(tabs),
+            }));
+          if (error) result.failed.push({ email, error });
+          else {
+            result.sent.push(email);
+            existing.push(email);
+          }
+        }
+        if (result.sent.length) await refresh();
+        return result;
       },
       updateMemberTabs: (id, tabs) => {
         const next = toBookTabs(tabs);
