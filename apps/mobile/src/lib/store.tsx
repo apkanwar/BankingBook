@@ -55,6 +55,7 @@ import {
   pUpdatePlanItem,
   pClearNotifications,
   pDeleteNotification,
+  pSetNotificationRead,
   pInsertNotification,
   pMarkNotificationsRead,
   pMonthOverride,
@@ -418,6 +419,8 @@ export interface Store {
   clearAll: () => void;
   /** Delete one stored notification. */
   deleteNotification: (id: string) => void;
+  /** Mark one stored notification read or unread. */
+  setNotificationRead: (id: string, read: boolean) => void;
   unreadCount: number;
 
   /** Savings catch-up plan for the current calendar year. */
@@ -1890,6 +1893,10 @@ export function BudgetProvider({
       markAllRead: () => {
         setNotifications((p) => p.map((n) => ({ ...n, read: true })));
         if (uoid) pMarkNotificationsRead(supabase, uoid);
+      },
+      setNotificationRead: (id, read) => {
+        setNotifications((p) => p.map((n) => (n.id === id ? { ...n, read } : n)));
+        pSetNotificationRead(supabase, id, read);
       },
       deleteNotification: (id) => {
         setNotifications((p) => p.filter((n) => n.id !== id));

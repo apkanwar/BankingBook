@@ -696,6 +696,27 @@ export interface DbSharedBook {
   name: string;
   avatar: string | null;
   tabs: string[];
+  /** Missing before migration 0012. */
+  shared_back?: boolean;
+}
+
+/** Share my book with the owner of one I view (their email stays on the
+ *  server). Returns the new share's id, or an error message. */
+export async function shareBack(
+  s: Db,
+  ownerId: string,
+  tabs: string[],
+  planIds: string[] | null,
+): Promise<{ id: string } | { error: string }> {
+  const { data, error } = await s.rpc("share_back", {
+    p_owner: ownerId,
+    p_tabs: tabs,
+    p_plan_ids: planIds,
+  });
+  if (!error && typeof data === "string") return { id: data };
+  console.error("[budget:sharing.shareBack]", error?.message);
+  if (error?.code === "23505") return { error: "You already share your book with them." };
+  return { error: "Couldn't share your book. Try again." };
 }
 
 export interface DbBookInvite {

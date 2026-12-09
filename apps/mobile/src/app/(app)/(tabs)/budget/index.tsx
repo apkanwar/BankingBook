@@ -9,6 +9,8 @@ import { Badge, Screen } from '@/components/ui';
 import { AppHeader } from '@/components/AppHeader';
 import { useLayout } from '@/lib/layout';
 import { useSharing } from '@/lib/sharing';
+import { InvestmentsScreen } from './investments';
+import { PlansScreen } from './plans';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -54,7 +56,14 @@ const SECTIONS: { tab: BookTab; icon: IconName; label: string; href: Href & stri
   { tab: 'yearly', icon: 'calendar-outline', label: 'Year', href: '/budget/year' },
 ];
 
+/** Details: the section menu, or in a shared book its Investments tab. */
 export default function Budget() {
+  const { readOnly, canSee } = useSharing();
+  if (readOnly) return canSee('investments') ? <InvestmentsScreen root /> : <PlansScreen root />;
+  return <DetailsMenu />;
+}
+
+function DetailsMenu() {
   const router = useRouter();
   const go = (href: Href) => () => router.push(href);
   const { canSee } = useSharing();

@@ -245,7 +245,6 @@ export function Sidebar() {
       <BookSwitcherSheet
         visible={booksOpen}
         onClose={() => setBooksOpen(false)}
-        from={pathname}
       />
     </SafeAreaView>
   );

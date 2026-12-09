@@ -1,24 +1,26 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { Alert, Pressable, Text, View } from 'react-native';
-import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
   SHAREABLE_TABS,
   bookTabLabel,
   describeTabs,
-  firstVisibleTab,
+  planPickSummary,
+  scopeError,
+  withPlanIds,
+  withTab,
   type BookMember,
   type InviteResult,
   type ShareScope,
   type ShareStatus,
+  type SharedBook,
 } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
 
 import { Avatar } from './Avatar';
-import { BookList } from './BookSwitcher';
+import { SwipeRow } from './SwipeRow';
 import { Button, Card, Input, Sheet } from './ui';
-import { TAB_HREF } from '@/lib/book-nav';
-import { useLayout } from '@/lib/layout';
+import { useOpenBook } from '@/lib/book-nav';
 import { useSharing } from '@/lib/sharing';
 import { useStore } from '@/lib/store';
 
@@ -28,23 +30,20 @@ export function SharingSettings() {
   return (
     <>
       <InviteCard />
-      <MembersCard />
-      <SharedWithMeCard />
+      <PeopleList />
+      <BooksList />
     </>
   );
 }
 
-/** Profile → About where there's no sidebar arrow to switch books. */
-export function BookSwitcherCard() {
-  const { books } = useSharing();
-  const { sidebar } = useLayout();
-  if (sidebar || books.length === 0) return null;
+/** A titled list that runs edge to edge, like Messages: no card. */
+function ListSection({ title, hint, children }: { title: string; hint?: string; children: ReactNode }) {
   return (
-    <Card title="Banking Book">
-      <View className="-mx-3">
-        <BookList />
-      </View>
-    </Card>
+    <View>
+      <Text className="mb-2 px-1 text-sm font-semibold text-gray-900">{title}</Text>
+      <View className="-mx-4 border-t border-gray-100 bg-white">{children}</View>
+      {hint ? <Text className="mt-2 px-1 text-xs text-gray-400">{hint}</Text> : null}
+    </View>
   );
 }
 
@@ -69,12 +68,7 @@ function ScopePicker({ value, onChange }: { value: ShareScope; onChange: (scope:
               key={tab}
               accessibilityRole="checkbox"
               accessibilityState={{ checked: on }}
-              onPress={() =>
-                onChange({
-                  ...value,
-                  tabs: on ? value.tabs.filter((t) => t !== tab) : [...value.tabs, tab],
-                })
-              }
+              onPress={() => onChange(withTab(value, tab, !on))}
               className={`rounded-full border px-3 py-1.5 active:opacity-70 ${
                 on ? 'border-brand bg-brand-50' : 'border-gray-200'
               }`}
@@ -87,7 +81,7 @@ function ScopePicker({ value, onChange }: { value: ShareScope; onChange: (scope:
         })}
       </View>
       {value.tabs.includes('plans') ? (
-        <PlanSelect value={value.planIds} onChange={(planIds) => onChange({ ...value, planIds })} />
+        <PlanSelect value={value.planIds} onChange={(planIds) => onChange(withPlanIds(value, planIds))} />
       ) : null}
     </View>
   );
@@ -124,7 +118,8 @@ function CheckRow({
   );
 }
 
-/** "All plans" (null, including future ones) or some of my plans, picked in a sheet. */
+/** "All Plans" (null, including future ones) or some of my plans, picked in a
+ *  sheet. Unticking the last one turns Payment Plans off (see withPlanIds). */
 function PlanSelect({
   value,
   onChange,
@@ -135,16 +130,13 @@ function PlanSelect({
   const { plans } = useStore();
   const [open, setOpen] = useState(false);
   const chosen = value ?? plans.map((p) => p.id);
-  const summary =
-    value === null
-      ? 'All plans'
-      : value.length === 0
-        ? 'No plans'
-        : value.length === 1
-          ? (plans.find((p) => p.id === value[0])?.name ?? '1 plan')
-          : `${value.length} plans`;
-  const toggle = (id: string) =>
-    onChange(chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id]);
+  const summary = planPickSummary(value, plans);
+  const toggle = (id: string) => {
+    const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
+    // The last plan unticked: Payment Plans turns off, and this sheet goes.
+    if (next.length === 0) setOpen(false);
+    onChange(next);
+  };
   return (
     <>
       <Pressable
@@ -160,10 +152,13 @@ function PlanSelect({
       </Pressable>
       <Sheet visible={open} onClose={() => setOpen(false)} title="Plans to Share">
         <CheckRow
-          label="All plans"
+          label="All Plans"
           hint="Including new ones"
           on={value === null}
-          onPress={() => onChange(value === null ? [] : null)}
+          onPress={() => {
+            if (value === null) setOpen(false);
+            onChange(value === null ? [] : null);
+          }}
         />
         {plans.map((p) => (
           <CheckRow key={p.id} label={p.name} on={chosen.includes(p.id)} onPress={() => toggle(p.id)} />
@@ -225,9 +220,8 @@ function InviteCard() {
     <Card title="Share Your Book">
       <View className="gap-4">
         <Text className="text-sm text-gray-500">
-          Let a partner, family member or advisor follow your payment plans or investments. They
-          can look, but not change anything. If they don&apos;t have BankingBook yet, the invite
-          waits for them to sign up with this email.
+          Let a partner, family member or advisor follow your payment plans or investments in{' '}
+          <Text className="font-semibold text-gray-700">View Only Mode</Text>.
         </Text>
         <Input
           value={email}
@@ -272,136 +266,240 @@ const STATUS_STYLE: Record<ShareStatus, { box: string; text: string }> = {
   declined: { box: 'bg-gray-100', text: 'text-gray-500' },
 };
 
-function MembersCard() {
+function PeopleList() {
   const sharing = useSharing();
+  const [editing, setEditing] = useState<BookMember | null>(null);
   if (sharing.readOnly || sharing.members.length === 0) return null;
   return (
-    <Card title="People With Access">
-      <View className="gap-4">
+    <>
+      <ListSection title="People With Access" hint="Swipe right to edit, left to remove.">
         {sharing.members.map((m) => (
-          <MemberRow key={m.id} member={m} />
+          <MemberRow key={m.id} member={m} onEdit={() => setEditing(m)} />
         ))}
-      </View>
-    </Card>
+      </ListSection>
+      <ScopeSheet
+        key={editing?.id ?? 'none'}
+        visible={editing != null}
+        title={`Edit ${editing ? (editing.name ?? editing.email) : ''}`}
+        initial={editing ? { tabs: editing.tabs, planIds: editing.planIds } : null}
+        action="Save"
+        onClose={() => setEditing(null)}
+        onSubmit={async (scope) => {
+          if (editing) sharing.updateMemberScope(editing.id, scope);
+          return null;
+        }}
+      />
+    </>
   );
 }
 
-function MemberRow({ member }: { member: BookMember }) {
+/** A bottom sheet with the scope picker: editing someone's access, or sharing
+ *  my book back. `onSubmit` returns an error message, or null when done. */
+function ScopeSheet({
+  visible,
+  title,
+  note,
+  initial,
+  action,
+  onClose,
+  onSubmit,
+}: {
+  visible: boolean;
+  title: string;
+  note?: string;
+  initial: ShareScope | null;
+  action: string;
+  onClose: () => void;
+  onSubmit: (scope: ShareScope) => Promise<string | null>;
+}) {
+  const [scope, setScope] = useState<ShareScope>(
+    initial ?? { tabs: [...SHAREABLE_TABS], planIds: null },
+  );
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  return (
+    <Sheet visible={visible} onClose={onClose} title={title}>
+      <View className="gap-4">
+        {note ? <Text className="text-sm text-gray-500">{note}</Text> : null}
+        <View className="gap-2">
+          <Text className="text-sm font-medium text-gray-700">What they can see</Text>
+          <ScopePicker value={scope} onChange={setScope} />
+        </View>
+        {error ? <Text className="text-sm text-red-600">{error}</Text> : null}
+        <Button
+          title={busy ? 'Saving…' : action}
+          disabled={busy}
+          onPress={async () => {
+            const bad = scopeError(scope);
+            if (bad) return setError(bad);
+            setBusy(true);
+            const err = await onSubmit(scope);
+            setBusy(false);
+            if (err) setError(err);
+            else onClose();
+          }}
+        />
+      </View>
+    </Sheet>
+  );
+}
+
+function MemberRow({ member, onEdit }: { member: BookMember; onEdit: () => void }) {
   const sharing = useSharing();
-  const [editing, setEditing] = useState(false);
   const { plans } = useStore();
   const who = member.name ?? member.email;
   const status = STATUS_STYLE[member.status];
-  // Only people with an account have a picture.
+  // Only people with an account have a picture; the column stays either way,
+  // so every row's text lines up.
   const hasAccount = member.name != null;
-  const indent = hasAccount ? 'pl-11' : '';
   return (
-    <View className="gap-3">
-      <View className="flex-row items-center gap-3">
-        {hasAccount ? <Avatar name={member.avatar ?? ''} size={32} /> : null}
-        <View className="flex-1">
-          <Text className="text-sm font-medium text-gray-900" numberOfLines={1}>
-            {who}
-          </Text>
-          <Text className="text-xs text-gray-500" numberOfLines={1}>
-            {hasAccount ? `${member.email} · ` : ''}
-            {describeScope(member, plans)}
-          </Text>
+    <View className="border-b border-gray-100">
+      <SwipeRow
+        leading={[{ label: 'Edit', icon: 'create-outline', color: colors.brand.DEFAULT, onPress: onEdit }]}
+        trailing={[
+          {
+            label: 'Remove',
+            icon: 'trash-outline',
+            color: colors.negative,
+            onPress: async () => {
+              if (await ask(`Remove ${who}?`, "They'll lose access to your book right away.", 'Remove'))
+                sharing.removeMember(member.id);
+            },
+          },
+        ]}
+      >
+        <View className="flex-row gap-3 px-4 py-3">
+          <View className="w-9">{hasAccount ? <Avatar name={member.avatar ?? ''} size={36} /> : null}</View>
+          <View className="flex-1 gap-0.5">
+            <View className="flex-row items-center gap-2">
+              <Text className="flex-1 text-base font-medium text-gray-900" numberOfLines={1}>
+                {who}
+              </Text>
+              <View className={`rounded-full px-2 py-0.5 ${status.box}`}>
+                <Text className={`text-xs font-medium capitalize ${status.text}`}>{member.status}</Text>
+              </View>
+            </View>
+            {hasAccount ? (
+              <Text className="text-sm text-gray-500" numberOfLines={1}>
+                {member.email}
+              </Text>
+            ) : null}
+            <Text className="text-xs text-gray-400" numberOfLines={1}>
+              {describeScope(member, plans)}
+            </Text>
+          </View>
         </View>
-        <View className={`rounded-full px-2 py-0.5 ${status.box}`}>
-          <Text className={`text-xs font-medium capitalize ${status.text}`}>{member.status}</Text>
-        </View>
-      </View>
-      <View className={`flex-row gap-2 ${indent}`}>
-        <Pressable
-          onPress={() => setEditing((v) => !v)}
-          accessibilityRole="button"
-          className="rounded-full bg-brand-50 px-3 py-1 active:opacity-70"
-        >
-          <Text className="text-xs font-medium text-brand-700">
-            {editing ? 'Done' : 'Edit'}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={async () => {
-            if (await ask(`Remove ${who}?`, "They'll lose access to your book right away.", 'Remove'))
-              sharing.removeMember(member.id);
-          }}
-          accessibilityRole="button"
-          accessibilityLabel={`Remove ${who}`}
-          className="rounded-full px-3 py-1 active:opacity-60"
-        >
-          <Text className="text-xs font-medium text-red-600">Remove</Text>
-        </Pressable>
-      </View>
-      {editing ? (
-        <View className={`gap-2 ${indent}`}>
-          <ScopePicker
-            value={{ tabs: member.tabs, planIds: member.planIds }}
-            onChange={(scope) => sharing.updateMemberScope(member.id, scope)}
-          />
-          <Text className="text-xs text-gray-400">
-            Keep at least one thing shared, or remove them instead.
-          </Text>
-        </View>
-      ) : null}
+      </SwipeRow>
     </View>
   );
 }
 
-function SharedWithMeCard() {
+/** My book and the ones shared with me: tap to view, swipe left to leave,
+ *  swipe right to share mine back. */
+function BooksList() {
   const sharing = useSharing();
+  const { user } = useStore();
+  const openBook = useOpenBook();
+  const [sharingWith, setSharingWith] = useState<SharedBook | null>(null);
   if (sharing.books.length === 0) return null;
+  const activeId = sharing.activeBook?.ownerId ?? null;
   return (
-    <Card title="Shared With You">
-      <View className="gap-4">
-        {sharing.books.map((b) => {
-          const open = sharing.activeBook?.ownerId === b.ownerId;
-          return (
-            <View key={b.ownerId} className="flex-row items-center gap-3">
-              <Avatar name={b.avatar ?? ''} size={32} />
-              <View className="flex-1">
-                <Text className="text-sm font-medium text-gray-900" numberOfLines={1}>
-                  {b.name}&apos;s Book
-                </Text>
-                <Text className="text-xs text-gray-500" numberOfLines={1}>
-                  {describeTabs(b.tabs)}
-                </Text>
-              </View>
-              <Pressable
-                disabled={open}
-                onPress={() => {
-                  sharing.switchBook(b.ownerId);
-                  router.back();
-                  router.navigate(TAB_HREF[firstVisibleTab(b.tabs)], { withAnchor: true });
-                }}
-                accessibilityRole="button"
-                className={`rounded-full px-3 py-1 active:opacity-80 ${open ? 'bg-gray-200' : 'bg-brand'}`}
-              >
-                <Text className={`text-xs font-semibold ${open ? 'text-gray-500' : 'text-white'}`}>
-                  {open ? 'Open' : 'View'}
-                </Text>
-              </Pressable>
-              <Pressable
-                onPress={async () => {
-                  if (
-                    await ask(
-                      `Leave ${b.name}'s book?`,
-                      "You'll need a new invite to see it again.",
-                      'Leave',
-                    )
-                  )
+    <>
+      <ListSection
+        title="Banking Books"
+        hint="Tap a book to view it. Swipe left to leave one, right to share yours back."
+      >
+        <BookRow
+          name="My Book"
+          avatar={user?.avatar ?? null}
+          active={activeId === null}
+          onPress={() => openBook(null)}
+        />
+        {sharing.books.map((b) => (
+          <SwipeRow
+            key={b.ownerId}
+            leading={
+              b.sharedBack
+                ? []
+                : [
+                    {
+                      label: 'Share',
+                      icon: 'share-outline',
+                      color: colors.brand.DEFAULT,
+                      onPress: () => setSharingWith(b),
+                    },
+                  ]
+            }
+            trailing={[
+              {
+                label: 'Leave',
+                icon: 'exit-outline',
+                color: colors.negative,
+                onPress: async () => {
+                  if (await ask(`Leave ${b.name}'s book?`, "You'll need a new invite to see it again.", 'Leave'))
                     await sharing.leave(b.ownerId);
-                }}
-                accessibilityRole="button"
-                className="rounded-full px-3 py-1 active:opacity-60"
-              >
-                <Text className="text-xs font-semibold text-red-600">Leave</Text>
-              </Pressable>
-            </View>
-          );
-        })}
+                },
+              },
+            ]}
+          >
+            <BookRow
+              name={b.name}
+              detail={describeTabs(b.tabs)}
+              avatar={b.avatar}
+              active={activeId === b.ownerId}
+              onPress={() => openBook(b.ownerId)}
+            />
+          </SwipeRow>
+        ))}
+      </ListSection>
+      <ScopeSheet
+        key={sharingWith?.ownerId ?? 'none'}
+        visible={sharingWith != null}
+        title={`Share With ${sharingWith?.name ?? ''}`}
+        note={`${sharingWith?.name ?? 'They'} will follow what you pick in View Only Mode.`}
+        initial={null}
+        action="Share My Book"
+        onClose={() => setSharingWith(null)}
+        onSubmit={(scope) =>
+          sharingWith ? sharing.shareBack(sharingWith.ownerId, scope) : Promise.resolve(null)
+        }
+      />
+    </>
+  );
+}
+
+function BookRow({
+  name,
+  detail,
+  avatar,
+  active,
+  onPress,
+}: {
+  name: string;
+  detail?: string;
+  avatar: string | null;
+  active: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <Pressable
+      accessibilityRole="radio"
+      accessibilityState={{ checked: active }}
+      onPress={onPress}
+      className="flex-row items-center gap-3 border-b border-gray-100 bg-white px-4 py-3 active:bg-gray-50"
+    >
+      <Avatar name={avatar ?? ''} size={36} />
+      <View className="flex-1">
+        <Text className="text-base font-medium text-gray-900" numberOfLines={1}>
+          {name}
+        </Text>
+        {detail ? (
+          <Text className="text-xs text-gray-400" numberOfLines={1}>
+            {detail}
+          </Text>
+        ) : null}
       </View>
-    </Card>
+      {active ? <Ionicons name="checkmark" size={20} color={colors.brand.DEFAULT} /> : null}
+    </Pressable>
   );
 }

@@ -11,6 +11,10 @@ import {
   tabForPath,
   toBookTabs,
   toShareTabs,
+  withPlanIds,
+  withTab,
+  planPickSummary,
+  type BookTab,
 } from "./sharing";
 
 test("toBookTabs keeps known tabs in display order", () => {
@@ -83,4 +87,25 @@ test("tabForPath maps web and mobile routes", () => {
 test("firstVisibleTab follows display order", () => {
   assert.equal(firstVisibleTab(["yearly", "expenses"]), "expenses");
   assert.equal(firstVisibleTab([]), "dashboard");
+});
+
+test("withPlanIds turns Payment Plans off when no plans are left", () => {
+  const scope = { tabs: ["plans", "investments"] as BookTab[], planIds: ["a"] };
+  assert.deepEqual(withPlanIds(scope, []), { tabs: ["investments"], planIds: null });
+  assert.deepEqual(withPlanIds(scope, ["a", "b"]), { tabs: ["plans", "investments"], planIds: ["a", "b"] });
+  assert.deepEqual(withPlanIds(scope, null).planIds, null);
+});
+
+test("withTab starts Payment Plans at all plans", () => {
+  const scope = { tabs: ["investments"] as BookTab[], planIds: ["a"] };
+  assert.deepEqual(withTab(scope, "plans", true), { tabs: ["plans", "investments"], planIds: null });
+  assert.deepEqual(withTab(scope, "investments", false), { tabs: [], planIds: ["a"] });
+});
+
+test("planPickSummary", () => {
+  const plans = [{ id: "a", name: "Japan" }];
+  assert.equal(planPickSummary(null, plans), "All Plans");
+  assert.equal(planPickSummary([], plans), "No Plans");
+  assert.equal(planPickSummary(["a"], plans), "Japan");
+  assert.equal(planPickSummary(["a", "b"], plans), "2 Plans");
 });

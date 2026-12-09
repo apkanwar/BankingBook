@@ -36,6 +36,8 @@ export interface SharedBook {
   name: string;
   avatar: string | null;
   tabs: BookTab[];
+  /** I already share my book with them (any answer). */
+  sharedBack: boolean;
 }
 
 /** An invite waiting for my answer. */
@@ -117,6 +119,32 @@ export function inviteError(
   if (opts.ownEmail && e === normalizeEmail(opts.ownEmail)) return "You can't invite yourself.";
   if (opts.existing?.some((x) => normalizeEmail(x) === e)) return "You've already invited them.";
   return scopeError(scope);
+}
+
+/** Change which plans a share includes. Unticking the last plan turns
+ *  Payment Plans off rather than leaving "no plans" picked. */
+export function withPlanIds(scope: ShareScope, planIds: string[] | null): ShareScope {
+  if (planIds !== null && planIds.length === 0) {
+    return { tabs: scope.tabs.filter((t) => t !== "plans"), planIds: null };
+  }
+  return { ...scope, planIds };
+}
+
+/** Turn a shareable tab on or off. Payment Plans always starts at all plans. */
+export function withTab(scope: ShareScope, tab: BookTab, on: boolean): ShareScope {
+  const tabs = on ? toShareTabs([...scope.tabs, tab]) : scope.tabs.filter((t) => t !== tab);
+  return { tabs, planIds: tab === "plans" ? null : scope.planIds };
+}
+
+/** "All Plans", a plan's name, or "3 Plans". */
+export function planPickSummary(
+  planIds: string[] | null,
+  plans: { id: string; name: string }[],
+): string {
+  if (planIds === null) return "All Plans";
+  if (planIds.length === 0) return "No Plans";
+  if (planIds.length === 1) return plans.find((p) => p.id === planIds[0])?.name ?? "1 Plan";
+  return `${planIds.length} Plans`;
 }
 
 /** Why a share's selection isn't valid, or null. */

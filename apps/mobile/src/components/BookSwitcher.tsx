@@ -10,7 +10,7 @@ import { useStore } from '@/lib/store';
 import { useSharing } from '@/lib/sharing';
 
 /** "My Book" plus every book shared with me; picking one opens it. */
-export function BookList({ onPicked, from }: { onPicked?: () => void; from?: string }) {
+export function BookList({ onPicked }: { onPicked?: () => void }) {
   const { user } = useStore();
   const sharing = useSharing();
   const openBook = useOpenBook();
@@ -34,7 +34,7 @@ export function BookList({ onPicked, from }: { onPicked?: () => void; from?: str
             accessibilityState={{ checked: active }}
             onPress={() => {
               onPicked?.();
-              openBook(r.ownerId, from);
+              openBook(r.ownerId);
             }}
             className={`flex-row items-center gap-3 rounded-2xl px-3 py-3 active:opacity-70 ${active ? 'bg-brand-50' : ''}`}
           >
@@ -52,16 +52,13 @@ export function BookList({ onPicked, from }: { onPicked?: () => void; from?: str
 export function BookSwitcherSheet({
   visible,
   onClose,
-  from,
 }: {
   visible: boolean;
   onClose: () => void;
-  /** The screen it was opened from: stays put if the new book shows it. */
-  from?: string;
 }) {
   return (
     <Sheet visible={visible} onClose={onClose} title="Banking Books">
-      <BookList onPicked={onClose} from={from} />
+      <BookList onPicked={onClose} />
       <Pressable
         onPress={() => {
           onClose();

@@ -9,12 +9,21 @@ import { DonutChart, Legend } from '@/components/charts';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { AppHeader } from '@/components/AppHeader';
 import { QuickActionsCard } from '@/components/QuickActionsCard';
-import { NotSharedNotice } from '@/components/SharedBookBanner';
+import { PlansScreen } from '../budget/plans';
+import { InvestmentsScreen } from '../budget/investments';
 import { todayKey } from '@/lib/dates';
 import { useSharing } from '@/lib/sharing';
 import { useStore, categoryColor } from '@/lib/store';
 
-export default function Dashboard() {
+/** Home: the dashboard, or in a shared book (Plans and Investments only) its
+ *  first tab: the plans, or the investments when no plans are shared. */
+export default function Home() {
+  const { readOnly, canSee } = useSharing();
+  if (readOnly) return canSee('plans') ? <PlansScreen root /> : <InvestmentsScreen root />;
+  return <Dashboard />;
+}
+
+function Dashboard() {
   const store = useStore();
   const [refreshing, setRefreshing] = useState(false);
   // A shared book may leave tabs out; their figures read "Hidden" here.
@@ -25,15 +34,6 @@ export default function Dashboard() {
   // Spendable, saved and the rate all need both income and spending.
   const showBudget = showIncome && showExpenses;
   const HIDDEN = 'Hidden';
-
-  if (!canSee('dashboard')) {
-    return (
-      <Screen>
-        <AppHeader title="Home" />
-        <NotSharedNotice label="The dashboard" />
-      </Screen>
-    );
-  }
 
   if (store.loading) {
     return (

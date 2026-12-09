@@ -1,10 +1,16 @@
 import { Children, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { Ionicons } from '@expo/vector-icons';
+import { colors } from '@bankingbook/ui';
 
 /** Matches Screen's p-4: the pager bleeds into it so each page keeps the same
  *  side gutter while swiping. */
 const GUTTER = 16;
+
+/** Narrower than this, a tab shows its icon (when given) instead of its label,
+ *  which would otherwise shrink to fit. */
+const MIN_LABEL_TAB = 96;
 
 /**
  * Pill tabs over horizontally swipeable pages. Tap a tab or swipe left/right
@@ -15,10 +21,13 @@ const GUTTER = 16;
  */
 export function SwipeTabs({
   tabs,
+  icons,
   children,
   initialIndex = 0,
 }: {
   tabs: string[];
+  /** One per tab: shown instead of the labels when they don't fit. */
+  icons?: (keyof typeof Ionicons.glyphMap)[];
   children: ReactNode;
   /** The page to open on (read once, on mount). */
   initialIndex?: number;
@@ -34,6 +43,8 @@ export function SwipeTabs({
   const [width, setWidth] = useState(0);
   const [heights, setHeights] = useState<number[]>([]);
   const pageWidth = width + GUTTER * 2;
+  // The pill bar's p-1 padding takes 8pt.
+  const iconsOnly = !!icons && width > 0 && (width - 8) / tabs.length < MIN_LABEL_TAB;
   // Where the pager starts on screen, to stretch it to the bottom.
   const pagerBoxRef = useRef<View>(null);
   const [pagerTop, setPagerTop] = useState<number | null>(null);
@@ -59,16 +70,25 @@ export function SwipeTabs({
               key={t}
               onPress={() => go(i)}
               accessibilityRole="tab"
+              accessibilityLabel={t}
               accessibilityState={{ selected: active }}
               className={`flex-1 items-center rounded-full py-2 ${active ? 'bg-white shadow-sm' : ''}`}
             >
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                className={`text-sm ${active ? 'font-semibold text-brand-700' : 'font-medium text-gray-600'}`}
-              >
-                {t}
-              </Text>
+              {iconsOnly && icons?.[i] ? (
+                <Ionicons
+                  name={icons[i]}
+                  size={20}
+                  color={active ? colors.brand[700] : colors.gray[600]}
+                />
+              ) : (
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  className={`text-sm ${active ? 'font-semibold text-brand-700' : 'font-medium text-gray-600'}`}
+                >
+                  {t}
+                </Text>
+              )}
             </Pressable>
           );
         })}

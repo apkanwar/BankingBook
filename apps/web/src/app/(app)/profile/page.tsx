@@ -19,7 +19,7 @@ import { createClient } from "@/lib/supabase/client";
 import { DateInput } from "@/components/DateInput";
 import { BookSwitcherCard, SharingSettings } from "@/components/SharingSettings";
 
-const TABS = ["About", "Settings", "Sharing", "Notifications"] as const;
+const TABS = ["About", "Sharing", "Settings", "Notifications"] as const;
 type Tab = (typeof TABS)[number];
 
 /** The name others see, with a pencil to change it. */

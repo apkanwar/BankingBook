@@ -8,7 +8,7 @@ import { GlassSurface, DARK_TINT } from './glass';
 import { SharedBookBanner } from './SharedBookBanner';
 import { useLayout } from '@/lib/layout';
 import { useStore } from '@/lib/store';
-import { useNotificationBadge } from '@/lib/sharing';
+import { useNotificationBadge, useSharing } from '@/lib/sharing';
 
 const PILL = 44; // shared size for the profile + bell circles
 
@@ -21,13 +21,21 @@ export function AppHeader({ title }: { title?: string }) {
   // native-header's rootHeader).
   const { sidebar, chrome } = useLayout();
   const hidePills = sidebar || chrome === 'strip';
+  // Long-press the picture to switch books, once any are shared with me.
+  const { books } = useSharing();
 
   return (
     <View className={`gap-3 ${hidePills ? '' : 'mt-1'}`}>
       {hidePills ? null : (
         <View className="flex-row items-center justify-between">
           {/* Profile circle (icon only) */}
-          <Pressable onPress={() => router.push('/profile')} className="active:opacity-70">
+          <Pressable
+            onPress={() => router.push('/profile')}
+            onLongPress={books.length > 0 ? () => router.push('/book-menu') : undefined}
+            accessibilityLabel="Profile"
+            accessibilityHint={books.length > 0 ? 'Long-press to switch books' : undefined}
+            className="active:opacity-70"
+          >
             <GlassSurface
               colorScheme="dark"
               tintColor={DARK_TINT}

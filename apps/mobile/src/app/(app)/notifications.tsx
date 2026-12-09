@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Pressable, Text, View } from 'react-native';
 import { router } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { describeTabs, firstVisibleTab, type BookInvite } from '@bankingbook/core';
+import { describeTabs, type BookInvite } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
 
 import { EmptyText, Screen, confirmDelete } from '@/components/ui';
@@ -13,7 +13,8 @@ import { useLayout } from '@/lib/layout';
 import { useStore } from '@/lib/store';
 import { useInvestments } from '@/lib/investments';
 import { Avatar } from '@/components/Avatar';
-import { TAB_HREF } from '@/lib/book-nav';
+import { goHome } from '@/lib/book-nav';
+import { SwipeRow } from '@/components/SwipeRow';
 import { useSharing } from '@/lib/sharing';
 
 /** Invites to other people's books: pinned until they're answered. */
@@ -33,7 +34,7 @@ function InviteCard({ invite }: { invite: BookInvite }) {
   const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
   return (
-    <View className="border-b border-brand-100 bg-brand-50 px-4 py-4">
+    <View className="border-b border-brand-100 bg-brand-50 px-5 py-4">
       <View className="flex-row items-center gap-2">
         <Avatar name={invite.avatar ?? ''} size={28} />
         <Text className="flex-1 text-sm font-semibold text-brand-800">
@@ -48,10 +49,9 @@ function InviteCard({ invite }: { invite: BookInvite }) {
           disabled={busy}
           onPress={async () => {
             setBusy(true);
+            // respond() opens the book; start it from Home.
             await sharing.respond(invite, true);
-            router.back();
-            // respond() opens the book; land on a screen it shares.
-            router.navigate(TAB_HREF[firstVisibleTab(invite.tabs)], { withAnchor: true });
+            goHome();
             showToast({ message: `Viewing ${invite.name}'s book.` });
           }}
           accessibilityRole="button"
@@ -86,7 +86,7 @@ function InvestmentAlertCards() {
         return (
           <View
             key={a.kind}
-            className={`border-b px-4 py-4 ${over ? 'border-red-100 bg-red-50' : 'border-amber-100 bg-amber-50'}`}
+            className={`border-b px-5 py-4 ${over ? 'border-red-100 bg-red-50' : 'border-amber-100 bg-amber-50'}`}
           >
             <View className="flex-row items-center gap-2">
               <Ionicons name="warning-outline" size={16} color={over ? colors.spent : '#B45309'} />
@@ -133,7 +133,7 @@ function SavingsAdviceCard() {
   const text = ahead ? 'text-emerald-800' : warn ? 'text-amber-800' : 'text-brand-800';
   const icon = ahead ? colors.positiveStrong : warn ? '#d97706' : colors.brand.DEFAULT;
   return (
-    <View className={`border-b px-4 py-4 ${box}`}>
+    <View className={`border-b px-5 py-4 ${box}`}>
       <View className="flex-row items-center gap-2">
         <Ionicons name="wallet-outline" size={16} color={icon} />
         <Text className={`flex-1 text-sm font-semibold ${text}`}>
@@ -233,7 +233,7 @@ export default function Notifications() {
 
       {/* One list, edge to edge: invites, room alerts, the savings plan, then
           stored notifications. Each kind keeps its tint. */}
-      <View className="-mx-4 border-t border-gray-100">
+      <View className="-mx-4 mt-4 border-t border-gray-100">
         <InviteCards />
         <InvestmentAlertCards />
         <SavingsAdviceCard />
@@ -243,28 +243,41 @@ export default function Notifications() {
             <EmptyText>You&apos;re all caught up.</EmptyText>
           </View>
         ) : (
+          // Swipe right to mark read or unread, left to delete, like Mail.
           store.notifications.map((n) => (
-            <View
-              key={n.id}
-              className={`flex-row gap-2 border-b border-gray-100 py-4 pl-4 pr-2 ${n.read ? 'bg-white' : 'bg-brand-50/50'}`}
-            >
-              {!n.read ? <View className="mt-1.5 h-2 w-2 rounded-full bg-blue-500" /> : null}
-              <View className="flex-1">
-                <Text className="text-sm font-medium text-gray-900">
-                  <NotificationTitle title={n.title} />
-                </Text>
-                {n.body ? <Text className="mt-0.5 text-sm text-gray-500">{n.body}</Text> : null}
-                <Text className="mt-1 text-xs text-gray-400">{n.date}</Text>
-              </View>
-              <Pressable
-                onPress={() => store.deleteNotification(n.id)}
-                hitSlop={8}
-                accessibilityRole="button"
-                accessibilityLabel="Clear notification"
-                className="h-8 w-8 items-center justify-center rounded-full active:bg-gray-100"
+            <View key={n.id} className="border-b border-gray-100">
+              <SwipeRow
+                leading={[
+                  {
+                    label: n.read ? 'Unread' : 'Read',
+                    icon: n.read ? 'mail-unread-outline' : 'mail-open-outline',
+                    color: colors.brand.DEFAULT,
+                    onPress: () => store.setNotificationRead(n.id, !n.read),
+                  },
+                ]}
+                trailing={[
+                  {
+                    label: 'Delete',
+                    icon: 'trash-outline',
+                    color: colors.negative,
+                    onPress: () => store.deleteNotification(n.id),
+                  },
+                ]}
               >
-                <Ionicons name="close" size={18} color={colors.gray[400]} />
-              </Pressable>
+                <View className={`flex-row gap-3 px-5 py-4 ${n.read ? 'bg-white' : 'bg-brand-50'}`}>
+                  {/* The unread dot keeps its column, so every row's text lines up. */}
+                  <View className="w-2 pt-1.5">
+                    {!n.read ? <View className="h-2 w-2 rounded-full bg-blue-500" /> : null}
+                  </View>
+                  <View className="flex-1">
+                    <Text className="text-sm font-medium text-gray-900">
+                      <NotificationTitle title={n.title} />
+                    </Text>
+                    {n.body ? <Text className="mt-1 text-sm text-gray-500">{n.body}</Text> : null}
+                    <Text className="mt-1.5 text-xs text-gray-400">{n.date}</Text>
+                  </View>
+                </View>
+              </SwipeRow>
             </View>
           ))
         )}

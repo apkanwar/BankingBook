@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { planTotals, round2 } from '@bankingbook/core';
 import { colors, formatCAD } from '@bankingbook/ui';
 
+import { AppHeader } from '@/components/AppHeader';
 import { Card, DetailHeader, EmptyText, ProgressBar, Screen } from '@/components/ui';
 import { useStore, categoryColor, type PaymentPlan } from '@/lib/store';
 import { useSectionStack } from '@/lib/section-stack';
@@ -59,7 +60,9 @@ export default function Plans() {
   );
 }
 
-function PlansScreen() {
+/** `root`: a shared book's own Plans tab, with no back button; its plans
+ *  open in that tab's stack. */
+export function PlansScreen({ root = false }: { root?: boolean }) {
   useSectionStack();
   const store = useStore();
   const router = useRouter();
@@ -73,7 +76,12 @@ function PlansScreen() {
 
   return (
     <Screen>
-      <DetailHeader title="Payment Plans" onBack={() => router.back()} hideBackWithSidebar />
+      {root ? (
+        // A shared book's tab: Home's header (profile, bell, banner).
+        <AppHeader title="Payment Plans" />
+      ) : (
+        <DetailHeader title="Payment Plans" onBack={() => router.back()} hideBackWithSidebar />
+      )}
 
       {plans.length === 0 ? (
         <Card>
@@ -94,7 +102,7 @@ function PlansScreen() {
           return (
             <Pressable
               key={plan.id}
-              onPress={() => router.push(`/budget/plans/${plan.id}`)}
+              onPress={() => router.push(root ? `/plans/${plan.id}` : `/budget/plans/${plan.id}`)}
               className="active:opacity-70"
             >
               <Card>

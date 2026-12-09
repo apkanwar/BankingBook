@@ -28,6 +28,8 @@ import {
 import { useInvestments } from '@/lib/investments';
 import { useStore } from '@/lib/store';
 import { useSectionStack } from '@/lib/section-stack';
+import { GlassIconButton } from '@/components/glass';
+import { AppHeader } from '@/components/AppHeader';
 import { todayKey } from '@/lib/dates';
 import { SharedSection } from '@/components/NotSharedScreen';
 
@@ -50,7 +52,8 @@ export default function Investments() {
   );
 }
 
-function InvestmentsScreen() {
+/** `root`: a shared book's own Investments tab, with Home's header. */
+export function InvestmentsScreen({ root = false }: { root?: boolean }) {
   useSectionStack();
   const router = useRouter();
   const store = useStore();
@@ -80,21 +83,25 @@ function InvestmentsScreen() {
         />
       }
     >
-      <DetailHeader title="Investments" onBack={() => router.back()} hideBackWithSidebar />
+      {root ? (
+        // A shared book's tab: Home's header (profile, bell, banner).
+        <AppHeader title="Investments" />
+      ) : (
+        <DetailHeader
+          title="Investments"
+          onBack={() => router.back()}
+          hideBackWithSidebar
+          right={
+            readOnly ? undefined : (
+              <GlassIconButton icon="add" onPress={() => setSheet({ kind: 'account' })} />
+            )
+          }
+        />
+      )}
       <Text className="text-center text-sm text-gray-500">
         Where your savings go. Money in and out only, no market values.
       </Text>
-      <View className="flex-row items-center justify-between gap-3">
-        {readOnly ? (
-          <View />
-        ) : (
-          <Button
-            title="Add Account"
-            variant="secondary"
-            className="border border-brand-200"
-            onPress={() => setSheet({ kind: 'account' })}
-          />
-        )}
+      <View className="flex-row items-center justify-end gap-3">
         <View className="flex-row items-center gap-2">
           <Text className="text-sm font-medium text-gray-600">Full Year</Text>
           <Switch
@@ -221,7 +228,7 @@ function RoomCard({ year, fullYear }: { year: number; fullYear: boolean }) {
     <Card>
       <CardHeader title={fullYear ? `Contribution Room · End of ${year} (Est.)` : `Contribution Room · ${year}`} />
       {shown.length === 0 ? (
-        <EmptyText>Add a TFSA or FHSA with Add Account above to see your room left across every account.</EmptyText>
+        <EmptyText>Add a TFSA or FHSA with + above to see your room left across every account.</EmptyText>
       ) : (
         <View className="gap-4">
           {shown.map((r) => (
@@ -312,7 +319,7 @@ function AccountsCard({
     <Card>
       <CardHeader title="Accounts" />
       {inv.accounts.length === 0 ? (
-        <EmptyText>No accounts yet. Use Add Account above for each TFSA, FHSA, savings account or fund you put money into.</EmptyText>
+        <EmptyText>No accounts yet. Tap + above for each TFSA, FHSA, savings account or fund you put money into.</EmptyText>
       ) : (
         <View>
           {INVESTMENT_KINDS.filter((k) => inv.accounts.some((a) => a.kind === k)).map((k) => (

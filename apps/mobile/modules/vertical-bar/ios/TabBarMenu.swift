@@ -144,6 +144,10 @@ enum TabBarMenu {
 
   private static func configure(_ button: TabBarMenuButton) {
     button.showsMenuAsPrimaryAction = true
+    // Keep the listed order top to bottom (Import last). The default puts the
+    // first item next to the button, which at the bottom of the screen
+    // flipped the list.
+    button.preferredMenuElementOrder = .fixed
     button.accessibilityLabel = "Add"
     // Dark like the iPhone Duo's menu (its folded window runs dark).
     button.overrideUserInterfaceStyle = .dark

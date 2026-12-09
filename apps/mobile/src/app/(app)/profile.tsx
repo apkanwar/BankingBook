@@ -12,7 +12,7 @@ import { DateField } from '@/components/DateField';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
 import { MerchantRulesCard } from '@/components/MerchantRulesCard';
 import { NotificationSettingsList } from '@/components/NotificationSettingsList';
-import { BookSwitcherCard, SharingSettings } from '@/components/SharingSettings';
+import { SharingSettings } from '@/components/SharingSettings';
 import { SwipeTabs } from '@/components/SwipeTabs';
 import { useAuth } from '@/lib/auth';
 import { useLayout } from '@/lib/layout';
@@ -133,38 +133,30 @@ const LEGAL_LINKS = [
   { label: 'Terms of Service', url: 'https://www.bankingbook.app/terms' },
 ];
 
-/** The name others see. Saved with its own button; blank goes back to the
+/** The name others see. The sheet's ✓ saves it; blank goes back to the
  *  account's name. */
-function NameField({ onDone }: { onDone: () => void }) {
-  const { user, setName } = useStore();
-  const [draft, setDraft] = useState(user?.name ?? '');
+function NameField({
+  draft,
+  onChange,
+  onSubmit,
+}: {
+  draft: string;
+  onChange: (v: string) => void;
+  onSubmit: () => void;
+}) {
+  const { user } = useStore();
   if (!user) return null;
-  const changed = draft.trim() !== user.name;
   return (
     <Field label="Name">
-      <View className="flex-row items-center gap-2">
-        <Input
-          value={draft}
-          onChangeText={setDraft}
-          maxLength={50}
-          placeholder={user.accountName}
-          accessibilityLabel="Your name"
-          returnKeyType="done"
-          onSubmitEditing={() => {
-            if (changed) setName(draft);
-          }}
-          className="flex-1"
-        />
-        <Button
-          title="Save"
-          disabled={!changed}
-          onPress={() => {
-            setName(draft);
-            onDone();
-          }}
-          className="py-2.5"
-        />
-      </View>
+      <Input
+        value={draft}
+        onChangeText={onChange}
+        maxLength={50}
+        placeholder={user.accountName}
+        accessibilityLabel="Your name"
+        returnKeyType="done"
+        onSubmitEditing={onSubmit}
+      />
       <Text className="mt-1 text-xs text-gray-400">
         People you share with see this name. Leave it blank to use {user.accountName}.
       </Text>
@@ -179,6 +171,15 @@ export default function Profile() {
   const { tab } = useLocalSearchParams<{ tab?: string }>();
   const user = store.user;
   const [pickerOpen, setPickerOpen] = useState(false);
+  const [nameDraft, setNameDraft] = useState('');
+  const openEditor = () => {
+    setNameDraft(user?.name ?? '');
+    setPickerOpen(true);
+  };
+  const saveProfile = () => {
+    if (user && nameDraft.trim() !== user.name) store.setName(nameDraft);
+    setPickerOpen(false);
+  };
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [pickerWidth, setPickerWidth] = useState(0);
@@ -218,7 +219,7 @@ export default function Profile() {
         <Stack.Screen
           options={{
             unstable_headerRightItems: () => [
-              barButton('Edit Profile', 'pencil', () => setPickerOpen(true)),
+              barButton('Edit Profile', 'pencil', openEditor),
             ],
           }}
         />
@@ -234,12 +235,13 @@ export default function Profile() {
         {nativeBack ? (
           <View className="w-10" />
         ) : (
-          <GlassIconButton icon="pencil" onPress={() => setPickerOpen(true)} />
+          <GlassIconButton icon="pencil" onPress={openEditor} />
         )}
       </View>
 
       <SwipeTabs
         tabs={['About', 'Sharing', 'Settings', 'Notifications']}
+        icons={['person-circle-outline', 'people-outline', 'settings-outline', 'notifications-outline']}
         initialIndex={tab === 'sharing' ? 1 : 0}
       >
         <View className="gap-4">
@@ -251,8 +253,6 @@ export default function Profile() {
               <Text className="text-xs text-gray-400">Member since {memberSince}</Text>
             </View>
           </Card>
-
-          <BookSwitcherCard />
 
           <BirthdayCard />
 
@@ -338,8 +338,9 @@ export default function Profile() {
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}
         title="Edit Profile"
+        right={<GlassIconButton icon="checkmark" onPress={saveProfile} />}
       >
-        <NameField onDone={() => setPickerOpen(false)} />
+        <NameField draft={nameDraft} onChange={setNameDraft} onSubmit={saveProfile} />
         <Text className="mb-1 mt-2 text-xs font-medium text-gray-500">Profile Picture</Text>
         <View
           className="flex-row flex-wrap"
@@ -355,10 +356,8 @@ export default function Profile() {
                 style={{ width: `${100 / AVATAR_COLUMNS}%` }}
               >
                 <Pressable
-                  onPress={() => {
-                    store.setAvatar(preset);
-                    setPickerOpen(false);
-                  }}
+                  // Picks it; the ✓ closes the sheet.
+                  onPress={() => store.setAvatar(preset)}
                   className={`rounded-full border-2 ${selected ? 'border-brand' : 'border-transparent'}`}
                   // The current picture stands out a size up; AVATAR_GAP leaves room.
                   style={selected ? { transform: [{ scale: 1.15 }] } : undefined}

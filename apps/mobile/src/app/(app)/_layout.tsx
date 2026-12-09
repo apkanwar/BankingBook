@@ -86,6 +86,10 @@ export default function AppLayout() {
                 options={{ presentation: 'transparentModal', animation: 'fade' }}
               />
               <Stack.Screen
+                name="book-menu"
+                options={{ presentation: 'transparentModal', animation: 'fade' }}
+              />
+              <Stack.Screen
                 name="quick-action"
                 options={{ presentation: 'transparentModal', animation: 'fade' }}
               />

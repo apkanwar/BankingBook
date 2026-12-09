@@ -29,6 +29,7 @@ import {
   fetchSharing,
   inviteToBook,
   leaveBook,
+  shareBack,
   pDeleteShare,
   pUpdateShareScope,
   respondToInvite,
@@ -62,6 +63,8 @@ export interface Sharing {
   /** Accept (then open the book) or decline an invite. */
   respond: (invite: BookInvite, accept: boolean) => Promise<void>;
   leave: (ownerId: string) => Promise<void>;
+  /** Share my book with the owner of a book I view. Error message, or null. */
+  shareBack: (ownerId: string, scope: ShareScope) => Promise<string | null>;
   refresh: () => Promise<void>;
 }
 
@@ -116,6 +119,8 @@ export function SharingProvider({ children }: { children: ReactNode }) {
       name: b.name,
       avatar: b.avatar,
       tabs: toBookTabs(b.tabs),
+      // Unknown before migration 0012: treat as shared, which hides Share Back.
+      sharedBack: b.shared_back ?? true,
     }));
     setBooks(list);
     setInvites(
@@ -255,6 +260,17 @@ export function SharingProvider({ children }: { children: ReactNode }) {
         setBooks((list) => list.filter((b) => b.ownerId !== ownerId));
         await leaveBook(supabase, ownerId, me.id);
         await refresh();
+      },
+      shareBack: async (ownerId, scope) => {
+        const tabs = toShareTabs(scope.tabs);
+        const planIds = tabs.includes("plans") ? scope.planIds : null;
+        const bad = scopeError({ tabs, planIds });
+        if (bad) return bad;
+        const r = await shareBack(supabase, ownerId, tabs, planIds);
+        if ("error" in r) return r.error;
+        emailInvites(supabase, [r.id]);
+        await refresh();
+        return null;
       },
       refresh,
     }),

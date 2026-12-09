@@ -1,5 +1,5 @@
 import { router, type Href } from 'expo-router';
-import { firstVisibleTab, tabForPath, type BookTab } from '@bankingbook/core';
+import type { BookTab } from '@bankingbook/core';
 
 import { useSharing } from './sharing';
 
@@ -13,16 +13,21 @@ export const TAB_HREF: Record<BookTab, Href & string> = {
   yearly: '/budget/year',
 };
 
-/** Open a book on a tab it shares (the current screen may be hidden in it). */
+/**
+ * Open a book (null: mine) and go Home: close any sheet or modal over the
+ * tabs and land on the first tab. The tab navigator is keyed on the open book
+ * ((tabs)/_layout), so both tab stacks start again from their first screen.
+ */
 export function useOpenBook() {
   const sharing = useSharing();
-  return (ownerId: string | null, from?: string) => {
+  return (ownerId: string | null) => {
     if (ownerId === (sharing.activeBook?.ownerId ?? null)) return;
     sharing.switchBook(ownerId);
-    const book = sharing.books.find((b) => b.ownerId === ownerId);
-    const tab = from ? tabForPath(from) : null;
-    if (book && (!tab || !book.tabs.includes(tab))) {
-      router.navigate(TAB_HREF[firstVisibleTab(book.tabs)], { withAnchor: true });
-    }
+    goHome();
   };
+}
+
+export function goHome() {
+  if (router.canDismiss()) router.dismissAll();
+  router.navigate('/');
 }

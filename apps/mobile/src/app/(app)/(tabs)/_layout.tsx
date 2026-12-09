@@ -7,6 +7,7 @@ import { SidebarAddButton } from '@/components/SidebarAddButton';
 import { Sidebar } from '@/components/Sidebar';
 import { useLayout } from '@/lib/layout';
 import { useStore } from '@/lib/store';
+import { useSharing } from '@/lib/sharing';
 import { ADD_ACTIONS, openAdd, type AddKind } from '@/lib/native-header';
 import { useTabMenu, type TabMenuItem } from '../../../../modules/vertical-bar';
 
@@ -18,6 +19,13 @@ const ADD_TAB_MENU: TabMenuItem[] = ADD_ACTIONS.map(({ kind, label, symbol }) =>
   symbol,
 }));
 const onAddTabMenu = (id: string) => openAdd(id as AddKind);
+
+const TAB = {
+  home: { label: 'Home', sf: 'house.fill', md: 'home' },
+  details: { label: 'Details', sf: 'chart.pie.fill', md: 'pie_chart' },
+  plans: { label: 'Plans', sf: 'flag.fill', md: 'flag' },
+  investments: { label: 'Investments', sf: 'chart.line.uptrend.xyaxis', md: 'trending_up' },
+} as const;
 
 export default function TabsLayout() {
   // iPhone Duo open in landscape: web-style sidebar on the left and the native
@@ -35,20 +43,29 @@ export default function TabsLayout() {
   // vertical bar), and re-apply it whenever iOS lays out (e.g. opening the "+"
   // menu), shifting the page down. Screen handles the insets itself there.
   const ownInsets = chrome === 'strip';
+  // A shared book has only Plans and Investments: the two tabs become those
+  // (Home shows the plans, Details the investments), or a single tab when
+  // only one is shared. Keyed on the book, so switching books starts both tab
+  // stacks again from the first tab.
+  const { activeBook, canSee } = useSharing();
+  const plansFirst = !activeBook || canSee('plans');
+  const second = !activeBook || (canSee('plans') && canSee('investments'));
+  const first = !activeBook ? TAB.home : plansFirst ? TAB.plans : TAB.investments;
+  const next = activeBook ? TAB.investments : TAB.details;
 
   return (
     <View style={{ flex: 1, flexDirection: 'row' }}>
       {sidebar ? <Sidebar /> : null}
       <View style={{ flex: 1 }}>
-        <NativeTabs hidden={sidebar}>
+        <NativeTabs key={activeBook?.ownerId ?? 'mine'} hidden={sidebar}>
           <NativeTabs.Trigger name="(home)" disableAutomaticContentInsets={ownInsets}>
-            <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon sf="house.fill" md="home" />
+            <NativeTabs.Trigger.Label>{first.label}</NativeTabs.Trigger.Label>
+            <NativeTabs.Trigger.Icon sf={first.sf} md={first.md} />
           </NativeTabs.Trigger>
 
-          <NativeTabs.Trigger name="budget" disableAutomaticContentInsets={ownInsets}>
-            <NativeTabs.Trigger.Label>Details</NativeTabs.Trigger.Label>
-            <NativeTabs.Trigger.Icon sf="chart.pie.fill" md="pie_chart" />
+          <NativeTabs.Trigger name="budget" disableAutomaticContentInsets={ownInsets} hidden={!second}>
+            <NativeTabs.Trigger.Label>{next.label}</NativeTabs.Trigger.Label>
+            <NativeTabs.Trigger.Icon sf={next.sf} md={next.md} />
           </NativeTabs.Trigger>
 
           {/* iOS only: a `role="search"` + tab that opens the Add menu (`disabled`

@@ -8,6 +8,9 @@ import {
   bookTabLabel,
   describeTabs,
   firstVisibleTab,
+  planPickSummary,
+  withPlanIds,
+  withTab,
   type BookMember,
   type InviteResult,
   type ShareScope,
@@ -75,14 +78,7 @@ function ScopePicker({
                 id={`${idPrefix}-${tab}`}
                 type="checkbox"
                 checked={on}
-                onChange={(e) =>
-                  onChange({
-                    ...value,
-                    tabs: e.target.checked
-                      ? [...value.tabs, tab]
-                      : value.tabs.filter((t) => t !== tab),
-                  })
-                }
+                onChange={(e) => onChange(withTab(value, tab, e.target.checked))}
                 className="sr-only"
               />
               {bookTabLabel(tab)}
@@ -91,13 +87,14 @@ function ScopePicker({
         })}
       </div>
       {value.tabs.includes("plans") && (
-        <PlanSelect value={value.planIds} onChange={(planIds) => onChange({ ...value, planIds })} />
+        <PlanSelect value={value.planIds} onChange={(planIds) => onChange(withPlanIds(value, planIds))} />
       )}
     </div>
   );
 }
 
-/** A dropdown of my plans: "All plans" (null, including future ones) or some. */
+/** A dropdown of my plans: "All Plans" (null, including future ones) or some.
+ *  Unticking the last one turns Payment Plans off (see withPlanIds). */
 function PlanSelect({
   value,
   onChange,
@@ -108,14 +105,7 @@ function PlanSelect({
   const { plans } = useStore();
   const [open, setOpen] = useState(false);
   const chosen = value ?? plans.map((p) => p.id);
-  const summary =
-    value === null
-      ? "All plans"
-      : value.length === 0
-        ? "No plans"
-        : value.length === 1
-          ? (plans.find((p) => p.id === value[0])?.name ?? "1 plan")
-          : `${value.length} plans`;
+  const summary = planPickSummary(value, plans);
   const toggle = (id: string) => {
     const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
     onChange(next);
@@ -147,7 +137,7 @@ function PlanSelect({
                 onChange={(e) => onChange(e.target.checked ? null : [])}
                 className="accent-brand"
               />
-              All plans
+              All Plans
               <span className="text-xs font-normal text-gray-400">(including new ones)</span>
             </label>
             {plans.length > 0 && <div className="my-1 border-t border-gray-100" />}
@@ -207,9 +197,8 @@ function InviteCard() {
   return (
     <Card title="Share Your Book">
       <p className="mb-4 text-sm text-gray-500">
-        Let a partner, family member or advisor follow your payment plans or investments.
-        They can look, but not change anything. If they don&apos;t have BankingBook yet,
-        the invite waits for them to sign up with this email.
+        Let a partner, family member or advisor follow your payment plans or investments in{" "}
+        <strong className="font-semibold text-gray-700">View Only Mode</strong>.
       </p>
       <form onSubmit={submit} className="space-y-4">
         <input
@@ -296,56 +285,64 @@ function MemberRow({ member }: { member: BookMember }) {
   // Only people with an account have a picture.
   const hasAccount = member.name != null;
   return (
-    <li className="py-3 first:pt-0 last:pb-0">
-      <div className="flex items-center gap-3">
+    <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
+      {/* Same column with or without a picture, so every row's text lines up. */}
+      <div className="w-8 shrink-0">
         {hasAccount && <AvatarImage avatar={member.avatar} size={32} />}
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-sm font-medium">{who}</div>
-          <div className="truncate text-xs text-gray-500">
-            {hasAccount && `${member.email} · `}
+      </div>
+      <div className="min-w-0 flex-1">
+        <div className="flex items-center gap-2">
+          <div className="min-w-0 flex-1 truncate text-sm font-medium">{who}</div>
+          <span
+            className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[member.status]}`}
+          >
+            {member.status}
+          </span>
+        </div>
+        {hasAccount && <div className="truncate text-xs text-gray-500">{member.email}</div>}
+        <div className="mt-1 flex items-center gap-2">
+          <div className="min-w-0 flex-1 truncate text-xs text-gray-500">
             {describeScope(member, plans)}
           </div>
+          <button
+            onClick={() => setEditing((v) => !v)}
+            className="rounded-full px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100"
+          >
+            {editing ? "Done" : "Edit"}
+          </button>
+          <button
+            onClick={async () => {
+              if (
+                await confirm({
+                  title: `Remove ${who}?`,
+                  message: "They'll lose access to your book right away.",
+                  confirmLabel: "Remove",
+                })
+              )
+                sharing.removeMember(member.id);
+            }}
+            className={iconDelete}
+            aria-label={`Remove ${who}`}
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         </div>
-        <span
-          className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[member.status]}`}
-        >
-          {member.status}
-        </span>
-        <button
-          onClick={() => setEditing((v) => !v)}
-          className="rounded-full px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100"
-        >
-          {editing ? "Done" : "Edit"}
-        </button>
-        <button
-          onClick={async () => {
-            if (
-              await confirm({
-                title: `Remove ${who}?`,
-                message: "They'll lose access to your book right away.",
-                confirmLabel: "Remove",
-              })
-            )
-              sharing.removeMember(member.id);
-          }}
-          className={iconDelete}
-          aria-label={`Remove ${who}`}
-        >
-          <Trash2 className="h-4 w-4" />
-        </button>
+        {editing && (
+          <div className="mt-3">
+            <ScopePicker
+              value={{ tabs: member.tabs, planIds: member.planIds }}
+              onChange={(scope) => {
+                // A share needs something in it: remove them instead.
+                if (scope.tabs.length > 0) sharing.updateMemberScope(member.id, scope);
+              }}
+              idPrefix={`member-${member.id}`}
+            />
+            <p className="mt-2 text-xs text-gray-400">
+              Keep at least one thing shared, or remove them instead.
+            </p>
+          </div>
+        )}
       </div>
-      {editing && (
-        <div className={`mt-3 ${hasAccount ? "pl-11" : ""}`}>
-          <ScopePicker
-            value={{ tabs: member.tabs, planIds: member.planIds }}
-            onChange={(scope) => sharing.updateMemberScope(member.id, scope)}
-            idPrefix={`member-${member.id}`}
-          />
-          <p className="mt-2 text-xs text-gray-400">
-            Keep at least one thing shared, or remove them instead.
-          </p>
-        </div>
-      )}
     </li>
   );
 }
