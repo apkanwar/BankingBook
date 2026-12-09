@@ -126,7 +126,7 @@ export function savingsPlanAdvice(
         : "";
     return {
       tone: "goalOutOfReach",
-      title: `Your ${year} savings goal is out of reach`,
+      title: `Your ${year} Savings Goal Is Out of Reach`,
       body:
         cause +
         `The most ${year} can still save is ${reach.percent}% - change your ` +
@@ -150,7 +150,7 @@ export function savingsPlanAdvice(
       const year = monthKey.slice(0, 4);
       return {
         tone: "goalBeaten",
-        title: `You're beating your ${year} savings goal`,
+        title: `You're Beating Your ${year} Savings Goal`,
         body:
           `You've saved ${reach.pacePercent}% of your income so far this ` +
           `year, above your ${goalPercent}% goal. Raise your yearly goal ` +
@@ -195,14 +195,14 @@ export function savingsPlanAdvice(
   let body: string;
   if (easing) {
     tone = "ahead";
-    title = "You're ahead on savings";
+    title = "You're Ahead on Savings";
     body =
       `Saving ${suggested}% for the rest of the year still hits your ` +
       `${goalPercent}% goal - down from the ${currentPercent}% these months ` +
       `are set to, freeing ${fmt(budgetShift)} a month to spend.`;
   } else if (capped) {
     tone = "capped";
-    title = `${monthName(monthKey)} is spent down`;
+    title = `${monthName(monthKey)} Is Spent Down`;
     body =
       `${monthName(monthKey)} can save at most ${suggested}% now, down from ` +
       `the ${currentPercent}% it's set to.` +
@@ -213,7 +213,7 @@ export function savingsPlanAdvice(
         : " There are no months left this year to move the rest to.");
   } else if (behindPace > 0) {
     tone = "behind";
-    title = "You're behind on savings";
+    title = "You're Behind on Savings";
     body =
       `You're ${fmt(behindPace)} behind pace on your ${goalPercent}% yearly ` +
       `goal, with ${fmt(leftToSave)} left to save this year. Saving ` +
@@ -224,7 +224,7 @@ export function savingsPlanAdvice(
       ".";
   } else {
     tone = "onTrack";
-    title = "Savings plan update";
+    title = "Savings Plan Update";
     body =
       `${fmt(leftToSave)} left to save to hit your ${goalPercent}% yearly ` +
       `goal. Saving ${suggested}% for the remaining months keeps you on track.`;

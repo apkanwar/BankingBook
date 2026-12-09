@@ -146,7 +146,7 @@ test("a goal the year can no longer reach suggests lowering the goal", () => {
   assert.equal(a.tone, "goalOutOfReach");
   assert.equal(a.action, "changeGoal");
   assert.equal(a.suggestedGoalPercent, 6);
-  assert.equal(a.title, "Your 2026 savings goal is out of reach");
+  assert.equal(a.title, "Your 2026 Savings Goal Is Out of Reach");
   assert.match(a.body, /November and December are over budget by \$628\.16/);
   assert.match(a.body, /from 25% to 6%/);
   assert.deepEqual(a.months, []);
@@ -183,7 +183,7 @@ test("saving 5+ points above the goal suggests raising it to the pace", () => {
   assert.equal(a.tone, "goalBeaten");
   assert.equal(a.action, "changeGoal");
   assert.equal(a.suggestedGoalPercent, 32);
-  assert.equal(a.title, "You're beating your 2026 savings goal");
+  assert.equal(a.title, "You're Beating Your 2026 Savings Goal");
   assert.match(a.body, /saved 32\.4% of your income/);
   assert.match(a.body, /from 25% to 32%/);
 });

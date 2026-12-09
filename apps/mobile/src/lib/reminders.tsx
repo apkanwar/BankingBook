@@ -229,7 +229,7 @@ export function ReminderScheduler() {
             // Key format predates trip reminders — don't change it, or every
             // previously-logged bill re-logs once.
             key: `${r.date}|${r.description}|${r.amount}`,
-            title: "Upcoming bill",
+            title: "Upcoming Bill",
             body: `${r.description} - ${formatCAD(r.amount)} due tomorrow.`,
             fireAt: reminderTime(r.date),
             channel: "bills",
@@ -241,7 +241,7 @@ export function ReminderScheduler() {
           if (!p.startDate || p.startDate < start || p.startDate > end) continue;
           reminders.push({
             key: `trip|${p.id}|${p.startDate}`,
-            title: "Trip starting",
+            title: "Trip Starting",
             body: `${p.name} starts tomorrow - expenses you log during the trip count toward it.`,
             fireAt: reminderTime(p.startDate),
             channel: "trips",
