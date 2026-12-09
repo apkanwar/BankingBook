@@ -19,12 +19,12 @@ export const metadata: Metadata = pageMetadata({
   description: SITE_DESCRIPTION,
   path: "/",
 });
-// The Android APK on Google Drive — v4.1.0, build 47. Drive's download link
+// The Android APK on Google Drive — v4.1.0, build 52. Drive's download link
 // rather than its preview page; files this size still stop on Drive's "can't
 // scan for viruses" page with a Download anyway button. Swap for the Google
 // Play listing once it's published.
 const ANDROID_APK_URL =
-  "https://drive.usercontent.google.com/download?id=1xxlKHMi8X0TP_tvRB-l1Ii_P0TkMGi29&export=download&confirm=t";
+  "https://drive.usercontent.google.com/download?id=1tHnrxW8__NyGr-tebexEEd6K6gw2kV2I&export=download&confirm=t";
 
 /** The Android robot head (Simple Icons, CC0). */
 function AndroidMark({ className }: { className?: string }) {
