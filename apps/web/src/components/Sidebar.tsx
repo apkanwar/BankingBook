@@ -74,10 +74,12 @@ export function Sidebar() {
 }
 
 /** Profile, drawn with the user's picture, and the arrow that opens the
- *  books they can switch between. */
+ *  books they can switch between (only once a book is shared with them). */
 function ProfileRow({ active }: { active: boolean }) {
   const { user } = useStore();
+  const { books } = useSharing();
   const [open, setOpen] = useState(false);
+  const canSwitch = books.length > 0;
   return (
     <div className="relative">
       <div className={`${linkClass(active)} !gap-0 !p-0`}>
@@ -85,6 +87,7 @@ function ProfileRow({ active }: { active: boolean }) {
           <AvatarImage avatar={user?.avatar} size={24} />
           Profile
         </Link>
+        {canSwitch && (
         <button
           onClick={() => setOpen((o) => !o)}
           aria-label="Switch banking book"
@@ -93,8 +96,9 @@ function ProfileRow({ active }: { active: boolean }) {
         >
           <ChevronDown className={`h-4 w-4 transition-transform ${open ? "rotate-180" : ""}`} />
         </button>
+        )}
       </div>
-      {open && (
+      {canSwitch && open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
           <div className="absolute left-0 top-full z-20 mt-1 w-max min-w-full overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
