@@ -1,4 +1,4 @@
-import { type ReactElement } from 'react';
+import { useState, type ReactElement, type ReactNode } from 'react';
 import { Image as RNImage, Platform, View } from 'react-native';
 import {
   Button,
@@ -27,6 +27,7 @@ import {
   scrollDisabled,
   tag,
   tint,
+  useScrollGeometryChange,
 } from '@expo/ui/swift-ui/modifiers';
 import { Host as ComposeHost } from '@expo/ui/jetpack-compose';
 import type { SFSymbol } from 'sf-symbols-typescript';
@@ -34,6 +35,7 @@ import { colors } from '@bankingbook/ui';
 
 import { Avatar, avatarSource } from './Avatar';
 import { SwipeListView, type NativeSwipeRowData } from '../../modules/swipe-list';
+import { usePagerHold } from './SwipeTabs';
 
 /** A swipe action. Both platforms run it on a full swipe; iOS also shows it
  *  as a button when the row is swiped part way. */
@@ -127,8 +129,29 @@ export function NativeSwipeList({
   fill?: boolean;
   selection?: SwipeListSelection;
 }) {
-  if (Platform.OS === 'ios') return <IosList rows={rows} extra={extra} fill={fill} selection={selection} />;
-  return <AndroidList rows={rows} extra={extra} selection={selection} />;
+  const list =
+    Platform.OS === 'ios' ? (
+      <IosList rows={rows} extra={extra} fill={fill} selection={selection} />
+    ) : (
+      <AndroidList rows={rows} extra={extra} selection={selection} />
+    );
+  return <HoldPages fill={fill}>{list}</HoldPages>;
+}
+
+/** Inside SwipeTabs (Profile), a touch on the list holds the pages still so
+ *  the row swipes, not the page; anywhere else the pages swipe as usual. */
+function HoldPages({ fill, children }: { fill: boolean; children: ReactNode }) {
+  const hold = usePagerHold();
+  return (
+    <View
+      style={fill ? { flex: 1 } : undefined}
+      onTouchStart={() => hold(true)}
+      onTouchEnd={() => hold(false)}
+      onTouchCancel={() => hold(false)}
+    >
+      {children}
+    </View>
+  );
 }
 
 /** Plain React Native extras at the top of an embedded card. */
@@ -169,6 +192,12 @@ function IosList({
       }
     : {};
   const editMode = environment('editMode', selecting ? 'active' : 'inactive');
+  // In a page, the list is as tall as its rows: SwiftUI reports the real
+  // height (iOS 18+); until then, and on iOS 17, an estimate.
+  const [measured, setMeasured] = useState<number | null>(null);
+  const geometry = useScrollGeometryChange((g) => {
+    if (g.contentHeight > 0) setMeasured((h) => (h === g.contentHeight ? h : g.contentHeight));
+  });
   if (fill) {
     // Insets grouped: the native card, margins included.
     return (
@@ -188,7 +217,8 @@ function IosList({
     );
   }
   // Inside a page: our own card around a fixed-height plain list.
-  const height = rows.reduce((h, r) => h + contentHeight(r) + ROW_PAD * 2 + 1, 0);
+  const estimate = rows.reduce((h, r) => h + contentHeight(r) + ROW_PAD * 2 + 1, 0);
+  const height = measured ?? estimate;
   return (
     <View className="overflow-hidden rounded-3xl border border-gray-100 bg-white">
       <CardExtras extra={extra} rowsFollow={rows.length > 0} />
@@ -196,7 +226,13 @@ function IosList({
         <Host style={{ height }} colorScheme="light">
           <List
             {...listProps}
-            modifiers={[listStyle('plain'), scrollDisabled(true), scrollContentBackground('hidden'), editMode]}
+            modifiers={[
+              listStyle('plain'),
+              scrollDisabled(true),
+              scrollContentBackground('hidden'),
+              editMode,
+              ...(geometry ? [geometry] : []),
+            ]}
           >
             {items}
           </List>

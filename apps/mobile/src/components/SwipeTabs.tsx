@@ -1,4 +1,4 @@
-import { Children, useRef, useState, type ReactNode } from 'react';
+import { Children, createContext, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Ionicons } from '@expo/vector-icons';
@@ -12,6 +12,12 @@ const GUTTER = 16;
  *  which would otherwise shrink to fit. */
 const MIN_LABEL_TAB = 96;
 
+/** Lets a page's own horizontal gestures (native swipe lists) hold the pages
+ *  still: `hold(true)` when a touch lands on one, `hold(false)` when it ends.
+ *  Outside SwipeTabs it does nothing. */
+const PagerHold = createContext<(on: boolean) => void>(() => {});
+export const usePagerHold = () => useContext(PagerHold);
+
 /**
  * Pill tabs over horizontally swipeable pages. Tap a tab or swipe left/right
  * to switch. Meant for use inside <Screen>: the vertical scroll stays with the
@@ -24,7 +30,6 @@ export function SwipeTabs({
   icons,
   children,
   initialIndex = 0,
-  lockedPages = [],
 }: {
   tabs: string[];
   /** One per tab: shown instead of the labels when they don't fit. */
@@ -32,12 +37,12 @@ export function SwipeTabs({
   children: ReactNode;
   /** The page to open on (read once, on mount). */
   initialIndex?: number;
-  /** Pages with their own horizontal swipes (native swipe lists): while one
-   *  is showing, the pages don't swipe, so the gesture reaches its rows. The
-   *  tab pills still switch pages. */
-  lockedPages?: number[];
 }) {
   const pages = Children.toArray(children);
+  // A touch on a swipe list holds the pages still, so the row swipes
+  // instead; anywhere else the pages swipe.
+  const [held, setHeld] = useState(false);
+  const hold = useMemo(() => (on: boolean) => setHeld(on), []);
   const scrollRef = useRef<ScrollView>(null);
   const [index, setIndex] = useState(initialIndex);
   // Where the pager opens: the pager mounts once its width is known.
@@ -111,7 +116,7 @@ export function SwipeTabs({
             horizontal
             contentOffset={{ x: startIndex * pageWidth, y: 0 }}
             pagingEnabled
-            scrollEnabled={!lockedPages.includes(index)}
+            scrollEnabled={!held}
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={16}
             // Switch the active tab as soon as a swipe passes halfway.
@@ -149,7 +154,7 @@ export function SwipeTabs({
                   });
                 }}
               >
-                {page}
+                <PagerHold.Provider value={hold}>{page}</PagerHold.Provider>
               </View>
             ))}
           </ScrollView>
