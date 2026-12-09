@@ -21,9 +21,49 @@ import {
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSharing } from '@/lib/sharing';
 
-function InviteCard({ invite }: { invite: BookInvite }) {
+/** Accept opens the book (from Home); decline just answers. */
+function useInviteActions() {
   const sharing = useSharing();
   const { showToast } = useToast();
+  return {
+    accept: async (invite: BookInvite) => {
+      // respond() opens the book; start it from Home.
+      await sharing.respond(invite, true);
+      goHome();
+      showToast({ message: `Viewing ${invite.name}'s book.` });
+    },
+    decline: (invite: BookInvite) => void sharing.respond(invite, false),
+  };
+}
+
+/** Swipe right to accept, left to decline. */
+function inviteSwipes(invite: BookInvite, actions: ReturnType<typeof useInviteActions>) {
+  return {
+    leading: {
+      label: 'Accept',
+      sf: 'checkmark',
+      md: 'read',
+      color: colors.brand.DEFAULT,
+      onPress: () => void actions.accept(invite),
+    },
+    trailing: {
+      label: 'Decline',
+      sf: 'xmark',
+      md: 'delete',
+      color: colors.negative,
+      destructive: true,
+      onPress: () => actions.decline(invite),
+    },
+  } as const;
+}
+
+function inviteLine(invite: BookInvite) {
+  return `You'll be able to view ${describeTabs(invite.tabs)}. You can't change anything in it.`;
+}
+
+/** iOS: an invite as a card row (Android draws it as a native row). */
+function InviteCard({ invite }: { invite: BookInvite }) {
+  const actions = useInviteActions();
   const [busy, setBusy] = useState(false);
   return (
     <View className="bg-brand-50 px-5 py-4">
@@ -33,36 +73,18 @@ function InviteCard({ invite }: { invite: BookInvite }) {
           {invite.name} shared their banking book
         </Text>
       </View>
-      <Text className="mt-2 text-sm text-brand-800">
-        You&apos;ll be able to view {describeTabs(invite.tabs)}. You can&apos;t change anything in it.
-      </Text>
-      <View className="mt-3 flex-row gap-2">
-        <Pressable
-          disabled={busy}
-          onPress={async () => {
-            setBusy(true);
-            // respond() opens the book; start it from Home.
-            await sharing.respond(invite, true);
-            goHome();
-            showToast({ message: `Viewing ${invite.name}'s book.` });
-          }}
-          accessibilityRole="button"
-          className={`rounded-full bg-brand px-3 py-1 active:opacity-80 ${busy ? 'opacity-50' : ''}`}
-        >
-          <Text className="text-sm font-medium text-white">Accept</Text>
-        </Pressable>
-        <Pressable
-          disabled={busy}
-          onPress={() => {
-            setBusy(true);
-            void sharing.respond(invite, false);
-          }}
-          accessibilityRole="button"
-          className={`rounded-full px-3 py-1 active:opacity-60 ${busy ? 'opacity-50' : ''}`}
-        >
-          <Text className="text-sm font-medium text-gray-600">Decline</Text>
-        </Pressable>
-      </View>
+      <Text className="mt-2 text-sm text-brand-800">{inviteLine(invite)}</Text>
+      <Pressable
+        disabled={busy}
+        onPress={async () => {
+          setBusy(true);
+          await actions.accept(invite);
+        }}
+        accessibilityRole="button"
+        className={`mt-3 self-start rounded-full bg-brand px-3 py-1 active:opacity-80 ${busy ? 'opacity-50' : ''}`}
+      >
+        <Text className="text-sm font-medium text-white">Accept</Text>
+      </Pressable>
     </View>
   );
 }
@@ -223,6 +245,7 @@ export default function Notifications() {
   const { nativeBack } = useLayout();
   const { invites } = useSharing();
   const adviceView = useAdvice();
+  const inviteActions = useInviteActions();
   const hasAny = store.notifications.length > 0 || store.savingsAdvice !== null;
 
   // Opening Notifications counts as seeing the savings plan: the toast and its
@@ -246,10 +269,12 @@ export default function Notifications() {
     onPress: store.clearSavingsAdvice,
   } as const;
   const extra: SwipeListExtra[] = [
-    ...invites.map((i) => ({
+    // Android draws invites as native rows (below), so they swipe.
+    ...(Platform.OS === 'ios' ? invites : []).map((i) => ({
       key: `invite-${i.id}`,
       node: <InviteCard invite={i} />,
       background: colors.brand[50],
+      ...inviteSwipes(i, inviteActions),
     })),
     ...inv.alerts.map((a) => ({
       key: `alert-${a.kind}`,
@@ -284,7 +309,19 @@ export default function Notifications() {
           },
         ]
       : [];
-  const rows = [...adviceRow, ...notificationRows(store)];
+  const inviteRows: SwipeListRow[] =
+    Platform.OS === 'ios'
+      ? []
+      : invites.map((i) => ({
+          id: `invite-${i.id}`,
+          title: `${i.name} shared their banking book`,
+          lines: [inviteLine(i)],
+          avatar: i.avatar ?? undefined,
+          tone: { background: colors.brand[50], text: colors.brand[800] },
+          button: { label: 'Accept', onPress: () => void inviteActions.accept(i) },
+          ...inviteSwipes(i, inviteActions),
+        }));
+  const rows = [...inviteRows, ...adviceRow, ...notificationRows(store)];
   const empty = rows.length === 0 && extra.length === 0;
 
   const header = (

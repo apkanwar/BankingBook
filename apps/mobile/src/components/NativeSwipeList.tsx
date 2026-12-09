@@ -46,6 +46,9 @@ export interface SwipeListAction {
   /** Material icon (Android, see modules/swipe-list). */
   md: 'delete' | 'edit' | 'share' | 'leave' | 'read' | 'unread';
   color: string;
+  /** A delete-like action. Drawn in its colour, not with iOS's destructive
+   *  role: that role makes the list drop the row at once, before a confirm
+   *  can be cancelled. */
   destructive?: boolean;
   onPress: () => void;
 }
@@ -84,6 +87,8 @@ export interface SwipeListExtra {
   node: ReactElement;
   /** Fills the whole row (iOS draws the row's own background). */
   background?: string;
+  /** Revealed by swiping right (iOS). */
+  leading?: SwipeListAction;
   /** Revealed by swiping left (iOS). */
   trailing?: SwipeListAction;
 }
@@ -263,6 +268,11 @@ function IosExtra({ extra }: { extra: SwipeListExtra }) {
           <IosAction action={extra.trailing} />
         </SwipeActions.Actions>
       ) : null}
+      {extra.leading ? (
+        <SwipeActions.Actions edge="leading">
+          <IosAction action={extra.leading} />
+        </SwipeActions.Actions>
+      ) : null}
     </SwipeActions>
   );
 }
@@ -272,9 +282,8 @@ function IosAction({ action }: { action: SwipeListAction }) {
     <Button
       label={action.label}
       systemImage={action.sf}
-      role={action.destructive ? 'destructive' : undefined}
       onPress={action.onPress}
-      modifiers={action.destructive ? undefined : [tint(action.color)]}
+      modifiers={[tint(action.color)]}
     />
   );
 }
