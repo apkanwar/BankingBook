@@ -15,7 +15,7 @@ export function SharedBookBanner() {
     <View className="flex-row items-center gap-2 rounded-full border border-brand-100 bg-brand-50 py-1.5 pl-3 pr-1.5">
       <Ionicons name="eye-outline" size={16} color={colors.brand[700]} />
       <Text className="flex-1 text-sm text-brand-800" numberOfLines={1}>
-        <Text className="font-semibold">{book.name}&apos;s</Text> book · View only
+        <Text className="font-semibold">{book.name}&apos;s</Text> Book
       </Text>
       <Pressable
         onPress={() => openBook(null)}
