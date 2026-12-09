@@ -20,9 +20,12 @@ import {
   lineLimit,
   listRowBackground,
   listRowInsets,
+  environment,
+  listRowSeparator,
   listStyle,
   scrollContentBackground,
   scrollDisabled,
+  tag,
   tint,
 } from '@expo/ui/swift-ui/modifiers';
 import { Host as ComposeHost } from '@expo/ui/jetpack-compose';
@@ -56,6 +59,8 @@ export interface SwipeListRow {
   avatar?: string;
   /** A ✓ on the right (the open book). */
   checked?: boolean;
+  /** A small colour dot before the title (an expense's category). */
+  dot?: string;
   /** Notifications: unread rows get a dot and a tint. Leave out for none. */
   unread?: boolean;
   onPress?: () => void;
@@ -63,6 +68,27 @@ export interface SwipeListRow {
   leading?: SwipeListAction;
   /** Revealed by swiping left. */
   trailing?: SwipeListAction;
+}
+
+/** A plain React Native row in the same list, before the swipe rows (an
+ *  invite with buttons, the savings advice). */
+export interface SwipeListExtra {
+  key: string;
+  node: ReactElement;
+  /** Fills the whole row (iOS draws the row's own background). */
+  background?: string;
+  /** Revealed by swiping left (iOS). */
+  trailing?: SwipeListAction;
+}
+
+/** Select mode: native selection circles (iOS edit mode) or checkboxes
+ *  (Android). Taps toggle rows and swipes are off. */
+export interface SwipeListSelection {
+  selecting: boolean;
+  selected: string[];
+  onChange: (ids: string[]) => void;
+  /** Android: a long-press starts select mode, like Gmail. */
+  onLongPress?: (id: string) => void;
 }
 
 const INK = colors.gray[900];
@@ -75,6 +101,7 @@ const ROW_PAD = 11;
 
 /** Height of a row's content in a fixed-height (embedded) list. */
 function contentHeight(r: SwipeListRow) {
+  // (A dot is smaller than a line, so it never changes the height.)
   return Math.max(r.avatar ? AVATAR : 0, TITLE_H + LINE_H * (r.lines?.length ?? 0));
 }
 
@@ -93,27 +120,66 @@ export function NativeSwipeList({
   rows,
   extra = [],
   fill = false,
+  selection,
 }: {
   rows: SwipeListRow[];
-  extra?: ReactElement[];
+  extra?: SwipeListExtra[];
   fill?: boolean;
+  selection?: SwipeListSelection;
 }) {
-  if (Platform.OS === 'ios') return <IosList rows={rows} extra={extra} fill={fill} />;
-  return <AndroidList rows={rows} extra={extra} />;
+  if (Platform.OS === 'ios') return <IosList rows={rows} extra={extra} fill={fill} selection={selection} />;
+  return <AndroidList rows={rows} extra={extra} selection={selection} />;
 }
 
-function IosList({ rows, extra, fill }: { rows: SwipeListRow[]; extra: ReactElement[]; fill: boolean }) {
-  const items = rows.map((r) => <IosRow key={r.id} row={r} fixed={!fill} />);
+/** Plain React Native extras at the top of an embedded card. */
+function CardExtras({ extra, rowsFollow }: { extra: SwipeListExtra[]; rowsFollow: boolean }) {
+  return extra.map((x, i) => (
+    <View
+      key={x.key}
+      // No line under the last row of the card.
+      className={i < extra.length - 1 || rowsFollow ? 'border-b border-gray-100' : ''}
+      style={x.background ? { backgroundColor: x.background } : undefined}
+    >
+      {x.node}
+    </View>
+  ));
+}
+
+function IosList({
+  rows,
+  extra,
+  fill,
+  selection,
+}: {
+  rows: SwipeListRow[];
+  extra: SwipeListExtra[];
+  fill: boolean;
+  selection?: SwipeListSelection;
+}) {
+  const selecting = !!selection?.selecting;
+  const items = rows.map((r, i) => (
+    <IosRow key={r.id} row={r} fixed={!fill} last={i === rows.length - 1} selecting={selecting} />
+  ));
+  // Selection is only wired up while selecting: outside edit mode a tap opens
+  // the row instead.
+  const listProps = selecting
+    ? {
+        selection: selection!.selected,
+        onSelectionChange: (ids: (string | number)[]) => selection!.onChange(ids.map(String)),
+      }
+    : {};
+  const editMode = environment('editMode', selecting ? 'active' : 'inactive');
   if (fill) {
     // Insets grouped: the native card, margins included.
     return (
       <Host style={{ flex: 1 }} colorScheme="light">
-        <List modifiers={[listStyle('insetGrouped'), scrollContentBackground('hidden')]}>
+        <List
+          {...listProps}
+          modifiers={[listStyle('insetGrouped'), scrollContentBackground('hidden'), editMode]}
+        >
           <Section>
-            {extra.map((node, i) => (
-              <RNHostView key={`extra-${i}`} matchContents={{ vertical: true }}>
-                {node}
-              </RNHostView>
+            {extra.map((x) => (
+              <IosExtra key={x.key} extra={x} />
             ))}
             {items}
           </Section>
@@ -125,19 +191,38 @@ function IosList({ rows, extra, fill }: { rows: SwipeListRow[]; extra: ReactElem
   const height = rows.reduce((h, r) => h + contentHeight(r) + ROW_PAD * 2 + 1, 0);
   return (
     <View className="overflow-hidden rounded-3xl border border-gray-100 bg-white">
-      {extra.map((node, i) => (
-        <View key={i} className="border-b border-gray-100">
-          {node}
-        </View>
-      ))}
+      <CardExtras extra={extra} rowsFollow={rows.length > 0} />
       {rows.length > 0 ? (
         <Host style={{ height }} colorScheme="light">
-          <List modifiers={[listStyle('plain'), scrollDisabled(true), scrollContentBackground('hidden')]}>
+          <List
+            {...listProps}
+            modifiers={[listStyle('plain'), scrollDisabled(true), scrollContentBackground('hidden'), editMode]}
+          >
             {items}
           </List>
         </Host>
       ) : null}
     </View>
+  );
+}
+
+/** A React Native row in a native list: edge to edge (its own background
+ *  fills the row), with an optional swipe. */
+function IosExtra({ extra }: { extra: SwipeListExtra }) {
+  return (
+    <SwipeActions
+      modifiers={[
+        listRowInsets({ top: 0, bottom: 0, leading: 0, trailing: 0 }),
+        listRowBackground(extra.background ?? colors.white),
+      ]}
+    >
+      <RNHostView matchContents={{ vertical: true }}>{extra.node}</RNHostView>
+      {extra.trailing ? (
+        <SwipeActions.Actions edge="trailing">
+          <IosAction action={extra.trailing} />
+        </SwipeActions.Actions>
+      ) : null}
+    </SwipeActions>
   );
 }
 
@@ -153,12 +238,23 @@ function IosAction({ action }: { action: SwipeListAction }) {
   );
 }
 
-function IosRow({ row, fixed }: { row: SwipeListRow; fixed: boolean }) {
+function IosRow({
+  row,
+  fixed,
+  last,
+  selecting,
+}: {
+  row: SwipeListRow;
+  fixed: boolean;
+  last: boolean;
+  selecting: boolean;
+}) {
   const content = (
     <HStack spacing={12} modifiers={fixed ? [frame({ height: contentHeight(row) })] : undefined}>
       {row.unread !== undefined ? (
         <Image systemName="circle.fill" size={8} color={row.unread ? colors.income : 'clear'} />
       ) : null}
+      {row.dot ? <Image systemName="circle.fill" size={10} color={row.dot} /> : null}
       {row.avatar ? (
         <RNHostView matchContents>
           <View pointerEvents="none" style={{ width: AVATAR, height: AVATAR }}>
@@ -197,19 +293,22 @@ function IosRow({ row, fixed }: { row: SwipeListRow; fixed: boolean }) {
   return (
     <SwipeActions
       modifiers={[
+        tag(row.id),
         listRowInsets({ top: ROW_PAD, bottom: ROW_PAD, leading: 16, trailing: 16 }),
         listRowBackground(row.unread ? UNREAD_TINT : colors.white),
+        // No line under the last row of the card.
+        ...(last ? [listRowSeparator('hidden', 'bottom')] : []),
       ]}
     >
       {/* A row button: highlights on tap like any list row, and a swipe never
-          counts as a tap. */}
-      {row.onPress ? <Button onPress={row.onPress}>{content}</Button> : content}
-      {row.trailing ? (
+          counts as a tap. While selecting, the list takes the taps. */}
+      {row.onPress && !selecting ? <Button onPress={row.onPress}>{content}</Button> : content}
+      {selecting ? null : row.trailing ? (
         <SwipeActions.Actions edge="trailing">
           <IosAction action={row.trailing} />
         </SwipeActions.Actions>
       ) : null}
-      {row.leading ? (
+      {!selecting && row.leading ? (
         <SwipeActions.Actions edge="leading">
           <IosAction action={row.leading} />
         </SwipeActions.Actions>
@@ -218,7 +317,17 @@ function IosRow({ row, fixed }: { row: SwipeListRow; fixed: boolean }) {
   );
 }
 
-function AndroidList({ rows, extra }: { rows: SwipeListRow[]; extra: ReactElement[] }) {
+function AndroidList({
+  rows,
+  extra,
+  selection,
+}: {
+  rows: SwipeListRow[];
+  extra: SwipeListExtra[];
+  selection?: SwipeListSelection;
+}) {
+  const selecting = !!selection?.selecting;
+  const picked = new Set(selection?.selected ?? []);
   const toData = (a?: SwipeListAction) => (a ? { label: a.label, icon: a.md, color: a.color } : undefined);
   const data: NativeSwipeRowData[] = rows.map((r) => ({
     id: r.id,
@@ -230,22 +339,29 @@ function AndroidList({ rows, extra }: { rows: SwipeListRow[]; extra: ReactElemen
     checked: r.checked,
     unread: r.unread,
     tappable: !!r.onPress,
+    dotColor: r.dot,
+    selecting,
+    selected: picked.has(r.id),
     leading: toData(r.leading),
     trailing: toData(r.trailing),
   }));
   const find = (id: string) => rows.find((r) => r.id === id);
   return (
     <View className="overflow-hidden rounded-3xl border border-gray-100 bg-white">
-      {extra.map((node, i) => (
-        <View key={i} className="border-b border-gray-100">
-          {node}
-        </View>
-      ))}
+      <CardExtras extra={extra} rowsFollow={rows.length > 0} />
       {rows.length > 0 && SwipeListView ? (
         <ComposeHost matchContents={{ vertical: true }}>
           <SwipeListView
             rowsJson={JSON.stringify(data)}
-            onRowPress={(e) => find(e.nativeEvent.id)?.onPress?.()}
+            onRowPress={(e) => {
+              const id = e.nativeEvent.id;
+              if (selecting) {
+                selection!.onChange(picked.has(id) ? [...picked].filter((x) => x !== id) : [...picked, id]);
+              } else {
+                find(id)?.onPress?.();
+              }
+            }}
+            onRowLongPress={(e) => selection?.onLongPress?.(e.nativeEvent.id)}
             onRowAction={(e) => {
               const row = find(e.nativeEvent.id);
               (e.nativeEvent.edge === 'leading' ? row?.leading : row?.trailing)?.onPress();

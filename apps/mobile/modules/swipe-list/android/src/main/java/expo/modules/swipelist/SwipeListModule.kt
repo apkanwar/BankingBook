@@ -6,7 +6,8 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -24,6 +25,7 @@ import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
@@ -73,6 +75,11 @@ data class SwipeRow(
   val checked: Boolean,
   val unread: Boolean,
   val tappable: Boolean,
+  /** A small colour dot before the title (e.g. an expense's category). */
+  val dotColor: Color?,
+  /** The list is in select mode: checkboxes, no swipes, taps toggle. */
+  val selecting: Boolean,
+  val selected: Boolean,
   val leading: SwipeAction?,
   val trailing: SwipeAction?,
 )
@@ -102,6 +109,9 @@ private fun parseRows(json: String): List<SwipeRow> {
       checked = o.optBoolean("checked"),
       unread = o.optBoolean("unread"),
       tappable = o.optBoolean("tappable"),
+      dotColor = parseColor(o.str("dotColor")),
+      selecting = o.optBoolean("selecting"),
+      selected = o.optBoolean("selected"),
       leading = parseAction(o.optJSONObject("leading")),
       trailing = parseAction(o.optJSONObject("trailing")),
     )
@@ -157,13 +167,22 @@ private fun ActionBackground(action: SwipeAction?, alignEnd: Boolean) {
   }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RowContent(row: SwipeRow, onPress: () -> Unit) {
+private fun RowContent(row: SwipeRow, onPress: () -> Unit, onLongPress: () -> Unit) {
+  val highlighted = row.unread || (row.selecting && row.selected)
   ListItem(
-    modifier = if (row.tappable) Modifier.clickable(onClick = onPress) else Modifier,
-    colors = ListItemDefaults.colors(containerColor = if (row.unread) Color(0xFFF0F6FF) else Color.White),
+    modifier = if (row.tappable || row.selecting) {
+      Modifier.combinedClickable(onClick = onPress, onLongClick = if (row.selecting) null else onLongPress)
+    } else {
+      Modifier
+    },
+    colors = ListItemDefaults.colors(containerColor = if (highlighted) Color(0xFFF0F6FF) else Color.White),
     leadingContent = when {
+      // Taps on the row toggle it, so the box itself doesn't take clicks.
+      row.selecting -> ({ Checkbox(checked = row.selected, onCheckedChange = null) })
       row.avatarUri != null -> ({ AvatarImage(row.avatarUri) })
+      row.dotColor != null -> ({ Box(Modifier.size(10.dp).clip(CircleShape).background(row.dotColor)) })
       row.unread -> ({ Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF3B82F6))) })
       else -> null
     },
@@ -190,6 +209,7 @@ class SwipeListModule : Module() {
     View<SwipeListProps>("SwipeListView") {
       val onRowPress by Event<Map<String, String>>()
       val onRowAction by Event<Map<String, String>>()
+      val onRowLongPress by Event<Map<String, String>>()
 
       Content { props ->
         val rows = remember(props.rowsJson) { parseRows(props.rowsJson) }
@@ -200,8 +220,8 @@ class SwipeListModule : Module() {
               val scope = rememberCoroutineScope()
               SwipeToDismissBox(
                 state = state,
-                enableDismissFromStartToEnd = row.leading != null,
-                enableDismissFromEndToStart = row.trailing != null,
+                enableDismissFromStartToEnd = row.leading != null && !row.selecting,
+                enableDismissFromEndToStart = row.trailing != null && !row.selecting,
                 // A full swipe runs that side's action, then the row settles
                 // back; the list's data decides whether it stays.
                 onDismiss = { value ->
@@ -217,7 +237,11 @@ class SwipeListModule : Module() {
                   }
                 },
               ) {
-                RowContent(row) { onRowPress(mapOf("id" to row.id)) }
+                RowContent(
+                  row,
+                  onPress = { onRowPress(mapOf("id" to row.id)) },
+                  onLongPress = { onRowLongPress(mapOf("id" to row.id)) },
+                )
               }
               if (index < rows.lastIndex) HorizontalDivider(color = Divider)
             }

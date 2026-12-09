@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Field, Input, Sheet, confirmDelete } from './ui';
+import { Button, Field, Input, Sheet } from './ui';
 import { DateField } from './DateField';
 import { useStore, type Income } from '@/lib/store';
 import { defaultEntryDate } from '@/lib/dates';
@@ -33,13 +33,6 @@ export function IncomeFormModal({
     onClose();
   }
 
-  async function remove() {
-    if (await confirmDelete('Delete this income source?')) {
-      store.deleteIncome(edit!.id);
-      onClose();
-    }
-  }
-
   return (
     <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Income' : 'Add Income'}>
       <Field label="Source">
@@ -60,7 +53,6 @@ export function IncomeFormModal({
 
       <View className="mt-2 gap-2">
         <Button title={isEdit ? 'Save Changes' : 'Add Income'} onPress={save} />
-        {isEdit ? <Button title="Delete" variant="danger" onPress={remove} /> : null}
       </View>
     </Sheet>
   );

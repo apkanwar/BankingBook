@@ -1,9 +1,12 @@
 import { useState } from 'react';
-import { Pressable, Text, View } from 'react-native';
-import { useRouter } from 'expo-router';
-import { formatCAD } from '@bankingbook/ui';
+import { Text } from 'react-native';
+import { Stack, useRouter } from 'expo-router';
+import { colors, formatCAD } from '@bankingbook/ui';
 
-import { Card, DetailHeader, EmptyText, Screen } from '@/components/ui';
+import { Card, DetailHeader, EmptyText, Screen, confirmDelete } from '@/components/ui';
+import { NativeSwipeList, type SwipeListRow } from '@/components/NativeSwipeList';
+import { useListSelect } from '@/components/ListSelect';
+import { useLayout } from '@/lib/layout';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { IncomeFormModal } from '@/components/IncomeFormModal';
 import { useStore, type Income as IncomeRow } from '@/lib/store';
@@ -27,10 +30,53 @@ function IncomeScreen() {
 
   const rows = [...store.monthIncomes].sort((a, b) => b.date.localeCompare(a.date));
   const total = rows.reduce((s, i) => s + i.amount, 0);
+  // A shared book is view-only: no select mode, no swipes, no editor.
+  const { readOnly } = store;
+  const select = useListSelect({
+    ids: rows.map((r) => r.id),
+    disabled: rows.length === 0 || readOnly,
+    onDelete: async (ids) => {
+      const n = ids.length;
+      if (!(await confirmDelete(`Delete ${n} income source${n === 1 ? '' : 's'}?`))) return false;
+      ids.forEach((id) => store.deleteIncome(id));
+      return true;
+    },
+  });
+  // Folded and in open landscape, the select controls are native buttons in
+  // the vertical bar (see budget/_layout).
+  const { nativeBack: nativeSelect } = useLayout();
+
+  const listRows: SwipeListRow[] = rows.map((i) => ({
+    id: i.id,
+    title: i.source,
+    lines: [i.date.slice(5)],
+    badge: { label: formatCAD(i.amount), color: colors.gray[900] },
+    onPress: readOnly ? undefined : () => setEdit(i),
+    trailing: readOnly
+      ? undefined
+      : {
+          label: 'Delete',
+          sf: 'trash',
+          md: 'delete',
+          color: colors.negative,
+          destructive: true,
+          onPress: async () => {
+            if (await confirmDelete('Delete this income source?')) store.deleteIncome(i.id);
+          },
+        },
+  }));
 
   return (
     <Screen>
-      <DetailHeader title="Income" onBack={() => router.back()} hideBackWithSidebar />
+      {nativeSelect ? (
+        <Stack.Screen options={{ unstable_headerRightItems: () => select.barItems }} />
+      ) : null}
+      <DetailHeader
+        title="Income"
+        onBack={() => router.back()}
+        right={nativeSelect ? null : select.controls}
+        hideBackWithSidebar
+      />
       <MonthSwitcher />
       <Text className="text-sm text-gray-500">{formatCAD(total)} this month</Text>
 
@@ -39,23 +85,7 @@ function IncomeScreen() {
           <EmptyText>No income for this month.</EmptyText>
         </Card>
       ) : (
-        rows.map((i) => (
-          <Pressable
-            key={i.id}
-            onPress={() => setEdit(i)}
-            // A shared book is view-only.
-            disabled={store.readOnly}
-            className="active:opacity-70"
-          >
-            <Card>
-              <View className="flex-row items-center gap-2">
-                <Text className="w-10 text-xs text-gray-400">{i.date.slice(5)}</Text>
-                <Text className="flex-1 text-sm text-gray-800">{i.source}</Text>
-                <Text className="text-sm font-medium text-gray-900">{formatCAD(i.amount)}</Text>
-              </View>
-            </Card>
-          </Pressable>
-        ))
+        <NativeSwipeList rows={listRows} selection={select.selection} />
       )}
 
       {edit ? <IncomeFormModal visible edit={edit} onClose={() => setEdit(null)} /> : null}

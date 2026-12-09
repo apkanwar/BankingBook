@@ -24,6 +24,7 @@ export function SwipeTabs({
   icons,
   children,
   initialIndex = 0,
+  lockedPages = [],
 }: {
   tabs: string[];
   /** One per tab: shown instead of the labels when they don't fit. */
@@ -31,6 +32,10 @@ export function SwipeTabs({
   children: ReactNode;
   /** The page to open on (read once, on mount). */
   initialIndex?: number;
+  /** Pages with their own horizontal swipes (native swipe lists): while one
+   *  is showing, the pages don't swipe, so the gesture reaches its rows. The
+   *  tab pills still switch pages. */
+  lockedPages?: number[];
 }) {
   const pages = Children.toArray(children);
   const scrollRef = useRef<ScrollView>(null);
@@ -106,6 +111,7 @@ export function SwipeTabs({
             horizontal
             contentOffset={{ x: startIndex * pageWidth, y: 0 }}
             pagingEnabled
+            scrollEnabled={!lockedPages.includes(index)}
             showsHorizontalScrollIndicator={false}
             scrollEventThrottle={16}
             // Switch the active tab as soon as a swipe passes halfway.

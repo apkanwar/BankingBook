@@ -13,7 +13,11 @@ import { useStore } from '@/lib/store';
 import { useInvestments } from '@/lib/investments';
 import { Avatar } from '@/components/Avatar';
 import { goHome } from '@/lib/book-nav';
-import { NativeSwipeList, type SwipeListRow } from '@/components/NativeSwipeList';
+import {
+  NativeSwipeList,
+  type SwipeListExtra,
+  type SwipeListRow,
+} from '@/components/NativeSwipeList';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useSharing } from '@/lib/sharing';
 
@@ -95,6 +99,16 @@ function InvestmentAlertCard({ alert: a }: { alert: InvestmentAlert }) {
 }
 
 /** The savings plan recommendation, pinned above the inbox until applied. */
+// Tailwind's 50 shades, so the native list row behind a card matches it.
+const BG = { amber: '#FFFBEB', emerald: '#ECFDF5', red: '#FEF2F2' } as const;
+
+/** The savings card's row colour: good news green, an out-of-reach goal
+ *  amber, otherwise blue. */
+function adviceBackground(tone: string) {
+  if (tone === 'ahead' || tone === 'goalBeaten') return BG.emerald;
+  return tone === 'goalOutOfReach' ? BG.amber : colors.brand[50];
+}
+
 function SavingsAdviceCard() {
   const store = useStore();
   const { showToast } = useToast();
@@ -119,15 +133,18 @@ function SavingsAdviceCard() {
         <Text className={`flex-1 text-sm font-semibold ${text}`}>
           {advice.title}
         </Text>
-        <Pressable
-          onPress={store.clearSavingsAdvice}
-          hitSlop={10}
-          accessibilityRole="button"
-          accessibilityLabel="Clear savings plan"
-          className="-mr-1 rounded-full p-1 active:opacity-60"
-        >
-          <Ionicons name="close" size={18} color={colors.gray[400]} />
-        </Pressable>
+        {/* iOS clears it with a swipe, like the other rows. */}
+        {Platform.OS === 'ios' ? null : (
+          <Pressable
+            onPress={store.clearSavingsAdvice}
+            hitSlop={10}
+            accessibilityRole="button"
+            accessibilityLabel="Clear savings plan"
+            className="-mr-1 rounded-full p-1 active:opacity-60"
+          >
+            <Ionicons name="close" size={18} color={colors.gray[400]} />
+          </Pressable>
+        )}
       </View>
       {changeGoal ? (
         // The ask is a different yearly goal (lower or higher), not new rates.
@@ -209,10 +226,34 @@ export default function Notifications() {
 
   // Invites, room alerts and the savings plan keep their buttons: plain rows
   // at the top of the same card.
-  const extra = [
-    ...invites.map((i) => <InviteCard key={i.id} invite={i} />),
-    ...inv.alerts.map((a) => <InvestmentAlertCard key={a.kind} alert={a} />),
-    ...(store.savingsAdvice ? [<SavingsAdviceCard key="advice" />] : []),
+  const extra: SwipeListExtra[] = [
+    ...invites.map((i) => ({
+      key: `invite-${i.id}`,
+      node: <InviteCard invite={i} />,
+      background: colors.brand[50],
+    })),
+    ...inv.alerts.map((a) => ({
+      key: `alert-${a.kind}`,
+      node: <InvestmentAlertCard alert={a} />,
+      background: a.level === 'over' ? BG.red : BG.amber,
+    })),
+    ...(store.savingsAdvice
+      ? [
+          {
+            key: 'advice',
+            node: <SavingsAdviceCard />,
+            background: adviceBackground(store.savingsAdvice.tone),
+            trailing: {
+              label: 'Clear',
+              sf: 'trash',
+              md: 'delete',
+              color: colors.negative,
+              destructive: true,
+              onPress: store.clearSavingsAdvice,
+            } as const,
+          },
+        ]
+      : []),
   ];
   const rows = notificationRows(store);
   const empty = rows.length === 0 && extra.length === 0;

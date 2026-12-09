@@ -5,12 +5,12 @@ import { Ionicons } from '@expo/vector-icons';
 import { colors, formatCAD } from '@bankingbook/ui';
 
 import { Card, DetailHeader, EmptyText, Screen, confirmDelete } from '@/components/ui';
-import { GlassIconButton, GlassSurface, DARK_TINT } from '@/components/glass';
+import { NativeSwipeList, type SwipeListRow } from '@/components/NativeSwipeList';
+import { useListSelect } from '@/components/ListSelect';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { ExpenseFormModal } from '@/components/ExpenseFormModal';
 import { useStore, categoryColor, type ExpenseRow } from '@/lib/store';
 import { useLayout } from '@/lib/layout';
-import { barButton } from '@/lib/native-header';
 import { useSectionStack } from '@/lib/section-stack';
 import { SharedSection } from '@/components/NotSharedScreen';
 import { AppHeader } from '@/components/AppHeader';
@@ -40,8 +40,6 @@ export function ExpensesScreen({ root = false }: { root?: boolean }) {
   const store = useStore();
   const router = useRouter();
   const [edit, setEdit] = useState<ExpenseRow | null>(null);
-  const [selecting, setSelecting] = useState(false);
-  const [selected, setSelected] = useState<Set<string>>(new Set());
   const [search, setSearch] = useState('');
   const [sort, setSort] = useState<Sort>('newest');
 
@@ -59,100 +57,50 @@ export function ExpensesScreen({ root = false }: { root?: boolean }) {
         (r) => r.description.toLowerCase().includes(q) || r.category.toLowerCase().includes(q),
       )
     : rows;
-  const allSelected = filtered.length > 0 && filtered.every((r) => selected.has(r.id));
-
-  function toggle(id: string) {
-    setSelected((prev) => {
-      const next = new Set(prev);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
-  }
-  function exitSelect() {
-    setSelecting(false);
-    setSelected(new Set());
-  }
-  async function deleteSelected() {
-    if (selected.size === 0) return;
-    if (await confirmDelete(`Delete ${selected.size} expense${selected.size === 1 ? '' : 's'}?`)) {
-      rows.filter((r) => selected.has(r.id)).forEach((r) => store.deleteExpense(r));
-      exitSelect();
-    }
-  }
-
-  const toggleAll = () =>
-    setSelected(allSelected ? new Set() : new Set(filtered.map((r) => r.id)));
-
+  // A shared book is view-only: no select mode, no swipes, rows don't open
+  // the editor.
+  const { readOnly } = store;
+  const select = useListSelect({
+    ids: filtered.map((r) => r.id),
+    disabled: rows.length === 0 || readOnly,
+    onDelete: async (ids) => {
+      if (!(await confirmDelete(`Delete ${ids.length} expense${ids.length === 1 ? '' : 's'}?`))) {
+        return false;
+      }
+      rows.filter((r) => ids.includes(r.id)).forEach((r) => store.deleteExpense(r));
+      return true;
+    },
+  });
   // Folded and in open landscape, the select controls are native buttons in
   // iOS 27.1's vertical bar (see budget/_layout).
   const { nativeBack: nativeSelect } = useLayout();
-  // A shared book is view-only: no select mode, rows don't open the editor.
-  const { readOnly } = store;
-  const selectItems =
-    rows.length === 0 || readOnly
-      ? []
-      : !selecting
-        ? [barButton('Select', 'checkmark.circle', () => setSelecting(true))]
-        : [
-            barButton('Done', 'xmark', exitSelect),
-            barButton(
-              allSelected ? 'Deselect All' : 'Select All',
-              allSelected ? 'checkmark.circle.fill' : 'checklist',
-              toggleAll,
-            ),
-            barButton('Delete', 'trash', deleteSelected, { disabled: selected.size === 0 }),
-          ];
 
-  const selectControls =
-    rows.length === 0 || readOnly ? null : !selecting ? (
-      <GlassIconButton icon="checkmark-circle-outline" onPress={() => setSelecting(true)} />
-    ) : (
-      // X + select-all + trash, connected in one glass pill.
-      <GlassSurface
-        colorScheme="dark"
-        tintColor={DARK_TINT}
-        style={{ height: 40, borderRadius: 999, justifyContent: 'center' }}
-      >
-        <View className="h-10 flex-row items-center px-2 gap-2">
-          <Pressable
-            onPress={exitSelect}
-            hitSlop={4}
-            className="h-10 w-9 items-center justify-center active:opacity-60"
-          >
-            <Ionicons name="close" size={20} color={colors.white} />
-          </Pressable>
-          <Pressable
-            onPress={toggleAll}
-            hitSlop={4}
-            className="h-10 w-9 items-center justify-center active:opacity-60"
-          >
-            <Ionicons
-              name={allSelected ? 'checkmark-done' : 'checkmark-done-outline'}
-              size={20}
-              color={colors.white}
-            />
-          </Pressable>
-          <Pressable
-            onPress={deleteSelected}
-            disabled={selected.size === 0}
-            hitSlop={4}
-            className="h-10 w-9 items-center justify-center active:opacity-60"
-          >
-            <Ionicons
-              name="trash-outline"
-              size={19}
-              color={selected.size ? colors.white : 'rgba(255,255,255,0.45)'}
-            />
-          </Pressable>
-        </View>
-      </GlassSurface>
-    );
+  const listRows: SwipeListRow[] = filtered.map((e) => ({
+    id: e.id,
+    title: e.description,
+    lines: [`${e.date.slice(5)} · ${e.category}${e.type === 'recurring' ? ' · Recurring' : ''}`],
+    dot: categoryColor(store.categories, e.category),
+    badge: { label: formatCAD(e.amount), color: colors.gray[900] },
+    onPress: readOnly ? undefined : () => setEdit(e),
+    trailing: readOnly
+      ? undefined
+      : {
+          label: 'Delete',
+          sf: 'trash',
+          md: 'delete',
+          color: colors.negative,
+          destructive: true,
+          onPress: async () => {
+            const what = e.type === 'recurring' ? 'recurring expense' : 'expense';
+            if (await confirmDelete(`Delete this ${what}?`)) store.deleteExpense(e);
+          },
+        },
+  }));
 
   return (
     <Screen>
       {nativeSelect ? (
-        <Stack.Screen options={{ unstable_headerRightItems: () => selectItems }} />
+        <Stack.Screen options={{ unstable_headerRightItems: () => select.barItems }} />
       ) : null}
       {root ? (
         // A shared book's tab: Home's header (profile, bell, banner).
@@ -161,7 +109,7 @@ export function ExpensesScreen({ root = false }: { root?: boolean }) {
         <DetailHeader
           title="Expenses"
           onBack={() => router.back()}
-          right={nativeSelect ? null : selectControls}
+          right={nativeSelect ? null : select.controls}
           hideBackWithSidebar
         />
       )}
@@ -215,45 +163,7 @@ export function ExpensesScreen({ root = false }: { root?: boolean }) {
           <EmptyText>No expenses match “{search}”.</EmptyText>
         </Card>
       ) : (
-        filtered.map((e) => {
-          const isSel = selected.has(e.id);
-          return (
-            <Pressable
-              key={e.id}
-              onPress={() => (selecting ? toggle(e.id) : setEdit(e))}
-              disabled={readOnly}
-              className="active:opacity-70"
-            >
-              <Card>
-                <View className="flex-row items-center gap-2">
-                  {selecting ? (
-                    <Ionicons
-                      name={isSel ? 'checkbox' : 'square-outline'}
-                      size={20}
-                      color={isSel ? colors.brand.DEFAULT : colors.gray[300]}
-                    />
-                  ) : (
-                    <View
-                      className="h-2.5 w-2.5 rounded-full"
-                      style={{ backgroundColor: categoryColor(store.categories, e.category) }}
-                    />
-                  )}
-                  <Text className="w-10 text-xs text-gray-400">{e.date.slice(5)}</Text>
-                  <View className="flex-1">
-                    <Text className="text-sm text-gray-800" numberOfLines={1}>
-                      {e.description}
-                    </Text>
-                    <Text className="text-xs text-gray-400">
-                      {e.category}
-                      {e.type === 'recurring' ? ' · Recurring' : ''}
-                    </Text>
-                  </View>
-                  <Text className="text-sm font-medium text-gray-900">{formatCAD(e.amount)}</Text>
-                </View>
-              </Card>
-            </Pressable>
-          );
-        })
+        <NativeSwipeList rows={listRows} selection={select.selection} />
       )}
 
       {edit ? <ExpenseFormModal visible edit={edit} onClose={() => setEdit(null)} /> : null}

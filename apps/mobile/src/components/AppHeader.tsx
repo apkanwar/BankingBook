@@ -96,10 +96,11 @@ function BookSwitchMenu({ circle }: { circle: ReactElement }) {
   const sharing = useSharing();
   const openBook = useOpenBook();
   const activeId = sharing.activeBook?.ownerId ?? null;
+  // Only the books you can switch to: the open one isn't listed.
   const books = [
     { ownerId: null as string | null, name: 'My Book' },
     ...sharing.books.map((b) => ({ ownerId: b.ownerId as string | null, name: b.name })),
-  ];
+  ].filter((b) => b.ownerId !== activeId);
   return (
     <Host style={{ width: PILL, height: PILL }} matchContents>
       <Menu
@@ -114,8 +115,7 @@ function BookSwitchMenu({ circle }: { circle: ReactElement }) {
         {books.map((b) => (
           <SwiftButton
             key={b.ownerId ?? 'mine'}
-            label={b.ownerId === null ? 'My Book' : b.name}
-            systemImage={b.ownerId === activeId ? 'checkmark' : undefined}
+            label={b.name}
             onPress={() => openBook(b.ownerId)}
           />
         ))}

@@ -243,6 +243,8 @@ export default function Profile() {
         tabs={['About', 'Sharing', 'Settings', 'Notifications']}
         icons={['person-circle-outline', 'people-outline', 'settings-outline', 'notifications-outline']}
         initialIndex={tab === 'sharing' ? 1 : 0}
+        // Sharing's lists swipe their rows.
+        lockedPages={[1]}
       >
         <View className="gap-4">
           <Card>

@@ -13,6 +13,9 @@ export interface NativeSwipeRowData {
   checked?: boolean;
   unread?: boolean;
   tappable?: boolean;
+  dotColor?: string;
+  selecting?: boolean;
+  selected?: boolean;
   leading?: { label: string; icon: string; color: string };
   trailing?: { label: string; icon: string; color: string };
 }
@@ -20,6 +23,7 @@ export interface NativeSwipeRowData {
 type Props = {
   rowsJson: string;
   onRowPress?: (e: { nativeEvent: { id: string } }) => void;
+  onRowLongPress?: (e: { nativeEvent: { id: string } }) => void;
   onRowAction?: (e: { nativeEvent: { id: string; edge: 'leading' | 'trailing' } }) => void;
   style?: StyleProp<ViewStyle>;
 };

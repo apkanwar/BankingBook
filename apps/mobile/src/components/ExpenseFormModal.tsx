@@ -4,7 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { planTotals } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
 
-import { Button, Field, Input, Sheet, confirmDelete } from './ui';
+import { Button, Field, Input, Sheet } from './ui';
 import { CategoryPicker } from './CategoryPicker';
 import { DescriptionPicker } from './DescriptionPicker';
 import { DateField } from './DateField';
@@ -164,13 +164,6 @@ export function ExpenseFormModal({
     onClose();
   }
 
-  async function remove() {
-    if (await confirmDelete(`Delete this ${edit!.type === 'recurring' ? 'recurring ' : ''}expense?`)) {
-      store.deleteExpense(edit!);
-      onClose();
-    }
-  }
-
   return (
     <Sheet visible={visible} onClose={onClose} title={isEdit ? 'Edit Expense' : 'Add Expense'}>
       <Field label="Type">
@@ -232,7 +225,6 @@ export function ExpenseFormModal({
 
       <View className="mt-2 gap-2">
         <Button title={isEdit ? 'Save Changes' : 'Add Expense'} onPress={save} />
-        {isEdit ? <Button title="Delete" variant="danger" onPress={remove} /> : null}
       </View>
     </Sheet>
   );
