@@ -163,7 +163,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
   );
 }
 
-/** An invite to someone's banking book, with Accept and Decline. */
+/** An invite to someone's banking book: Accept, or ✕ to decline. */
 function InviteCard({
   invite,
   onAccept,
@@ -178,9 +178,21 @@ function InviteCard({
     <div className="border-b border-brand-100 bg-brand-50 px-5 py-4 text-sm text-brand-900">
       <div className="flex items-center gap-2">
         <AvatarImage avatar={invite.avatar} size={28} />
-        <div className="min-w-0 font-semibold">
+        <div className="min-w-0 flex-1 font-semibold">
           {invite.name} shared their Banking Book
         </div>
+        <button
+          disabled={busy}
+          onClick={() => {
+            setBusy(true);
+            onDecline();
+          }}
+          className="-mr-1 shrink-0 self-start rounded-full p-1 text-brand-400 hover:bg-brand-100 hover:text-brand-700 disabled:opacity-50"
+          aria-label="Decline invite"
+          title="Decline"
+        >
+          <X className="h-4 w-4" />
+        </button>
       </div>
       <p className="mt-2 text-brand-800">
         You&apos;ll be able to view {describeTabs(invite.tabs)}. You can&apos;t change anything in it.
@@ -195,16 +207,6 @@ function InviteCard({
           className={`${notificationBtn} bg-brand px-3 text-white hover:brightness-95 disabled:opacity-50`}
         >
           Accept
-        </button>
-        <button
-          disabled={busy}
-          onClick={() => {
-            setBusy(true);
-            onDecline();
-          }}
-          className={`${notificationBtn} px-3 text-gray-600 hover:bg-brand-100 disabled:opacity-50`}
-        >
-          Decline
         </button>
       </div>
     </div>
