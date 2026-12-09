@@ -49,32 +49,27 @@ function describeShare(tabs: string[], planNames: string[] | null) {
   return parts.join(" and ");
 }
 
-function inviteEmail(owner: string, to: string, what: string) {
-  const subject = `${owner} shared their BankingBook with you`;
+// Kept plain on purpose: a short personal note with one ordinary link reads
+// less like phishing to spam filters than a styled "sign in" button.
+function inviteEmail(owner: string, what: string) {
+  const subject = `${owner} invited you to BankingBook`;
   const text = [
-    `${owner} invited you to view ${what} on BankingBook.`,
+    "Hi,",
     "",
-    `To accept, sign in to BankingBook with this email address (${to}) and open your notifications:`,
-    `${SITE}/login`,
+    `${owner} invited you to see ${what} on BankingBook. You'll be able to look, but not change anything.`,
     "",
-    "Signing in with Apple? Choose \"Share My Email\" so the invite can find you.",
+    "To accept, open BankingBook and check your notifications:",
+    SITE,
     "",
-    "You can look but not change anything, and you can leave their book at any time.",
     "If you weren't expecting this, you can ignore this email.",
   ].join("\n");
-  const o = escapeHtml(owner);
   const html = `<!doctype html>
-<html><body style="margin:0;background:#f5f5f4;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;color:#1c1917">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
-<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#fff;border-radius:16px;padding:28px">
-<tr><td>
-<p style="margin:0 0 8px;font-size:14px;color:#78716c">BankingBook</p>
-<h1 style="margin:0 0 16px;font-size:20px">${o} shared their banking book with you</h1>
-<p style="margin:0 0 16px;font-size:15px;line-height:1.5">You've been invited to view ${escapeHtml(what)}. You can look but not change anything, and you can leave their book at any time.</p>
-<p style="margin:0 0 24px;font-size:15px;line-height:1.5">To accept, sign in with this email address (<strong>${escapeHtml(to)}</strong>) and open your notifications.</p>
-<p style="margin:0 0 24px"><a href="${SITE}/login" style="display:inline-block;background:#1c1917;color:#fff;text-decoration:none;font-weight:600;font-size:15px;padding:12px 22px;border-radius:999px">Open BankingBook</a></p>
-<p style="margin:0;font-size:13px;line-height:1.5;color:#78716c">Signing in with Apple? Choose "Share My Email" so the invite can find you. If you weren't expecting this, you can ignore this email.</p>
-</td></tr></table></td></tr></table></body></html>`;
+<html><body style="font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:15px;line-height:1.5;color:#1c1917">
+<p>Hi,</p>
+<p>${escapeHtml(owner)} invited you to see ${escapeHtml(what)} on BankingBook. You'll be able to look, but not change anything.</p>
+<p>To accept, open BankingBook and check your notifications:<br><a href="${SITE}">${SITE.replace("https://", "")}</a></p>
+<p style="color:#78716c">If you weren't expecting this, you can ignore this email.</p>
+</body></html>`;
   return { subject, text, html };
 }
 
@@ -169,7 +164,7 @@ Deno.serve(async (req) => {
         .map((id: string) => planName.get(id))
         .filter((n): n is string => !!n);
       const names = s.plan_ids && found.length ? found : null;
-      const mail = inviteEmail(owner, s.invitee_email, describeShare(s.tabs, names));
+      const mail = inviteEmail(owner, describeShare(s.tabs, names));
       await transport.sendMail({ from, to: s.invitee_email, replyTo: REPLY_TO, ...mail });
       sent++;
     } catch (e) {
