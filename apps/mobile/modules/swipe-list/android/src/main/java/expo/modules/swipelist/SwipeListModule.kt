@@ -79,6 +79,8 @@ data class SwipeRow(
   val avatarUri: String?,
   val checked: Boolean,
   val unread: Boolean,
+  /** A notification: laid out like the toned cards, even when plain. */
+  val notification: Boolean,
   val tappable: Boolean,
   /** A small colour dot before the title (e.g. an expense's category). */
   val dotColor: Color?,
@@ -118,6 +120,7 @@ private fun parseRows(json: String): List<SwipeRow> {
       avatarUri = o.str("avatarUri"),
       checked = o.optBoolean("checked"),
       unread = o.optBoolean("unread"),
+      notification = o.has("unread"),
       tappable = o.optBoolean("tappable"),
       dotColor = parseColor(o.str("dotColor")),
       selecting = o.optBoolean("selecting"),
@@ -242,10 +245,14 @@ private fun TonedRowContent(row: SwipeRow, onButton: () -> Unit) {
   Column(
     Modifier
       .fillMaxWidth()
-      .background(row.background ?: Color.White)
+      .background(row.background ?: if (row.unread) Color(0xFFF0F6FF) else Color.White)
       .padding(horizontal = 20.dp, vertical = 16.dp),
   ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
+      if (row.unread) {
+        Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF3B82F6)))
+        Spacer(Modifier.width(8.dp))
+      }
       row.avatarUri?.let {
         AvatarImage(it)
         Spacer(Modifier.width(12.dp))
@@ -255,7 +262,8 @@ private fun TonedRowContent(row: SwipeRow, onButton: () -> Unit) {
     row.lines.forEachIndexed { i, line ->
       Text(
         line,
-        color = text,
+        // Plain notifications keep their body grey, like the web.
+        color = row.textColor ?: Muted,
         fontSize = 14.sp,
         modifier = if (i == 0) Modifier.padding(top = 8.dp) else Modifier,
       )
@@ -309,7 +317,7 @@ class SwipeListModule : Module() {
                   }
                 },
               ) {
-                if (row.background != null) {
+                if (row.background != null || row.notification) {
                   TonedRowContent(row) { onRowButton(mapOf("id" to row.id)) }
                 } else {
                   RowContent(

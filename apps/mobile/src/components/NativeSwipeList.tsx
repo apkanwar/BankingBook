@@ -309,17 +309,21 @@ function IosPicture({ row }: { row: SwipeListRow }) {
   );
 }
 
+/** Toned cards and notifications: picture and title, then the lines and
+ *  button from the left edge. Plain notifications keep grey body text. */
 function IosTonedContent({ row }: { row: SwipeListRow }) {
-  const ink = row.tone!.text;
+  const ink = row.tone?.text ?? INK;
+  const body = row.tone?.text ?? MUTED;
   return (
     <VStack alignment="leading" spacing={8}>
       <HStack spacing={12}>
+        {row.unread ? <Image systemName="circle.fill" size={8} color={colors.income} /> : null}
         <IosPicture row={row} />
         <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(ink)]}>{row.title}</Text>
         <Spacer />
       </HStack>
       {(row.lines ?? []).map((l, i) => (
-        <Text key={i} modifiers={[font({ size: 14 }), foregroundStyle(ink)]}>
+        <Text key={i} modifiers={[font({ size: 14 }), foregroundStyle(body)]}>
           {l}
         </Text>
       ))}
@@ -350,13 +354,12 @@ function IosRow({
   last: boolean;
   selecting: boolean;
 }) {
-  const content = row.tone ? (
+  // Notifications (rows that say read or unread) share the cards' layout.
+  const card = !!row.tone || row.unread !== undefined;
+  const content = card ? (
     <IosTonedContent row={row} />
   ) : (
     <HStack spacing={12} modifiers={fixed ? [frame({ height: contentHeight(row) })] : undefined}>
-      {row.unread !== undefined ? (
-        <Image systemName="circle.fill" size={8} color={row.unread ? colors.income : 'clear'} />
-      ) : null}
       {row.dot ? <Image systemName="circle.fill" size={10} color={row.dot} /> : null}
       <IosPicture row={row} />
       <VStack alignment="leading" spacing={2}>
@@ -391,7 +394,7 @@ function IosRow({
     <SwipeActions
       modifiers={[
         tag(row.id),
-        row.tone
+        card
           ? listRowInsets({ top: 16, bottom: 16, leading: 20, trailing: 20 })
           : listRowInsets({ top: ROW_PAD, bottom: ROW_PAD, leading: 16, trailing: 16 }),
         listRowBackground(row.tone?.background ?? (row.unread ? UNREAD_TINT : colors.white)),
