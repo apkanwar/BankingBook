@@ -63,6 +63,11 @@ export interface SwipeListRow {
   checked?: boolean;
   /** A small colour dot before the title (an expense's category). */
   dot?: string;
+  /** Android: a coloured row (the savings advice), with its text colour. iOS
+   *  shows such cards as `extra` rows instead. */
+  tone?: { background: string; text: string };
+  /** Android: a button under the lines. */
+  button?: { label: string; onPress: () => void };
   /** Notifications: unread rows get a dot and a tint. Leave out for none. */
   unread?: boolean;
   onPress?: () => void;
@@ -378,6 +383,9 @@ function AndroidList({
     dotColor: r.dot,
     selecting,
     selected: picked.has(r.id),
+    background: r.tone?.background,
+    textColor: r.tone?.text,
+    buttonLabel: r.button?.label,
     leading: toData(r.leading),
     trailing: toData(r.trailing),
   }));
@@ -398,6 +406,7 @@ function AndroidList({
               }
             }}
             onRowLongPress={(e) => selection?.onLongPress?.(e.nativeEvent.id)}
+            onRowButton={(e) => find(e.nativeEvent.id)?.button?.onPress()}
             onRowAction={(e) => {
               const row = find(e.nativeEvent.id);
               (e.nativeEvent.edge === 'leading' ? row?.leading : row?.trailing)?.onPress();

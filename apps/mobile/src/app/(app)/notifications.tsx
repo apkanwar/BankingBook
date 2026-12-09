@@ -109,13 +109,50 @@ function adviceBackground(tone: string) {
   return tone === 'goalOutOfReach' ? BG.amber : colors.brand[50];
 }
 
-function SavingsAdviceCard() {
+// Tailwind's 800 shades (and brand-800), the advice text on its row colour.
+const TEXT = { amber: '#92400E', emerald: '#065F46', brand: colors.brand[800] } as const;
+
+/** The savings advice's text colour, matching adviceBackground. */
+function adviceText(tone: string) {
+  if (tone === 'ahead' || tone === 'goalBeaten') return TEXT.emerald;
+  return tone === 'goalOutOfReach' ? TEXT.amber : TEXT.brand;
+}
+
+/** What the savings advice says and does, shared by the iOS card and the
+ *  Android row: its lines, button label, and the apply action. */
+function useAdvice() {
   const store = useStore();
   const { showToast } = useToast();
   const advice = store.savingsAdvice;
   if (!advice) return null;
-  const ahead = advice.tone === 'ahead' || advice.tone === 'goalBeaten';
   const changeGoal = advice.action === 'changeGoal';
+  return {
+    advice,
+    changeGoal,
+    // The ask is a different yearly goal (lower or higher), or new monthly
+    // rates for every month left in the year, as Apply would set them.
+    lines: changeGoal
+      ? [advice.body]
+      : advice.months.map((m) => `${m.label}: ${m.currentPercent}% → ${m.suggestedPercent}%`),
+    buttonLabel: changeGoal ? `Change Goal to ${advice.suggestedGoalPercent}%` : 'Apply Now',
+    apply: () => {
+      store.applySavingsAdvice();
+      showToast({
+        message: changeGoal
+          ? `Goal changed to ${advice.suggestedGoalPercent}% for ${advice.key.slice(0, 4)}.`
+          : `Savings plan applied - ${advice.suggestedPercent}% for the rest of the year.`,
+      });
+    },
+  };
+}
+
+/** iOS: the savings advice as a card row (swipe left to clear). Android draws
+ *  it as a native list row instead (adviceRow). */
+function SavingsAdviceCard() {
+  const view = useAdvice();
+  if (!view) return null;
+  const { advice } = view;
+  const ahead = advice.tone === 'ahead' || advice.tone === 'goalBeaten';
   // Ahead or beating the goal reads as good news, an out-of-reach goal as a
   // warning.
   const box = ahead
@@ -133,48 +170,21 @@ function SavingsAdviceCard() {
         <Text className={`flex-1 text-sm font-semibold ${text}`}>
           {advice.title}
         </Text>
-        {/* iOS clears it with a swipe, like the other rows. */}
-        {Platform.OS === 'ios' ? null : (
-          <Pressable
-            onPress={store.clearSavingsAdvice}
-            hitSlop={10}
-            accessibilityRole="button"
-            accessibilityLabel="Clear savings plan"
-            className="-mr-1 rounded-full p-1 active:opacity-60"
-          >
-            <Ionicons name="close" size={18} color={colors.gray[400]} />
-          </Pressable>
-        )}
       </View>
-      {changeGoal ? (
-        // The ask is a different yearly goal (lower or higher), not new rates.
-        <Text className={`mt-1 text-sm ${text}`}>{advice.body}</Text>
-      ) : (
-        /* Every month left in the year, as Apply would set it. */
-        <View className="mt-1">
-          {advice.months.map((m) => (
-            <Text key={m.month} className={`text-sm ${text}`}>
-              {m.label}: {m.currentPercent}% → {m.suggestedPercent}%
-            </Text>
-          ))}
-        </View>
-      )}
+      <View className="mt-1">
+        {view.lines.map((l) => (
+          <Text key={l} className={`text-sm ${text}`}>
+            {l}
+          </Text>
+        ))}
+      </View>
       {/* Small, left-aligned: the same size as Mark All as Read / Clear all. */}
       <Pressable
-        onPress={() => {
-          store.applySavingsAdvice();
-          showToast({
-            message: changeGoal
-              ? `Goal changed to ${advice.suggestedGoalPercent}% for ${advice.key.slice(0, 4)}.`
-              : `Savings plan applied - ${advice.suggestedPercent}% for the rest of the year.`,
-          });
-        }}
+        onPress={view.apply}
         accessibilityRole="button"
         className="mt-3 self-start rounded-full bg-brand px-2.5 py-1 active:opacity-80"
       >
-        <Text className="text-sm font-medium text-white">
-          {changeGoal ? `Change Goal to ${advice.suggestedGoalPercent}%` : 'Apply Now'}
-        </Text>
+        <Text className="text-sm font-medium text-white">{view.buttonLabel}</Text>
       </Pressable>
     </View>
   );
@@ -212,6 +222,7 @@ export default function Notifications() {
   const inv = useInvestments();
   const { nativeBack } = useLayout();
   const { invites } = useSharing();
+  const adviceView = useAdvice();
   const hasAny = store.notifications.length > 0 || store.savingsAdvice !== null;
 
   // Opening Notifications counts as seeing the savings plan: the toast and its
@@ -226,6 +237,14 @@ export default function Notifications() {
 
   // Invites, room alerts and the savings plan keep their buttons: plain rows
   // at the top of the same card.
+  const clearAdvice = {
+    label: 'Clear',
+    sf: 'trash',
+    md: 'delete',
+    color: colors.negative,
+    destructive: true,
+    onPress: store.clearSavingsAdvice,
+  } as const;
   const extra: SwipeListExtra[] = [
     ...invites.map((i) => ({
       key: `invite-${i.id}`,
@@ -237,25 +256,35 @@ export default function Notifications() {
       node: <InvestmentAlertCard alert={a} />,
       background: a.level === 'over' ? BG.red : BG.amber,
     })),
-    ...(store.savingsAdvice
+    // Android draws the advice as a native row (below), so it swipes.
+    ...(store.savingsAdvice && Platform.OS === 'ios'
       ? [
           {
             key: 'advice',
             node: <SavingsAdviceCard />,
             background: adviceBackground(store.savingsAdvice.tone),
-            trailing: {
-              label: 'Clear',
-              sf: 'trash',
-              md: 'delete',
-              color: colors.negative,
-              destructive: true,
-              onPress: store.clearSavingsAdvice,
-            } as const,
+            trailing: clearAdvice,
           },
         ]
       : []),
   ];
-  const rows = notificationRows(store);
+  const adviceRow: SwipeListRow[] =
+    adviceView && Platform.OS !== 'ios'
+      ? [
+          {
+            id: 'savings-advice',
+            title: adviceView.advice.title,
+            lines: adviceView.lines,
+            tone: {
+              background: adviceBackground(adviceView.advice.tone),
+              text: adviceText(adviceView.advice.tone),
+            },
+            button: { label: adviceView.buttonLabel, onPress: adviceView.apply },
+            trailing: clearAdvice,
+          },
+        ]
+      : [];
+  const rows = [...adviceRow, ...notificationRows(store)];
   const empty = rows.length === 0 && extra.length === 0;
 
   const header = (

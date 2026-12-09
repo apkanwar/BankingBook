@@ -11,6 +11,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,8 @@ import androidx.compose.material.icons.filled.Done
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -80,6 +83,11 @@ data class SwipeRow(
   /** The list is in select mode: checkboxes, no swipes, taps toggle. */
   val selecting: Boolean,
   val selected: Boolean,
+  /** A coloured row (the savings advice): its background and text colours. */
+  val background: Color?,
+  val textColor: Color?,
+  /** A button under the lines (e.g. "Change Goal to 29%"). */
+  val buttonLabel: String?,
   val leading: SwipeAction?,
   val trailing: SwipeAction?,
 )
@@ -112,6 +120,9 @@ private fun parseRows(json: String): List<SwipeRow> {
       dotColor = parseColor(o.str("dotColor")),
       selecting = o.optBoolean("selecting"),
       selected = o.optBoolean("selected"),
+      background = parseColor(o.str("background")),
+      textColor = parseColor(o.str("textColor")),
+      buttonLabel = o.str("buttonLabel"),
       leading = parseAction(o.optJSONObject("leading")),
       trailing = parseAction(o.optJSONObject("trailing")),
     )
@@ -169,7 +180,7 @@ private fun ActionBackground(action: SwipeAction?, alignEnd: Boolean) {
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun RowContent(row: SwipeRow, onPress: () -> Unit, onLongPress: () -> Unit) {
+private fun RowContent(row: SwipeRow, onPress: () -> Unit, onLongPress: () -> Unit, onButton: () -> Unit) {
   val highlighted = row.unread || (row.selecting && row.selected)
   ListItem(
     modifier = if (row.tappable || row.selecting) {
@@ -177,7 +188,9 @@ private fun RowContent(row: SwipeRow, onPress: () -> Unit, onLongPress: () -> Un
     } else {
       Modifier
     },
-    colors = ListItemDefaults.colors(containerColor = if (highlighted) Color(0xFFF0F6FF) else Color.White),
+    colors = ListItemDefaults.colors(
+      containerColor = row.background ?: if (highlighted) Color(0xFFF0F6FF) else Color.White,
+    ),
     leadingContent = when {
       // Taps on the row toggle it, so the box itself doesn't take clicks.
       row.selecting -> ({ Checkbox(checked = row.selected, onCheckedChange = null) })
@@ -187,11 +200,27 @@ private fun RowContent(row: SwipeRow, onPress: () -> Unit, onLongPress: () -> Un
       else -> null
     },
     headlineContent = {
-      Text(row.title, color = Ink, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+      Text(
+        row.title,
+        color = row.textColor ?: Ink,
+        fontWeight = if (row.textColor != null) FontWeight.SemiBold else FontWeight.Medium,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+      )
     },
-    supportingContent = if (row.lines.isEmpty()) null else ({
+    supportingContent = if (row.lines.isEmpty() && row.buttonLabel == null) null else ({
       Column {
-        row.lines.forEach { Text(it, color = Muted, fontSize = 14.sp) }
+        row.lines.forEach { Text(it, color = row.textColor ?: Muted, fontSize = 14.sp) }
+        row.buttonLabel?.let { label ->
+          Button(
+            onClick = onButton,
+            colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = Color.White),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+            modifier = Modifier.padding(top = 10.dp),
+          ) {
+            Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+          }
+        }
       }
     }),
     trailingContent = when {
@@ -210,6 +239,7 @@ class SwipeListModule : Module() {
       val onRowPress by Event<Map<String, String>>()
       val onRowAction by Event<Map<String, String>>()
       val onRowLongPress by Event<Map<String, String>>()
+      val onRowButton by Event<Map<String, String>>()
 
       Content { props ->
         val rows = remember(props.rowsJson) { parseRows(props.rowsJson) }
@@ -241,6 +271,7 @@ class SwipeListModule : Module() {
                   row,
                   onPress = { onRowPress(mapOf("id" to row.id)) },
                   onLongPress = { onRowLongPress(mapOf("id" to row.id)) },
+                  onButton = { onRowButton(mapOf("id" to row.id)) },
                 )
               }
               if (index < rows.lastIndex) HorizontalDivider(color = Divider)

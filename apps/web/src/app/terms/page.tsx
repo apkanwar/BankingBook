@@ -16,7 +16,7 @@ export const metadata: Metadata = pageMetadata({
 // before paid plans launch (add pricing, billing, renewal, refunds, taxes).
 export default function Terms() {
   return (
-    <LegalPage title="BankingBook Terms of Service" updated="Nov 26, 2026">
+    <LegalPage title="BankingBook Terms of Service" updated="Dec 9, 2026">
       <p>
         These terms are an agreement between you and RezPoint Inc.
         (&quot;we&quot;, &quot;us&quot;) for your use of BankingBook on the web,
@@ -70,10 +70,31 @@ export default function Terms() {
         </p>
       </LegalSection>
 
+      <LegalSection title="Sharing Your Banking Book">
+        <p>
+          You can invite other people to view parts of your banking book. You
+          decide what they can see, and you can change it or remove them at
+          any time. You are responsible for who you invite: only invite people
+          you know who expect to hear from you, and only share information
+          you are entitled to share.
+        </p>
+        <p>
+          If someone shares their book with you, you can view only what they
+          chose to share, and only for as long as they keep sharing it. Use it
+          only for the reason it was shared with you and respect their
+          privacy. Shared books are view-only, and we are not responsible for
+          what people do with information shared with them.
+        </p>
+      </LegalSection>
+
       <LegalSection title="Acceptable Use">
         <p>You agree not to:</p>
         <ul className="list-disc space-y-1 pl-6">
           <li>use BankingBook for anything unlawful or fraudulent;</li>
+          <li>
+            send sharing invitations to people who don&apos;t expect them, or
+            use invitations to spam or harass anyone;
+          </li>
           <li>
             try to access another person&apos;s account or data, or get around
             the app&apos;s security or access controls;
