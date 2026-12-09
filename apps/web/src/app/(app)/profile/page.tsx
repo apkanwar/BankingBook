@@ -42,15 +42,12 @@ function NameField() {
       </div>
     );
   }
-  const save = (value: string) => {
-    setName(value);
-    setDraft(null);
-  };
   return (
     <form
       onSubmit={(e) => {
         e.preventDefault();
-        save(draft);
+        setName(draft);
+        setDraft(null);
       }}
       className="flex flex-col items-center gap-2"
     >
@@ -65,32 +62,13 @@ function NameField() {
         aria-label="Your name"
         className={`${inputClass} max-w-xs text-center`}
       />
-      <div className="flex items-center gap-2">
-        <button
-          type="submit"
-          disabled={!draft.trim()}
-          className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
-        >
-          Save
-        </button>
-        <button
-          type="button"
-          onClick={() => setDraft(null)}
-          className="rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-brand-100"
-        >
-          Cancel
-        </button>
-        {user.name !== user.accountName && (
-          <button
-            type="button"
-            onClick={() => save("")}
-            className="rounded-full px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-100"
-          >
-            Use {user.accountName}
-          </button>
-        )}
-      </div>
-      <p className="text-xs text-gray-400">This is the name people you share with see.</p>
+      <button
+        type="submit"
+        disabled={!draft.trim()}
+        className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
+      >
+        Save
+      </button>
     </form>
   );
 }
