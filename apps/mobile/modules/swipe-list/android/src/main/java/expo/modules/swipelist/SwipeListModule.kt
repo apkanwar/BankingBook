@@ -1,5 +1,7 @@
 package expo.modules.swipelist
 
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
@@ -195,6 +197,7 @@ class SwipeListModule : Module() {
           rows.forEachIndexed { index, row ->
             key(row.id) {
               val state = rememberSwipeToDismissBoxState()
+              val scope = rememberCoroutineScope()
               SwipeToDismissBox(
                 state = state,
                 enableDismissFromStartToEnd = row.leading != null,
@@ -204,7 +207,7 @@ class SwipeListModule : Module() {
                 onDismiss = { value ->
                   val edge = if (value == SwipeToDismissBoxValue.StartToEnd) "leading" else "trailing"
                   if (value != SwipeToDismissBoxValue.Settled) onRowAction(mapOf("id" to row.id, "edge" to edge))
-                  state.reset()
+                  scope.launch { state.reset() }
                 },
                 backgroundContent = {
                   when (state.dismissDirection) {
