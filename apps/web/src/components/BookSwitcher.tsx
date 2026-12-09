@@ -2,12 +2,10 @@
 
 import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { Check, Eye } from "lucide-react";
-import { firstVisibleTab, toAvatarPreset } from "@bankingbook/core";
+import { toAvatarPreset } from "@bankingbook/core";
 import { useStore } from "@/lib/store";
 import { useSharing } from "@/lib/sharing";
-import { TAB_HREF } from "./BookScope";
 
 /** A round preset profile picture. */
 export function AvatarImage({
@@ -35,24 +33,20 @@ export function AvatarImage({
 export function BookList({ onPicked }: { onPicked?: () => void }) {
   const { user } = useStore();
   const sharing = useSharing();
-  const router = useRouter();
   const activeId = sharing.activeBook?.ownerId ?? null;
 
+  // Stays on the current page: TabGuard moves on only if the book hides it.
   const pick = (ownerId: string | null) => {
     onPicked?.();
-    if (ownerId === activeId) return;
-    sharing.switchBook(ownerId);
-    const book = sharing.books.find((b) => b.ownerId === ownerId);
-    router.push(TAB_HREF[book ? firstVisibleTab(book.tabs) : "dashboard"]);
+    if (ownerId !== activeId) sharing.switchBook(ownerId);
   };
 
   const rows = [
-    { ownerId: null, name: "My Book", avatar: user?.avatar ?? null, sub: user?.name ?? "" },
+    { ownerId: null as string | null, name: "My Book", avatar: user?.avatar ?? null },
     ...sharing.books.map((b) => ({
       ownerId: b.ownerId as string | null,
-      name: `${b.name}'s Book`,
+      name: b.name,
       avatar: b.avatar,
-      sub: "View only",
     })),
   ];
 
@@ -69,9 +63,8 @@ export function BookList({ onPicked }: { onPicked?: () => void }) {
             className="flex w-full items-center gap-3 px-3 py-2 text-left hover:bg-gray-50"
           >
             <AvatarImage avatar={r.avatar} size={28} />
-            <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-medium text-gray-800">{r.name}</span>
-              {r.sub && <span className="block truncate text-xs text-gray-500">{r.sub}</span>}
+            <span className="flex-1 whitespace-nowrap text-sm font-medium text-gray-800">
+              {r.name}
             </span>
             {active && <Check className="h-4 w-4 text-brand-600" />}
           </button>
@@ -92,7 +85,6 @@ export function BookList({ onPicked }: { onPicked?: () => void }) {
 /** Shown above every page while someone else's book is open. */
 export function SharedBookBanner() {
   const sharing = useSharing();
-  const router = useRouter();
   const book = sharing.activeBook;
   if (!book) return null;
   return (
@@ -102,10 +94,7 @@ export function SharedBookBanner() {
         Viewing <strong>{book.name}&apos;s</strong> book · View only
       </span>
       <button
-        onClick={() => {
-          sharing.switchBook(null);
-          router.push("/dashboard");
-        }}
+        onClick={() => sharing.switchBook(null)}
         className="ml-1 shrink-0 rounded-full border border-brand-200 bg-white px-3 py-0.5 text-xs font-semibold text-brand-700 hover:bg-brand-100"
       >
         Back to Mine

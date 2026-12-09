@@ -12,9 +12,12 @@ import AsyncStorage from "@react-native-async-storage/async-storage";
 import * as Crypto from "expo-crypto";
 import {
   inviteError,
+  scopeError,
   splitEmails,
   toBookTabs,
+  toShareTabs,
   type InviteResult,
+  type ShareScope,
   type BookInvite,
   type BookMember,
   type BookTab,
@@ -27,7 +30,7 @@ import {
   inviteToBook,
   leaveBook,
   pDeleteShare,
-  pUpdateShareTabs,
+  pUpdateShareScope,
   respondToInvite,
 } from "./supabase/db";
 import { useStore } from "./store";
@@ -53,8 +56,9 @@ export interface Sharing {
   switchBook: (ownerId: string | null) => void;
   /** Returns an error message, or null once sent. */
   /** Invite every address in `input` (comma- or space-separated). */
-  invite: (input: string, tabs: BookTab[]) => Promise<InviteResult>;
-  updateMemberTabs: (id: string, tabs: BookTab[]) => void;
+  invite: (input: string, scope: ShareScope) => Promise<InviteResult>;
+  /** Change what someone can see (ignored if it would share nothing). */
+  updateMemberScope: (id: string, scope: ShareScope) => void;
   removeMember: (id: string) => void;
   /** Accept (then open the book) or decline an invite. */
   respond: (invite: BookInvite, accept: boolean) => Promise<void>;
@@ -122,6 +126,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
         email: m.invitee_email,
         status: m.status,
         tabs: toBookTabs(m.tabs),
+        planIds: m.plan_ids,
         name: m.name,
         avatar: m.avatar,
       })),
@@ -184,24 +189,28 @@ export function SharingProvider({ children }: { children: ReactNode }) {
       readOnly: activeBook != null,
       canSee: (tab) => !activeBook || activeBook.tabs.includes(tab),
       switchBook,
-      invite: async (input, tabs) => {
+      invite: async (input, scope) => {
         const whole = (error: string): InviteResult => ({ sent: [], failed: [{ email: "", error }] });
         if (!me) return whole("You're signed out.");
         const emails = splitEmails(input);
         if (emails.length === 0) return whole("Enter an email address.");
-        if (toBookTabs(tabs).length === 0) return whole("Pick at least one tab to share.");
+        const tabs = toShareTabs(scope.tabs);
+        const planIds = tabs.includes("plans") ? scope.planIds : null;
+        const bad = scopeError({ tabs, planIds });
+        if (bad) return whole(bad);
         const existing = members.map((m) => m.email);
         const result: InviteResult = { sent: [], failed: [] };
         const created: string[] = [];
         for (const email of emails) {
           const id = uid();
           const error =
-            inviteError(email, tabs, { ownEmail: me.email, existing }) ??
+            inviteError(email, { tabs, planIds }, { ownEmail: me.email, existing }) ??
             (await inviteToBook(supabase, {
               id,
               owner_id: me.id,
               invitee_email: email,
-              tabs: toBookTabs(tabs),
+              tabs,
+              plan_ids: planIds,
             }));
           if (error) result.failed.push({ email, error });
           else {
@@ -214,11 +223,12 @@ export function SharingProvider({ children }: { children: ReactNode }) {
         if (result.sent.length) await refresh();
         return result;
       },
-      updateMemberTabs: (id, tabs) => {
-        const next = toBookTabs(tabs);
-        if (!next.length) return;
-        setMembers((list) => list.map((m) => (m.id === id ? { ...m, tabs: next } : m)));
-        pUpdateShareTabs(supabase, id, next);
+      updateMemberScope: (id, scope) => {
+        const tabs = toShareTabs(scope.tabs);
+        const planIds = tabs.includes("plans") ? scope.planIds : null;
+        if (scopeError({ tabs, planIds })) return;
+        setMembers((list) => list.map((m) => (m.id === id ? { ...m, tabs, planIds } : m)));
+        pUpdateShareScope(supabase, id, tabs, planIds);
       },
       removeMember: (id) => {
         setMembers((list) => list.filter((m) => m.id !== id));

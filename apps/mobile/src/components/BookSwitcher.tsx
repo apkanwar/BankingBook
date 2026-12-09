@@ -16,12 +16,11 @@ export function BookList({ onPicked, from }: { onPicked?: () => void; from?: str
   const openBook = useOpenBook();
   const activeId = sharing.activeBook?.ownerId ?? null;
   const rows = [
-    { ownerId: null as string | null, name: 'My Book', avatar: user?.avatar ?? null, sub: user?.name ?? '' },
+    { ownerId: null as string | null, name: 'My Book', avatar: user?.avatar ?? null },
     ...sharing.books.map((b) => ({
       ownerId: b.ownerId as string | null,
-      name: `${b.name}'s Book`,
+      name: b.name,
       avatar: b.avatar,
-      sub: 'View only',
     })),
   ];
   return (
@@ -40,16 +39,7 @@ export function BookList({ onPicked, from }: { onPicked?: () => void; from?: str
             className={`flex-row items-center gap-3 rounded-2xl px-3 py-3 active:opacity-70 ${active ? 'bg-brand-50' : ''}`}
           >
             <Avatar name={r.avatar ?? ''} size={36} />
-            <View className="flex-1">
-              <Text className="text-base font-medium text-gray-900" numberOfLines={1}>
-                {r.name}
-              </Text>
-              {r.sub ? (
-                <Text className="text-xs text-gray-500" numberOfLines={1}>
-                  {r.sub}
-                </Text>
-              ) : null}
-            </View>
+            <Text className="flex-1 text-base font-medium text-gray-900">{r.name}</Text>
             {active ? <Ionicons name="checkmark" size={20} color={colors.brand.DEFAULT} /> : null}
           </Pressable>
         );

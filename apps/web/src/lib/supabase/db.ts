@@ -124,6 +124,8 @@ export interface DbProfile {
   /** Savings goal % per year ("2026" → 35). */
   yearly_savings_goals: Record<string, number>;
   avatar: string;
+  /** The name they picked (migration 0011); null uses the account's name. */
+  display_name?: string | null;
   /** YYYY-MM-DD or null (migration 0005). */
   birthday?: string | null;
   merchant_rules: DbMerchantRule[];
@@ -535,6 +537,7 @@ export function pUpdateProfile(
     quick_actions?: DbQuickAction[];
     lookup_presets?: LookupPreset[];
     avatar?: string;
+    display_name?: string | null;
     birthday?: string | null;
     notification_settings?: DbNotificationSettings;
     yearly_savings_goals?: Record<string, number>;
@@ -554,6 +557,10 @@ export function pMarkNotificationsRead(s: Db, userId: string) {
 }
 
 /** Deletes all of the user's notifications (keeps the table lean). */
+export function pDeleteNotification(s: Db, id: string) {
+  void s.from("notifications").delete().eq("id", id).then(log("notifications.delete"));
+}
+
 export function pClearNotifications(s: Db, userId: string) {
   void s
     .from("notifications")
@@ -705,6 +712,7 @@ export interface DbBookMember {
   invitee_email: string;
   status: "pending" | "accepted" | "declined";
   tabs: string[];
+  plan_ids: string[] | null;
   created_at: string;
   name: string | null;
   avatar: string | null;
@@ -743,7 +751,13 @@ export async function fetchSharing(s: Db): Promise<SharingData | null> {
 /** Awaited (unlike the p* writes) so the form can show why an invite failed. */
 export async function inviteToBook(
   s: Db,
-  row: { id: string; owner_id: string; invitee_email: string; tabs: string[] },
+  row: {
+    id: string;
+    owner_id: string;
+    invitee_email: string;
+    tabs: string[];
+    plan_ids: string[] | null;
+  },
 ): Promise<string | null> {
   const { error } = await s.from("book_shares").insert(row);
   if (!error) return null;
@@ -764,8 +778,12 @@ export function emailInvites(s: Db, shareIds: string[]) {
     });
 }
 
-export function pUpdateShareTabs(s: Db, id: string, tabs: string[]) {
-  void s.from("book_shares").update({ tabs }).eq("id", id).then(log("sharing.tabs"));
+export function pUpdateShareScope(s: Db, id: string, tabs: string[], planIds: string[] | null) {
+  void s
+    .from("book_shares")
+    .update({ tabs, plan_ids: planIds })
+    .eq("id", id)
+    .then(log("sharing.scope"));
 }
 
 /** Owner removes someone, or a guest leaves (RLS allows both to delete). */

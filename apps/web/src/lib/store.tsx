@@ -55,6 +55,7 @@ import {
   pUpdatePlanDates,
   pUpdatePlanItem,
   pClearNotifications,
+  pDeleteNotification,
   pMarkNotificationsRead,
   pMonthOverride,
   pNewSeries,
@@ -173,7 +174,10 @@ export interface AppNotification {
 
 /** The signed-in user's identity (from Supabase auth + Google metadata). */
 export interface AppUser {
+  /** What others see: the name they picked, else the account's. */
   name: string;
+  /** The account's own name (Google/Apple), for "use my account name". */
+  accountName: string;
   email: string;
   avatar: string; // preset name (see AVATAR_PRESETS)
   memberSince: string; // ISO timestamp
@@ -299,6 +303,8 @@ export interface Store {
   /** Viewing someone else's book: every change below is ignored. */
   readOnly: boolean;
   setAvatar: (avatar: string) => void;
+  /** Change the name others see; blank goes back to the account's name. */
+  setName: (name: string) => void;
   /** Save the profile birthday (YYYY-MM-DD, or null to clear). */
   setBirthday: (birthday: string | null) => void;
   availableYears: number[];
@@ -421,6 +427,8 @@ export interface Store {
 
   markAllRead: () => void;
   clearAll: () => void;
+  /** Delete one stored notification. */
+  deleteNotification: (id: string) => void;
   unreadCount: number;
 
   notificationSettings: NotificationSettings;
@@ -541,7 +549,8 @@ export function BudgetProvider({
       }
       userId.current = raw.userId;
       setUser({
-        name: raw.identity.name,
+        name: raw.profile?.display_name?.trim() || raw.identity.name,
+        accountName: raw.identity.name,
         email: raw.identity.email,
         avatar: toAvatarPreset(raw.profile?.avatar),
         memberSince: raw.identity.createdAt,
@@ -1259,6 +1268,11 @@ export function BudgetProvider({
         setUser((u) => (u ? { ...u, avatar } : u));
         if (uoid) pUpdateProfile(supabase, uoid, { avatar });
       },
+      setName: (raw) => {
+        const name = raw.trim().slice(0, 50);
+        setUser((u) => (u ? { ...u, name: name || u.accountName } : u));
+        if (uoid) pUpdateProfile(supabase, uoid, { display_name: name || null });
+      },
       setBirthday: (birthday) => {
         setUser((u) => (u ? { ...u, birthday } : u));
         if (!readOnly) setBookBirthday(birthday);
@@ -1900,6 +1914,10 @@ export function BudgetProvider({
       markAllRead: () => {
         setNotifications((p) => p.map((n) => ({ ...n, read: true })));
         if (uoid) pMarkNotificationsRead(supabase, uoid);
+      },
+      deleteNotification: (id) => {
+        setNotifications((p) => p.filter((n) => n.id !== id));
+        pDeleteNotification(supabase, id);
       },
       clearAll: () => {
         setNotifications([]);

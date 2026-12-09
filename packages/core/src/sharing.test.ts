@@ -6,9 +6,11 @@ import {
   firstVisibleTab,
   inviteError,
   normalizeEmail,
+  scopeError,
   splitEmails,
   tabForPath,
   toBookTabs,
+  toShareTabs,
 } from "./sharing";
 
 test("toBookTabs keeps known tabs in display order", () => {
@@ -36,18 +38,33 @@ test("splitEmails takes commas, semicolons, spaces and new lines", () => {
 });
 
 test("inviteError validates the form", () => {
-  assert.equal(inviteError("", ["income"]), "Enter an email address.");
-  assert.equal(inviteError("sam", ["income"]), "That doesn't look like an email address.");
+  const plans = { tabs: ["plans" as const], planIds: null };
+  assert.equal(inviteError("", plans), "Enter an email address.");
+  assert.equal(inviteError("sam", plans), "That doesn't look like an email address.");
   assert.equal(
-    inviteError("me@x.com", ["income"], { ownEmail: "ME@x.com" }),
+    inviteError("me@x.com", plans, { ownEmail: "ME@x.com" }),
     "You can't invite yourself.",
   );
   assert.equal(
-    inviteError("sam@x.com", ["income"], { existing: ["Sam@x.com"] }),
+    inviteError("sam@x.com", plans, { existing: ["Sam@x.com"] }),
     "You've already invited them.",
   );
-  assert.equal(inviteError("sam@x.com", []), "Pick at least one tab to share.");
-  assert.equal(inviteError("sam@x.com", ["expenses"]), null);
+  assert.equal(inviteError("sam@x.com", plans), null);
+});
+
+test("scopeError needs a shareable tab, and a plan when Plans is picked", () => {
+  assert.equal(scopeError({ tabs: [], planIds: null }), "Pick Payment Plans, Investments or both.");
+  assert.equal(
+    scopeError({ tabs: ["income"], planIds: null }),
+    "Pick Payment Plans, Investments or both.",
+  );
+  assert.equal(scopeError({ tabs: ["plans"], planIds: [] }), "Pick at least one plan.");
+  assert.equal(scopeError({ tabs: ["investments"], planIds: [] }), null);
+  assert.equal(scopeError({ tabs: ["plans"], planIds: ["a"] }), null);
+});
+
+test("toShareTabs keeps plans and investments only", () => {
+  assert.deepEqual(toShareTabs(["investments", "income", "plans"]), ["plans", "investments"]);
 });
 
 test("tabForPath maps web and mobile routes", () => {

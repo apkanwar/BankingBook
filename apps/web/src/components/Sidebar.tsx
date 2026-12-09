@@ -77,21 +77,13 @@ export function Sidebar() {
  *  books they can switch between. */
 function ProfileRow({ active }: { active: boolean }) {
   const { user } = useStore();
-  const { activeBook } = useSharing();
   const [open, setOpen] = useState(false);
   return (
     <div className="relative">
       <div className={`${linkClass(active)} !gap-0 !p-0`}>
         <Link href="/profile" className="flex min-w-0 flex-1 items-center gap-3 py-1.5 pl-2 pr-1">
           <AvatarImage avatar={user?.avatar} size={24} />
-          <span className="min-w-0">
-            <span className="block">Profile</span>
-            {activeBook && (
-              <span className="block truncate text-3xs font-normal text-gray-500">
-                Viewing {activeBook.name}&apos;s book
-              </span>
-            )}
-          </span>
+          Profile
         </Link>
         <button
           onClick={() => setOpen((o) => !o)}
@@ -105,7 +97,7 @@ function ProfileRow({ active }: { active: boolean }) {
       {open && (
         <>
           <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} />
-          <div className="absolute inset-x-0 top-full z-20 mt-1 overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
+          <div className="absolute left-0 top-full z-20 mt-1 w-max min-w-full overflow-hidden rounded-lg border border-gray-200 bg-white py-1 shadow-lg">
             <BookList onPicked={() => setOpen(false)} />
           </div>
         </>

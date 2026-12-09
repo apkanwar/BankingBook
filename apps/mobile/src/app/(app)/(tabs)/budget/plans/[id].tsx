@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, Switch, Text, View } from 'react-native';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
@@ -33,6 +33,7 @@ import {
   type PlanPayment,
 } from '@/lib/store';
 import { SharedSection } from '@/components/NotSharedScreen';
+import { useSharing } from '@/lib/sharing';
 
 /** Hidden when the open shared book doesn't include it. */
 export default function PlanDetail() {
@@ -52,6 +53,14 @@ function PlanDetailScreen() {
   const { nativeBack } = useLayout();
 
   const plan = store.plans.find((p) => p.id === id);
+
+  // Switched to a book without this plan: show that book's plans instead.
+  const bookId = useSharing().activeBook?.ownerId ?? null;
+  const [openedIn] = useState(bookId);
+  const switchedAway = bookId !== openedIn && !store.loading && !plan;
+  useEffect(() => {
+    if (switchedAway) router.replace('/budget/plans');
+  }, [switchedAway, router]);
 
   const [startD, setStartD] = useState(plan?.startDate ?? '');
   const [endD, setEndD] = useState(plan?.endDate ?? '');

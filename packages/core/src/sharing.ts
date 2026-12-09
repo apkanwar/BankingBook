@@ -1,8 +1,8 @@
 /**
- * Shared banking books: an owner invites people by email to view their book,
- * choosing which tabs each person sees. The database enforces it
- * (supabase/migrations/0008_shared_books.sql); these helpers keep the apps'
- * navigation and invite form in step with it.
+ * Shared banking books: an owner invites people by email to view parts of
+ * their book: Payment Plans (all, or chosen ones) and/or Investments. The
+ * database enforces it (supabase/migrations/0008_shared_books.sql, 0011);
+ * these helpers keep the apps' navigation and invite form in step with it.
  */
 
 export const BOOK_TABS = [
@@ -17,6 +17,16 @@ export const BOOK_TABS = [
 export type BookTab = (typeof BOOK_TABS)[number]["id"];
 
 export const ALL_BOOK_TABS: BookTab[] = BOOK_TABS.map((t) => t.id);
+
+/** The tabs an owner can share. Guests see nothing else of the book. */
+export const SHAREABLE_TABS: BookTab[] = ["plans", "investments"];
+
+/** What one invite shares. `planIds` null means every plan, including ones
+ *  made later; it only matters when `tabs` has "plans". */
+export interface ShareScope {
+  tabs: BookTab[];
+  planIds: string[] | null;
+}
 
 export type ShareStatus = "pending" | "accepted" | "declined";
 
@@ -44,6 +54,8 @@ export interface BookMember {
   email: string;
   status: ShareStatus;
   tabs: BookTab[];
+  /** The plans they can see (null: all of them). */
+  planIds: string[] | null;
   /** Set once they have an account. */
   name: string | null;
   avatar: string | null;
@@ -51,6 +63,11 @@ export interface BookMember {
 
 export function isBookTab(value: unknown): value is BookTab {
   return ALL_BOOK_TABS.includes(value as BookTab);
+}
+
+/** Shareable tabs only, in display order, without repeats. */
+export function toShareTabs(value: unknown): BookTab[] {
+  return toBookTabs(value).filter((t) => SHAREABLE_TABS.includes(t));
 }
 
 /** Known tabs only, in display order, without repeats. */
@@ -91,7 +108,7 @@ export type InviteResult = {
 /** Why an invite can't be sent yet, or null when it's good to go. */
 export function inviteError(
   email: string,
-  tabs: BookTab[],
+  scope: ShareScope,
   opts: { ownEmail?: string; existing?: string[] } = {},
 ): string | null {
   const e = normalizeEmail(email);
@@ -99,7 +116,14 @@ export function inviteError(
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return "That doesn't look like an email address.";
   if (opts.ownEmail && e === normalizeEmail(opts.ownEmail)) return "You can't invite yourself.";
   if (opts.existing?.some((x) => normalizeEmail(x) === e)) return "You've already invited them.";
-  if (toBookTabs(tabs).length === 0) return "Pick at least one tab to share.";
+  return scopeError(scope);
+}
+
+/** Why a share's selection isn't valid, or null. */
+export function scopeError(scope: ShareScope): string | null {
+  const tabs = toShareTabs(scope.tabs);
+  if (tabs.length === 0) return "Pick Payment Plans, Investments or both.";
+  if (tabs.includes("plans") && scope.planIds?.length === 0) return "Pick at least one plan.";
   return null;
 }
 

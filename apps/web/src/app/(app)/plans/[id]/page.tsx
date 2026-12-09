@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { ArrowLeft, Pencil } from "lucide-react";
 import { planTotals, round2 } from "@bankingbook/core";
 import { formatCAD } from "@bankingbook/ui";
@@ -21,6 +21,12 @@ export default function PlanDetail() {
   const [editExpense, setEditExpense] = useState<ExpenseRow | null>(null);
 
   const plan = store.plans.find((p) => p.id === params.id);
+  const router = useRouter();
+  // Not in this book (switched books, or it was deleted): back to the list.
+  const missing = !store.loading && !plan;
+  useEffect(() => {
+    if (missing) router.replace("/plans");
+  }, [missing, router]);
 
   if (store.loading) {
     return <p className="py-10 text-center text-sm text-gray-400">Loading…</p>;

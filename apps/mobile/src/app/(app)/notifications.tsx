@@ -5,7 +5,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { describeTabs, firstVisibleTab, type BookInvite } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
 
-import { Card, EmptyText, Screen, confirmDelete } from '@/components/ui';
+import { EmptyText, Screen, confirmDelete } from '@/components/ui';
 import { useToast } from '@/components/Toast';
 import { NotificationTitle } from '@/components/NotificationTitle';
 import { GlassCloseButton } from '@/components/glass';
@@ -33,7 +33,7 @@ function InviteCard({ invite }: { invite: BookInvite }) {
   const { showToast } = useToast();
   const [busy, setBusy] = useState(false);
   return (
-    <View className="rounded-2xl border border-brand-200 bg-brand-50 p-4">
+    <View className="border-b border-brand-100 bg-brand-50 px-4 py-4">
       <View className="flex-row items-center gap-2">
         <Avatar name={invite.avatar ?? ''} size={28} />
         <Text className="flex-1 text-sm font-semibold text-brand-800">
@@ -86,7 +86,7 @@ function InvestmentAlertCards() {
         return (
           <View
             key={a.kind}
-            className={`rounded-2xl border p-4 ${over ? 'border-red-200 bg-red-50' : 'border-amber-200 bg-amber-50'}`}
+            className={`border-b px-4 py-4 ${over ? 'border-red-100 bg-red-50' : 'border-amber-100 bg-amber-50'}`}
           >
             <View className="flex-row items-center gap-2">
               <Ionicons name="warning-outline" size={16} color={over ? colors.spent : '#B45309'} />
@@ -133,7 +133,7 @@ function SavingsAdviceCard() {
   const text = ahead ? 'text-emerald-800' : warn ? 'text-amber-800' : 'text-brand-800';
   const icon = ahead ? colors.positiveStrong : warn ? '#d97706' : colors.brand.DEFAULT;
   return (
-    <View className={`rounded-2xl border p-4 ${box}`}>
+    <View className={`border-b px-4 py-4 ${box}`}>
       <View className="flex-row items-center gap-2">
         <Ionicons name="wallet-outline" size={16} color={icon} />
         <Text className={`flex-1 text-sm font-semibold ${text}`}>
@@ -231,30 +231,44 @@ export default function Notifications() {
         </Pressable>
       </View>
 
-      <InviteCards />
-      <InvestmentAlertCards />
-      <SavingsAdviceCard />
+      {/* One list, edge to edge: invites, room alerts, the savings plan, then
+          stored notifications. Each kind keeps its tint. */}
+      <View className="-mx-4 border-t border-gray-100">
+        <InviteCards />
+        <InvestmentAlertCards />
+        <SavingsAdviceCard />
 
-      {!hasAny && !store.savingsAdvice && invites.length === 0 ? (
-        <Card>
-          <EmptyText>You&apos;re all caught up.</EmptyText>
-        </Card>
-      ) : (
-        store.notifications.map((n) => (
-          <View key={n.id}>
-            <Card>
-              <View className="flex-row items-center gap-2">
-                {!n.read ? <View className="h-2 w-2 rounded-full bg-blue-500" /> : null}
-                <Text className="flex-1 text-sm font-medium text-gray-900">
+        {!hasAny && !store.savingsAdvice && invites.length === 0 ? (
+          <View className="px-4 py-4">
+            <EmptyText>You&apos;re all caught up.</EmptyText>
+          </View>
+        ) : (
+          store.notifications.map((n) => (
+            <View
+              key={n.id}
+              className={`flex-row gap-2 border-b border-gray-100 py-4 pl-4 pr-2 ${n.read ? 'bg-white' : 'bg-brand-50/50'}`}
+            >
+              {!n.read ? <View className="mt-1.5 h-2 w-2 rounded-full bg-blue-500" /> : null}
+              <View className="flex-1">
+                <Text className="text-sm font-medium text-gray-900">
                   <NotificationTitle title={n.title} />
                 </Text>
-                <Text className="text-xs text-gray-400">{n.date.slice(5)}</Text>
+                {n.body ? <Text className="mt-0.5 text-sm text-gray-500">{n.body}</Text> : null}
+                <Text className="mt-1 text-xs text-gray-400">{n.date}</Text>
               </View>
-              {n.body ? <Text className="mt-0.5 text-sm text-gray-500">{n.body}</Text> : null}
-            </Card>
-          </View>
-        ))
-      )}
+              <Pressable
+                onPress={() => store.deleteNotification(n.id)}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Clear notification"
+                className="h-8 w-8 items-center justify-center rounded-full active:bg-gray-100"
+              >
+                <Ionicons name="close" size={18} color={colors.gray[400]} />
+              </Pressable>
+            </View>
+          ))
+        )}
+      </View>
     </Screen>
   );
 }

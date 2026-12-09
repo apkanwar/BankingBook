@@ -100,12 +100,15 @@ export default function InvestmentsPage() {
           Right half: Accounts. Below lg everything stacks in that order. */}
       <div className="grid items-start gap-6 lg:grid-cols-2">
         <div className="space-y-6">
-          <UnusedMoneyCard
-            year={store.year}
-            fullYear={fullYear}
-            onMove={() => setModal({ kind: "contribution" })}
-            onAdjust={() => setModal({ kind: "unused" })}
-          />
+          {/* Chequing comes from income and expenses, which guests don't see. */}
+          {!store.readOnly && (
+            <UnusedMoneyCard
+              year={store.year}
+              fullYear={fullYear}
+              onMove={() => setModal({ kind: "contribution" })}
+              onAdjust={() => setModal({ kind: "unused" })}
+            />
+          )}
           <RoomCard year={store.year} fullYear={fullYear} />
           <RecurringCard
             year={store.year}

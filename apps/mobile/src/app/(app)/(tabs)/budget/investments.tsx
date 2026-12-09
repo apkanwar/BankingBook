@@ -126,12 +126,15 @@ function InvestmentsScreen() {
           the right. Compact screens stack in that order. */}
       <Columns>
         <Column>
-          <UnusedMoneyCard
-            year={store.year}
-            fullYear={fullYear}
-            onMove={() => setSheet({ kind: 'contribution' })}
-            onAdjust={() => setSheet({ kind: 'unused' })}
-          />
+          {/* Chequing comes from income and expenses, which guests don't see. */}
+          {!store.readOnly ? (
+            <UnusedMoneyCard
+              year={store.year}
+              fullYear={fullYear}
+              onMove={() => setSheet({ kind: 'contribution' })}
+              onAdjust={() => setSheet({ kind: 'unused' })}
+            />
+          ) : null}
           <RoomCard year={store.year} fullYear={fullYear} />
           <RecurringCard
             year={store.year}

@@ -2,14 +2,15 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import {
-  ALL_BOOK_TABS,
-  BOOK_TABS,
+  SHAREABLE_TABS,
+  bookTabLabel,
+  describeTabs,
   firstVisibleTab,
   type BookMember,
-  type BookTab,
   type InviteResult,
+  type ShareScope,
   type ShareStatus,
 } from "@bankingbook/core";
 import { Card } from "./Card";
@@ -18,6 +19,7 @@ import { useConfirm } from "./Confirm";
 import { AvatarImage, BookList } from "./BookSwitcher";
 import { TAB_HREF } from "./BookScope";
 import { useSharing } from "@/lib/sharing";
+import { useStore } from "@/lib/store";
 
 /** Profile → Sharing: invite people, manage their access, and the books
  *  others have shared with me. */
@@ -44,42 +46,131 @@ export function BookSwitcherCard() {
   );
 }
 
-function TabChecks({
+/** Payment Plans / Investments pills, and which plans when Plans is on. */
+function ScopePicker({
   value,
   onChange,
   idPrefix,
 }: {
-  value: BookTab[];
-  onChange: (tabs: BookTab[]) => void;
+  value: ShareScope;
+  onChange: (scope: ShareScope) => void;
   idPrefix: string;
 }) {
   return (
-    <div className="flex flex-wrap gap-2">
-      {BOOK_TABS.map((t) => {
-        const on = value.includes(t.id);
-        return (
-          <label
-            key={t.id}
-            htmlFor={`${idPrefix}-${t.id}`}
-            className={`flex cursor-pointer items-center gap-1.5 rounded-full border px-3 py-1 text-sm transition-colors ${
-              on
-                ? "border-brand bg-brand-50 text-brand-700"
-                : "border-gray-200 text-gray-600 hover:bg-brand-100"
-            }`}
+    <div className="space-y-3">
+      <div className="flex flex-wrap gap-2">
+        {SHAREABLE_TABS.map((tab) => {
+          const on = value.tabs.includes(tab);
+          return (
+            <label
+              key={tab}
+              htmlFor={`${idPrefix}-${tab}`}
+              className={`cursor-pointer rounded-full border px-3 py-1 text-sm transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-brand-300 ${
+                on
+                  ? "border-brand bg-brand-50 font-medium text-brand-700"
+                  : "border-gray-200 text-gray-600 hover:bg-brand-100"
+              }`}
+            >
+              <input
+                id={`${idPrefix}-${tab}`}
+                type="checkbox"
+                checked={on}
+                onChange={(e) =>
+                  onChange({
+                    ...value,
+                    tabs: e.target.checked
+                      ? [...value.tabs, tab]
+                      : value.tabs.filter((t) => t !== tab),
+                  })
+                }
+                className="sr-only"
+              />
+              {bookTabLabel(tab)}
+            </label>
+          );
+        })}
+      </div>
+      {value.tabs.includes("plans") && (
+        <PlanSelect value={value.planIds} onChange={(planIds) => onChange({ ...value, planIds })} />
+      )}
+    </div>
+  );
+}
+
+/** A dropdown of my plans: "All plans" (null, including future ones) or some. */
+function PlanSelect({
+  value,
+  onChange,
+}: {
+  value: string[] | null;
+  onChange: (planIds: string[] | null) => void;
+}) {
+  const { plans } = useStore();
+  const [open, setOpen] = useState(false);
+  const chosen = value ?? plans.map((p) => p.id);
+  const summary =
+    value === null
+      ? "All plans"
+      : value.length === 0
+        ? "No plans"
+        : value.length === 1
+          ? (plans.find((p) => p.id === value[0])?.name ?? "1 plan")
+          : `${value.length} plans`;
+  const toggle = (id: string) => {
+    const next = chosen.includes(id) ? chosen.filter((x) => x !== id) : [...chosen, id];
+    onChange(next);
+  };
+  return (
+    <div className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((o) => !o)}
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        className={`${inputClass} flex items-center justify-between text-left`}
+      >
+        <span className="truncate">{summary}</span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-gray-400 transition-transform ${open ? "rotate-180" : ""}`} />
+      </button>
+      {open && (
+        <>
+          <div className="fixed inset-0 z-10" onClick={() => setOpen(false)} aria-hidden />
+          <div
+            role="listbox"
+            aria-multiselectable
+            className="absolute left-0 right-0 z-20 mt-1 max-h-64 overflow-auto rounded-xl border border-gray-200 bg-white py-1 shadow-lg"
           >
-            <input
-              id={`${idPrefix}-${t.id}`}
-              type="checkbox"
-              checked={on}
-              onChange={(e) =>
-                onChange(e.target.checked ? [...value, t.id] : value.filter((x) => x !== t.id))
-              }
-              className="accent-brand"
-            />
-            {t.label}
-          </label>
-        );
-      })}
+            <label className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm font-medium hover:bg-gray-50">
+              <input
+                type="checkbox"
+                checked={value === null}
+                onChange={(e) => onChange(e.target.checked ? null : [])}
+                className="accent-brand"
+              />
+              All plans
+              <span className="text-xs font-normal text-gray-400">(including new ones)</span>
+            </label>
+            {plans.length > 0 && <div className="my-1 border-t border-gray-100" />}
+            {plans.map((p) => (
+              <label
+                key={p.id}
+                className="flex cursor-pointer items-center gap-2 px-3 py-2 text-sm hover:bg-gray-50"
+              >
+                <input
+                  type="checkbox"
+                  checked={chosen.includes(p.id)}
+                  onChange={() => toggle(p.id)}
+                  className="accent-brand"
+                />
+                <span className="truncate">{p.name}</span>
+              </label>
+            ))}
+            {plans.length === 0 && (
+              <p className="px-3 py-2 text-sm text-gray-400">You don&apos;t have any plans yet.</p>
+            )}
+          </div>
+        </>
+      )}
     </div>
   );
 }
@@ -87,7 +178,7 @@ function TabChecks({
 function InviteCard() {
   const sharing = useSharing();
   const [email, setEmail] = useState("");
-  const [tabs, setTabs] = useState<BookTab[]>(ALL_BOOK_TABS);
+  const [scope, setScope] = useState<ShareScope>({ tabs: [...SHAREABLE_TABS], planIds: null });
   const [failed, setFailed] = useState<InviteResult["failed"]>([]);
   const [sent, setSent] = useState<string[]>([]);
   const [busy, setBusy] = useState(false);
@@ -105,7 +196,7 @@ function InviteCard() {
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     setBusy(true);
-    const result = await sharing.invite(email, tabs);
+    const result = await sharing.invite(email, scope);
     setBusy(false);
     setSent(result.sent);
     setFailed(result.failed);
@@ -116,9 +207,9 @@ function InviteCard() {
   return (
     <Card title="Share Your Book">
       <p className="mb-4 text-sm text-gray-500">
-        Let a partner, family member or advisor follow your budget. They can look, but
-        not change anything. If they don&apos;t have BankingBook yet, the invite waits
-        for them to sign up with this email.
+        Let a partner, family member or advisor follow your payment plans or investments.
+        They can look, but not change anything. If they don&apos;t have BankingBook yet,
+        the invite waits for them to sign up with this email.
       </p>
       <form onSubmit={submit} className="space-y-4">
         <input
@@ -133,10 +224,8 @@ function InviteCard() {
         />
         <div>
           <div className="mb-2 text-sm font-medium text-gray-700">What they can see</div>
-          <TabChecks value={tabs} onChange={setTabs} idPrefix="invite" />
-          <p className="mt-2 text-xs text-gray-400">
-            Dashboard and Yearly only show data from the other tabs you share.
-          </p>
+          <ScopePicker value={scope} onChange={setScope} idPrefix="invite" />
+          <p className="mt-2 text-xs text-gray-400">They&apos;ll see only what you pick here.</p>
         </div>
         {failed.length > 0 && (
           <ul className="space-y-1 text-sm text-red-600">
@@ -160,6 +249,22 @@ function InviteCard() {
       </form>
     </Card>
   );
+}
+
+/** "2 Payment Plans and Investments" */
+function describeScope(
+  member: Pick<BookMember, "tabs" | "planIds">,
+  plans: { id: string; name: string }[],
+): string {
+  const parts: string[] = [];
+  if (member.tabs.includes("plans")) {
+    if (member.planIds === null) parts.push("All Payment Plans");
+    else if (member.planIds.length === 1)
+      parts.push(plans.find((p) => p.id === member.planIds![0])?.name ?? "1 Payment Plan");
+    else parts.push(`${member.planIds.length} Payment Plans`);
+  }
+  if (member.tabs.includes("investments")) parts.push("Investments");
+  return parts.join(" and ");
 }
 
 const STATUS_STYLE: Record<ShareStatus, string> = {
@@ -186,14 +291,20 @@ function MemberRow({ member }: { member: BookMember }) {
   const sharing = useSharing();
   const confirm = useConfirm();
   const [editing, setEditing] = useState(false);
+  const { plans } = useStore();
   const who = member.name ?? member.email;
+  // Only people with an account have a picture.
+  const hasAccount = member.name != null;
   return (
     <li className="py-3 first:pt-0 last:pb-0">
       <div className="flex items-center gap-3">
-        <AvatarImage avatar={member.avatar} size={32} />
+        {hasAccount && <AvatarImage avatar={member.avatar} size={32} />}
         <div className="min-w-0 flex-1">
           <div className="truncate text-sm font-medium">{who}</div>
-          {member.name && <div className="truncate text-xs text-gray-500">{member.email}</div>}
+          <div className="truncate text-xs text-gray-500">
+            {hasAccount && `${member.email} · `}
+            {describeScope(member, plans)}
+          </div>
         </div>
         <span
           className={`rounded-full px-2 py-0.5 text-xs font-medium capitalize ${STATUS_STYLE[member.status]}`}
@@ -204,7 +315,7 @@ function MemberRow({ member }: { member: BookMember }) {
           onClick={() => setEditing((v) => !v)}
           className="rounded-full px-2 py-1 text-xs font-medium text-brand-700 hover:bg-brand-100"
         >
-          {editing ? "Done" : "Edit Tabs"}
+          {editing ? "Done" : "Edit"}
         </button>
         <button
           onClick={async () => {
@@ -224,17 +335,15 @@ function MemberRow({ member }: { member: BookMember }) {
         </button>
       </div>
       {editing && (
-        <div className="mt-3 pl-11">
-          <TabChecks
-            value={member.tabs}
-            onChange={(tabs) => sharing.updateMemberTabs(member.id, tabs)}
+        <div className={`mt-3 ${hasAccount ? "pl-11" : ""}`}>
+          <ScopePicker
+            value={{ tabs: member.tabs, planIds: member.planIds }}
+            onChange={(scope) => sharing.updateMemberScope(member.id, scope)}
             idPrefix={`member-${member.id}`}
           />
-          {member.tabs.length === 1 && (
-            <p className="mt-2 text-xs text-gray-400">
-              Keep at least one tab, or remove them instead.
-            </p>
-          )}
+          <p className="mt-2 text-xs text-gray-400">
+            Keep at least one thing shared, or remove them instead.
+          </p>
         </div>
       )}
     </li>
@@ -257,11 +366,7 @@ function SharedWithMeCard() {
               <div className="min-w-0 flex-1">
                 <div className="truncate text-sm font-medium">{b.name}&apos;s Book</div>
                 <div className="truncate text-xs text-gray-500">
-                  {b.tabs.length === ALL_BOOK_TABS.length
-                    ? "Every tab"
-                    : BOOK_TABS.filter((t) => b.tabs.includes(t.id))
-                        .map((t) => t.label)
-                        .join(", ")}
+                  {describeTabs(b.tabs)}
                 </div>
               </div>
               <button

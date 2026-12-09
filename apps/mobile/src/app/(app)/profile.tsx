@@ -6,7 +6,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { AVATAR_PRESETS, lockedInSavingsPercent } from '@bankingbook/core';
 import { colors } from '@bankingbook/ui';
 
-import { Button, Card, Screen, Sheet } from '@/components/ui';
+import { Button, Card, Field, Input, Screen, Sheet } from '@/components/ui';
 import { Avatar } from '@/components/Avatar';
 import { DateField } from '@/components/DateField';
 import { GlassCloseButton, GlassIconButton } from '@/components/glass';
@@ -132,6 +132,45 @@ const LEGAL_LINKS = [
   { label: 'Privacy Policy', url: 'https://www.bankingbook.app/privacy-policy' },
   { label: 'Terms of Service', url: 'https://www.bankingbook.app/terms' },
 ];
+
+/** The name others see. Saved with its own button; blank goes back to the
+ *  account's name. */
+function NameField({ onDone }: { onDone: () => void }) {
+  const { user, setName } = useStore();
+  const [draft, setDraft] = useState(user?.name ?? '');
+  if (!user) return null;
+  const changed = draft.trim() !== user.name;
+  return (
+    <Field label="Name">
+      <View className="flex-row items-center gap-2">
+        <Input
+          value={draft}
+          onChangeText={setDraft}
+          maxLength={50}
+          placeholder={user.accountName}
+          accessibilityLabel="Your name"
+          returnKeyType="done"
+          onSubmitEditing={() => {
+            if (changed) setName(draft);
+          }}
+          className="flex-1"
+        />
+        <Button
+          title="Save"
+          disabled={!changed}
+          onPress={() => {
+            setName(draft);
+            onDone();
+          }}
+          className="py-2.5"
+        />
+      </View>
+      <Text className="mt-1 text-xs text-gray-400">
+        People you share with see this name. Leave it blank to use {user.accountName}.
+      </Text>
+    </Field>
+  );
+}
 
 export default function Profile() {
   const store = useStore();
@@ -298,8 +337,10 @@ export default function Profile() {
       <Sheet
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}
-        title="Choose Profile Picture"
+        title="Edit Profile"
       >
+        <NameField onDone={() => setPickerOpen(false)} />
+        <Text className="mb-1 mt-2 text-xs font-medium text-gray-500">Profile Picture</Text>
         <View
           className="flex-row flex-wrap"
           style={{ width: '100%', maxWidth: AVATAR_GRID_MAX, alignSelf: 'center' }}

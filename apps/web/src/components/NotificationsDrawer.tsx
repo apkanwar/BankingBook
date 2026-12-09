@@ -100,7 +100,7 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
             />
           )}
           {!advice && applied !== null && (
-            <p className="m-3 rounded-xl border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
+            <p className="border-b border-emerald-100 bg-emerald-50 px-5 py-4 text-sm text-emerald-800">
               {applied}
             </p>
           )}
@@ -121,10 +121,10 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
           {alerts.map((a) => (
             <div
               key={a.kind}
-              className={`m-3 rounded-xl border p-4 text-sm ${
+              className={`border-b px-5 py-4 text-sm ${
                 a.level === "over"
-                  ? "border-red-200 bg-red-50 text-red-800"
-                  : "border-amber-200 bg-amber-50 text-amber-800"
+                  ? "border-red-100 bg-red-50 text-red-800"
+                  : "border-amber-100 bg-amber-50 text-amber-800"
               }`}
             >
               <div className="flex items-center gap-2 font-semibold">
@@ -159,13 +159,21 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
                 {!n.read && (
                   <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
                 )}
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1">
                   <div className="text-sm font-medium">
                     <NotificationTitle title={n.title} />
                   </div>
                   <p className="mt-0.5 text-sm text-gray-500">{n.body}</p>
                   <div className="mt-1 text-xs text-gray-400">{n.date}</div>
                 </div>
+                <button
+                  onClick={() => store.deleteNotification(n.id)}
+                  className="-mr-1 -mt-1 shrink-0 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
+                  aria-label="Clear notification"
+                  title="Clear"
+                >
+                  <X className="h-4 w-4" />
+                </button>
               </div>
             </div>
           ))}
@@ -187,7 +195,7 @@ function InviteCard({
 }) {
   const [busy, setBusy] = useState(false);
   return (
-    <div className="m-3 rounded-xl border border-brand-200 bg-brand-50 p-4 text-sm text-brand-900">
+    <div className="border-b border-brand-100 bg-brand-50 px-5 py-4 text-sm text-brand-900">
       <div className="flex items-center gap-2">
         <AvatarImage avatar={invite.avatar} size={28} />
         <div className="min-w-0 font-semibold">

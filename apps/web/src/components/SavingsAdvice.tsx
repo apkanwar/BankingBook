@@ -34,7 +34,7 @@ export function SavingsAdviceCard({
 }) {
   const t = toneClasses(advice);
   return (
-    <div className={`m-3 rounded-xl border p-4 ${t.box}`}>
+    <div className={`border-b px-5 py-4 ${t.box}`}>
       <div className={`flex items-center gap-2 text-sm font-semibold ${t.text}`}>
         <PiggyBank className={`h-4 w-4 shrink-0 ${t.icon}`} />
         <span className="flex-1">{advice.title}</span>

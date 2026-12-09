@@ -14,14 +14,7 @@ import nodemailer from "npm:nodemailer@6";
 
 const SITE = "https://www.bankingbook.app";
 const DAILY_LIMIT = 25;
-const TAB_LABELS: Record<string, string> = {
-  dashboard: "Dashboard",
-  income: "Income",
-  expenses: "Expenses",
-  plans: "Plans",
-  investments: "Investments",
-  yearly: "Yearly",
-};
+const REPLY_TO = Deno.env.get("SMTP_REPLY_TO") ?? "atinderpaulk@rezpoint.xyz";
 
 const cors = {
   "Access-Control-Allow-Origin": "*",
@@ -41,18 +34,25 @@ function escapeHtml(s: string) {
   );
 }
 
-function describeTabs(tabs: string[]) {
-  const labels = Object.keys(TAB_LABELS).filter((t) => tabs.includes(t)).map((t) => TAB_LABELS[t]);
-  if (labels.length === Object.keys(TAB_LABELS).length) return "every tab";
-  if (labels.length <= 1) return labels.join("");
-  return `${labels.slice(0, -1).join(", ")} and ${labels[labels.length - 1]}`;
+/** "their Japan Trip and Car payment plans and investments" */
+function describeShare(tabs: string[], planNames: string[] | null) {
+  const parts: string[] = [];
+  if (tabs.includes("plans")) {
+    if (planNames === null) parts.push("their payment plans");
+    else if (planNames.length === 1) parts.push(`their ${planNames[0]} payment plan`);
+    else {
+      const list = `${planNames.slice(0, -1).join(", ")} and ${planNames[planNames.length - 1]}`;
+      parts.push(`their ${list} payment plans`);
+    }
+  }
+  if (tabs.includes("investments")) parts.push(parts.length ? "investments" : "their investments");
+  return parts.join(" and ");
 }
 
-function inviteEmail(owner: string, to: string, tabs: string[]) {
-  const what = describeTabs(tabs);
+function inviteEmail(owner: string, to: string, what: string) {
   const subject = `${owner} shared their BankingBook with you`;
   const text = [
-    `${owner} invited you to view their banking book on BankingBook (${what}).`,
+    `${owner} invited you to view ${what} on BankingBook.`,
     "",
     `To accept, sign in to BankingBook with this email address (${to}) and open your notifications:`,
     `${SITE}/login`,
@@ -68,7 +68,7 @@ function inviteEmail(owner: string, to: string, tabs: string[]) {
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:480px;background:#fff;border-radius:16px;padding:28px">
 <tr><td>
-<p style="margin:0 0 8px;font-size:14px;color:#78716c">📘 BankingBook</p>
+<p style="margin:0 0 8px;font-size:14px;color:#78716c">BankingBook</p>
 <h1 style="margin:0 0 16px;font-size:20px">${o} shared their banking book with you</h1>
 <p style="margin:0 0 16px;font-size:15px;line-height:1.5">You've been invited to view ${escapeHtml(what)}. You can look but not change anything, and you can leave their book at any time.</p>
 <p style="margin:0 0 24px;font-size:15px;line-height:1.5">To accept, sign in with this email address (<strong>${escapeHtml(to)}</strong>) and open your notifications.</p>
@@ -118,7 +118,7 @@ Deno.serve(async (req) => {
     .eq("owner_id", user.id)
     .eq("status", "pending")
     .is("invite_emailed_at", null)
-    .select("id, invitee_email, tabs");
+    .select("id, invitee_email, tabs, plan_ids");
   if (error) return json({ error: error.message }, 500);
   if (!claimed?.length) return json({ sent: 0 });
   const shares = claimed.slice(0, room);
@@ -132,9 +132,25 @@ Deno.serve(async (req) => {
   };
   await release(claimed.slice(room));
 
+  const { data: profile } = await admin
+    .from("profiles")
+    .select("display_name")
+    .eq("id", user.id)
+    .maybeSingle();
   const meta = user.user_metadata ?? {};
   const owner: string =
-    meta.full_name || meta.name || (user.email ?? "").split("@")[0] || "Someone";
+    profile?.display_name?.trim() ||
+    meta.full_name ||
+    meta.name ||
+    (user.email ?? "").split("@")[0] ||
+    "Someone";
+
+  // Names of the plans being shared, in one query for the batch.
+  const wanted = [...new Set(shares.flatMap((s) => s.plan_ids ?? []))];
+  const { data: planRows } = wanted.length
+    ? await admin.from("payment_plans").select("id, name").eq("user_id", user.id).in("id", wanted)
+    : { data: [] as { id: string; name: string }[] };
+  const planName = new Map((planRows ?? []).map((p) => [p.id, p.name]));
 
   const port = Number(Deno.env.get("SMTP_PORT") ?? 465);
   const transport = nodemailer.createTransport({
@@ -149,8 +165,12 @@ Deno.serve(async (req) => {
   const failed: string[] = [];
   for (const s of shares) {
     try {
-      const mail = inviteEmail(owner, s.invitee_email, s.tabs);
-      await transport.sendMail({ from, to: s.invitee_email, ...mail });
+      const found = (s.plan_ids ?? [])
+        .map((id: string) => planName.get(id))
+        .filter((n): n is string => !!n);
+      const names = s.plan_ids && found.length ? found : null;
+      const mail = inviteEmail(owner, s.invitee_email, describeShare(s.tabs, names));
+      await transport.sendMail({ from, to: s.invitee_email, replyTo: REPLY_TO, ...mail });
       sent++;
     } catch (e) {
       console.error("invite email failed", s.id, e instanceof Error ? e.message : e);

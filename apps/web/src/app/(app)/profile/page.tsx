@@ -3,7 +3,7 @@
 import { useState } from "react";
 import Image from "next/image";
 import { useSearchParams } from "next/navigation";
-import { Trash2, ChevronDown, ChevronLeft, ChevronRight } from "lucide-react";
+import { Trash2, ChevronDown, ChevronLeft, ChevronRight, Pencil } from "lucide-react";
 import {
   AVATAR_PRESETS,
   lockedInSavingsPercent,
@@ -12,7 +12,7 @@ import {
 import { Card } from "@/components/Card";
 import { Combobox } from "@/components/Combobox";
 import { Toggle } from "@/components/Toggle";
-import { inputClass, iconDelete } from "@/components/Modal";
+import { inputClass, iconDelete, iconEdit } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
 import { useConfirm } from "@/components/Confirm";
 import { createClient } from "@/lib/supabase/client";
@@ -21,6 +21,79 @@ import { BookSwitcherCard, SharingSettings } from "@/components/SharingSettings"
 
 const TABS = ["About", "Settings", "Sharing", "Notifications"] as const;
 type Tab = (typeof TABS)[number];
+
+/** The name others see, with a pencil to change it. */
+function NameField() {
+  const { user, setName } = useStore();
+  const [draft, setDraft] = useState<string | null>(null);
+  if (!user) return <div className="text-lg font-semibold">-</div>;
+  if (draft === null) {
+    return (
+      <div className="flex items-center justify-center gap-1">
+        <span className="text-lg font-semibold">{user.name}</span>
+        <button
+          onClick={() => setDraft(user.name)}
+          className={iconEdit}
+          aria-label="Change name"
+          title="Change Name"
+        >
+          <Pencil className="h-4 w-4" />
+        </button>
+      </div>
+    );
+  }
+  const save = (value: string) => {
+    setName(value);
+    setDraft(null);
+  };
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        save(draft);
+      }}
+      className="flex flex-col items-center gap-2"
+    >
+      <input
+        autoFocus
+        value={draft}
+        maxLength={50}
+        onChange={(e) => setDraft(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Escape") setDraft(null);
+        }}
+        aria-label="Your name"
+        className={`${inputClass} max-w-xs text-center`}
+      />
+      <div className="flex items-center gap-2">
+        <button
+          type="submit"
+          disabled={!draft.trim()}
+          className="rounded-full bg-brand px-4 py-1.5 text-sm font-semibold text-white hover:brightness-95 disabled:opacity-50"
+        >
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={() => setDraft(null)}
+          className="rounded-full px-3 py-1.5 text-sm font-medium text-gray-600 hover:bg-brand-100"
+        >
+          Cancel
+        </button>
+        {user.name !== user.accountName && (
+          <button
+            type="button"
+            onClick={() => save("")}
+            className="rounded-full px-3 py-1.5 text-sm font-medium text-brand-700 hover:bg-brand-100"
+          >
+            Use {user.accountName}
+          </button>
+        )}
+      </div>
+      <p className="text-xs text-gray-400">This is the name people you share with see.</p>
+    </form>
+  );
+}
 
 export default function Profile() {
   const { user, setAvatar, readOnly } = useStore();
@@ -83,7 +156,7 @@ export default function Profile() {
                 className="h-18 w-18 rounded-full"
               />
               <div>
-                <div className="text-lg font-semibold">{user?.name ?? "-"}</div>
+                <NameField />
                 <div className="text-sm text-gray-500">{user?.email ?? ""}</div>
               </div>
               <span className="text-xs text-gray-400">Member since {memberSince}</span>
