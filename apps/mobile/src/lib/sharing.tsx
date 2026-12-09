@@ -123,6 +123,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
         avatar: i.avatar,
         tabs: toBookTabs(i.tabs),
         date: i.created_at.slice(0, 10),
+        at: i.created_at,
       })),
     );
     setMembers(

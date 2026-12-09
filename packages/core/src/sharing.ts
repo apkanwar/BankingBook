@@ -49,6 +49,8 @@ export interface BookInvite {
   avatar: string | null;
   tabs: BookTab[];
   date: string;
+  /** When it was sent (ISO timestamp), to order it among notifications. */
+  at: string;
 }
 
 /** Someone I invited to my book. */

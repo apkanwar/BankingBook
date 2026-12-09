@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -231,6 +233,46 @@ private fun RowContent(row: SwipeRow, onPress: () -> Unit, onLongPress: () -> Un
   )
 }
 
+/** A coloured row (an invite, the savings advice), laid out like the web
+ *  drawer: picture or icon and title on one line, then the lines and the
+ *  button starting at the picture's left edge. */
+@Composable
+private fun TonedRowContent(row: SwipeRow, onButton: () -> Unit) {
+  val text = row.textColor ?: Ink
+  Column(
+    Modifier
+      .fillMaxWidth()
+      .background(row.background ?: Color.White)
+      .padding(horizontal = 20.dp, vertical = 16.dp),
+  ) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      row.avatarUri?.let {
+        AvatarImage(it)
+        Spacer(Modifier.width(12.dp))
+      }
+      Text(row.title, color = text, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+    }
+    row.lines.forEachIndexed { i, line ->
+      Text(
+        line,
+        color = text,
+        fontSize = 14.sp,
+        modifier = if (i == 0) Modifier.padding(top = 8.dp) else Modifier,
+      )
+    }
+    row.buttonLabel?.let { label ->
+      Button(
+        onClick = onButton,
+        colors = ButtonDefaults.buttonColors(containerColor = Brand, contentColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        modifier = Modifier.padding(top = 10.dp),
+      ) {
+        Text(label, fontSize = 14.sp, fontWeight = FontWeight.Medium)
+      }
+    }
+  }
+}
+
 class SwipeListModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("SwipeList")
@@ -267,12 +309,16 @@ class SwipeListModule : Module() {
                   }
                 },
               ) {
-                RowContent(
-                  row,
-                  onPress = { onRowPress(mapOf("id" to row.id)) },
-                  onLongPress = { onRowLongPress(mapOf("id" to row.id)) },
-                  onButton = { onRowButton(mapOf("id" to row.id)) },
-                )
+                if (row.background != null) {
+                  TonedRowContent(row) { onRowButton(mapOf("id" to row.id)) }
+                } else {
+                  RowContent(
+                    row,
+                    onPress = { onRowPress(mapOf("id" to row.id)) },
+                    onLongPress = { onRowLongPress(mapOf("id" to row.id)) },
+                    onButton = { onRowButton(mapOf("id" to row.id)) },
+                  )
+                }
               }
               if (index < rows.lastIndex) HorizontalDivider(color = Divider)
             }

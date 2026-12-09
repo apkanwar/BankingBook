@@ -11,10 +11,25 @@ const POPUP_MS = 5000;
  *  as a warning; everything else asks for attention. */
 const toneClasses = (a: SavingsPlanAdvice) =>
   a.tone === "ahead" || a.tone === "goalBeaten"
-    ? { box: "border-emerald-200 bg-emerald-50", text: "text-emerald-800", icon: "text-emerald-600" }
+    ? {
+        box: "border-emerald-200 bg-emerald-50",
+        text: "text-emerald-800",
+        icon: "text-emerald-600",
+        circle: "bg-emerald-100 text-emerald-700",
+      }
     : a.tone === "goalOutOfReach"
-      ? { box: "border-amber-200 bg-amber-50", text: "text-amber-800", icon: "text-amber-600" }
-      : { box: "border-brand-200 bg-brand-50", text: "text-brand-800", icon: "text-brand-600" };
+      ? {
+          box: "border-amber-200 bg-amber-50",
+          text: "text-amber-800",
+          icon: "text-amber-600",
+          circle: "bg-amber-100 text-amber-700",
+        }
+      : {
+          box: "border-brand-200 bg-brand-50",
+          text: "text-brand-800",
+          icon: "text-brand-600",
+          circle: "bg-brand-100 text-brand-700",
+        };
 
 /** Size shared by every small button in the Notifications drawer (Mark All as
  *  Read, Clear All, Apply Now); each sets its own colours. */
@@ -36,7 +51,10 @@ export function SavingsAdviceCard({
   return (
     <div className={`border-b px-5 py-4 ${t.box}`}>
       <div className={`flex items-center gap-2 text-sm font-semibold ${t.text}`}>
-        <PiggyBank className={`h-4 w-4 shrink-0 ${t.icon}`} />
+        {/* Avatar-sized, like an invite's picture (the apps use the same). */}
+        <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${t.circle}`}>
+          <PiggyBank className="h-4 w-4" />
+        </span>
         <span className="flex-1">{advice.title}</span>
         <button
           onClick={onClear}

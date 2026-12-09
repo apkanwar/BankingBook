@@ -1,5 +1,5 @@
 import { useState, type ReactElement, type ReactNode } from 'react';
-import { Image as RNImage, Platform, View } from 'react-native';
+import { Image as RNImage, Platform, View, type ImageSourcePropType } from 'react-native';
 import {
   Button,
   HStack,
@@ -14,6 +14,9 @@ import {
   VStack,
 } from '@expo/ui/swift-ui';
 import {
+  buttonBorderShape,
+  buttonStyle,
+  controlSize,
   font,
   foregroundStyle,
   frame,
@@ -66,10 +69,12 @@ export interface SwipeListRow {
   checked?: boolean;
   /** A small colour dot before the title (an expense's category). */
   dot?: string;
-  /** Android: a coloured row (the savings advice), with its text colour. iOS
-   *  shows such cards as `extra` rows instead. */
+  /** An image in place of the avatar (e.g. the savings piggy bank). */
+  icon?: ImageSourcePropType;
+  /** A coloured row (an invite, the savings advice): picture and title on
+   *  one line, then the lines and the button from the left edge, as on web. */
   tone?: { background: string; text: string };
-  /** Android: a button under the lines. */
+  /** A button under the lines (toned rows). */
   button?: { label: string; onPress: () => void };
   /** Notifications: unread rows get a dot and a tint. Leave out for none. */
   unread?: boolean;
@@ -288,6 +293,52 @@ function IosAction({ action }: { action: SwipeListAction }) {
   );
 }
 
+/** The avatar (a preset) or icon (an image), 36pt. */
+function IosPicture({ row }: { row: SwipeListRow }) {
+  if (!row.avatar && !row.icon) return null;
+  return (
+    <RNHostView matchContents>
+      <View pointerEvents="none" style={{ width: AVATAR, height: AVATAR }}>
+        {row.icon ? (
+          <RNImage source={row.icon} style={{ width: AVATAR, height: AVATAR }} />
+        ) : (
+          <Avatar name={row.avatar!} size={AVATAR} />
+        )}
+      </View>
+    </RNHostView>
+  );
+}
+
+function IosTonedContent({ row }: { row: SwipeListRow }) {
+  const ink = row.tone!.text;
+  return (
+    <VStack alignment="leading" spacing={8}>
+      <HStack spacing={12}>
+        <IosPicture row={row} />
+        <Text modifiers={[font({ size: 15, weight: 'semibold' }), foregroundStyle(ink)]}>{row.title}</Text>
+        <Spacer />
+      </HStack>
+      {(row.lines ?? []).map((l, i) => (
+        <Text key={i} modifiers={[font({ size: 14 }), foregroundStyle(ink)]}>
+          {l}
+        </Text>
+      ))}
+      {row.button ? (
+        <Button
+          label={row.button.label}
+          onPress={row.button.onPress}
+          modifiers={[
+            buttonStyle('borderedProminent'),
+            buttonBorderShape('capsule'),
+            controlSize('small'),
+            tint(colors.brand.DEFAULT),
+          ]}
+        />
+      ) : null}
+    </VStack>
+  );
+}
+
 function IosRow({
   row,
   fixed,
@@ -299,19 +350,15 @@ function IosRow({
   last: boolean;
   selecting: boolean;
 }) {
-  const content = (
+  const content = row.tone ? (
+    <IosTonedContent row={row} />
+  ) : (
     <HStack spacing={12} modifiers={fixed ? [frame({ height: contentHeight(row) })] : undefined}>
       {row.unread !== undefined ? (
         <Image systemName="circle.fill" size={8} color={row.unread ? colors.income : 'clear'} />
       ) : null}
       {row.dot ? <Image systemName="circle.fill" size={10} color={row.dot} /> : null}
-      {row.avatar ? (
-        <RNHostView matchContents>
-          <View pointerEvents="none" style={{ width: AVATAR, height: AVATAR }}>
-            <Avatar name={row.avatar} size={AVATAR} />
-          </View>
-        </RNHostView>
-      ) : null}
+      <IosPicture row={row} />
       <VStack alignment="leading" spacing={2}>
         <Text
           modifiers={[
@@ -344,8 +391,10 @@ function IosRow({
     <SwipeActions
       modifiers={[
         tag(row.id),
-        listRowInsets({ top: ROW_PAD, bottom: ROW_PAD, leading: 16, trailing: 16 }),
-        listRowBackground(row.unread ? UNREAD_TINT : colors.white),
+        row.tone
+          ? listRowInsets({ top: 16, bottom: 16, leading: 20, trailing: 20 })
+          : listRowInsets({ top: ROW_PAD, bottom: ROW_PAD, leading: 16, trailing: 16 }),
+        listRowBackground(row.tone?.background ?? (row.unread ? UNREAD_TINT : colors.white)),
         // No line under the last row of the card.
         ...(last ? [listRowSeparator('hidden', 'bottom')] : []),
       ]}
@@ -385,7 +434,11 @@ function AndroidList({
     lines: r.lines,
     badge: r.badge?.label,
     badgeColor: r.badge?.color,
-    avatarUri: r.avatar ? RNImage.resolveAssetSource(avatarSource(r.avatar)).uri : undefined,
+    avatarUri: r.icon
+      ? RNImage.resolveAssetSource(r.icon).uri
+      : r.avatar
+        ? RNImage.resolveAssetSource(avatarSource(r.avatar)).uri
+        : undefined,
     checked: r.checked,
     unread: r.unread,
     tappable: !!r.onPress,

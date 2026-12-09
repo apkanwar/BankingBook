@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { AlertTriangle, CheckCheck, Trash2, X } from "lucide-react";
-import { useStore } from "@/lib/store";
+import { useStore, type AppNotification } from "@/lib/store";
 import { useInvestments } from "@/lib/investments";
 import { useSharing } from "@/lib/sharing";
 import { describeTabs, type BookInvite } from "@bankingbook/core";
@@ -20,6 +20,10 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
   const alerts = inv.alerts;
   const sharing = useSharing();
   const invites = sharing.invites;
+  const inbox = [
+    ...invites.map((invite) => ({ kind: "invite" as const, at: invite.at, invite })),
+    ...store.notifications.map((n) => ({ kind: "note" as const, at: n.at, n })),
+  ].sort((x, y) => y.at.localeCompare(x.at));
   const hasAny = store.notifications.length > 0 || advice !== null;
   // Confirmation after Apply — the advice itself clears once every month
   // matches its suggestion.
@@ -104,18 +108,6 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
               {applied}
             </p>
           )}
-          {/* Invites stay pinned until they're answered. */}
-          {invites.map((i) => (
-            <InviteCard
-              key={i.id}
-              invite={i}
-              onAccept={async () => {
-                await sharing.respond(i, true);
-                onClose();
-              }}
-              onDecline={() => void sharing.respond(i, false)}
-            />
-          ))}
           {/* Room warnings are computed, not stored: they stay until the
               contributions change. */}
           {alerts.map((a) => (
@@ -148,35 +140,23 @@ export function NotificationsDrawer({ onClose }: { onClose: () => void }) {
             applied === null && (
             <p className="p-5 text-sm text-gray-400">You&apos;re all caught up.</p>
           )}
-          {store.notifications.map((n) => (
-            <div
-              key={n.id}
-              className={`border-b border-gray-100 px-5 py-4 ${
-                n.read ? "" : "bg-brand-50/50"
-              }`}
-            >
-              <div className="flex items-start gap-2">
-                {!n.read && (
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
-                )}
-                <div className="min-w-0 flex-1">
-                  <div className="text-sm font-medium">
-                    <NotificationTitle title={n.title} />
-                  </div>
-                  <p className="mt-0.5 text-sm text-gray-500">{n.body}</p>
-                  <div className="mt-1 text-xs text-gray-400">{n.date}</div>
-                </div>
-                <button
-                  onClick={() => store.deleteNotification(n.id)}
-                  className="-mr-1 -mt-1 shrink-0 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
-                  aria-label="Clear notification"
-                  title="Clear"
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </div>
-            </div>
-          ))}
+          {/* Invites and notifications together, newest first (the advice
+              and room alerts above are always current). */}
+          {inbox.map((item) =>
+            item.kind === "invite" ? (
+              <InviteCard
+                key={item.invite.id}
+                invite={item.invite}
+                onAccept={async () => {
+                  await sharing.respond(item.invite, true);
+                  onClose();
+                }}
+                onDecline={() => void sharing.respond(item.invite, false)}
+              />
+            ) : (
+              <NotificationRow key={item.n.id} n={item.n} />
+            ),
+          )}
         </div>
       </aside>
     </div>
@@ -199,7 +179,7 @@ function InviteCard({
       <div className="flex items-center gap-2">
         <AvatarImage avatar={invite.avatar} size={28} />
         <div className="min-w-0 font-semibold">
-          {invite.name} shared their banking book
+          {invite.name} shared their Banking Book
         </div>
       </div>
       <p className="mt-2 text-brand-800">
@@ -225,6 +205,39 @@ function InviteCard({
           className={`${notificationBtn} px-3 text-gray-600 hover:bg-brand-100 disabled:opacity-50`}
         >
           Decline
+        </button>
+      </div>
+    </div>
+  );
+}
+
+/** A stored notification: unread dot, title, body, date, and ✕. */
+function NotificationRow({ n }: { n: AppNotification }) {
+  const store = useStore();
+  return (
+    <div
+      className={`border-b border-gray-100 px-5 py-4 ${
+        n.read ? "" : "bg-brand-50/50"
+      }`}
+    >
+      <div className="flex items-start gap-2">
+        {!n.read && (
+          <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-brand-500" />
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="text-sm font-medium">
+            <NotificationTitle title={n.title} />
+          </div>
+          <p className="mt-0.5 text-sm text-gray-500">{n.body}</p>
+          <div className="mt-1 text-xs text-gray-400">{n.date}</div>
+        </div>
+        <button
+          onClick={() => store.deleteNotification(n.id)}
+          className="-mr-1 -mt-1 shrink-0 rounded-full p-1 text-gray-400 hover:bg-brand-100 hover:text-gray-600"
+          aria-label="Clear notification"
+          title="Clear"
+        >
+          <X className="h-4 w-4" />
         </button>
       </div>
     </div>

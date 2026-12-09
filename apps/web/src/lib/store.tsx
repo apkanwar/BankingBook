@@ -169,6 +169,8 @@ export interface AppNotification {
   title: string;
   body: string;
   date: string;
+  /** When it arrived (ISO timestamp), for ordering. */
+  at: string;
   read: boolean;
 }
 
@@ -695,6 +697,7 @@ export function BudgetProvider({
           title: n.title,
           body: n.body,
           date: n.created_at.slice(0, 10),
+          at: n.created_at,
           read: n.read_at != null,
         })),
       );
