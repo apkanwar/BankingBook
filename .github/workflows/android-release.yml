@@ -1,0 +1,93 @@
+# Builds the Android production APK on EAS and publishes it as a GitHub
+# Release. The website links to releases/latest/download/BankingBook.apk,
+# so each new release becomes the download without touching the code.
+#
+# Runs when a version tag (v4.1.1, ...) is pushed, or by hand from the
+# Actions tab. By hand you can give an existing EAS build ID to publish that
+# build instead of starting a new one.
+#
+# Needs the repository secret EXPO_TOKEN (expo.dev → Account settings →
+# Access tokens).
+name: Android release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      build_id:
+        description: "Publish this finished EAS build instead of building (optional)"
+        required: false
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - name: Install dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - uses: expo/expo-github-action@v8
+        with:
+          eas-version: latest
+          token: ${{ secrets.EXPO_TOKEN }}
+
+      - name: Build on EAS (or look up the given build)
+        env:
+          BUILD_ID: ${{ inputs.build_id }}
+        run: |
+          if [ -n "$BUILD_ID" ]; then
+            eas build:view "$BUILD_ID" --json > build.json
+          else
+            eas build --platform android --profile production-apk \
+              --non-interactive --wait --json | jq '.[0]' > build.json
+          fi
+          jq '{id, status, appVersion, appBuildVersion, gitCommitHash}' build.json
+          test "$(jq -r .status build.json)" = FINISHED
+
+      - name: Download the APK
+        run: |
+          url=$(jq -r '.artifacts.applicationArchiveUrl // .artifacts.buildUrl' build.json)
+          curl -fsSL "$url" -o BankingBook.apk
+          version=$(jq -r .appVersion build.json)
+          code=$(jq -r .appBuildVersion build.json)
+          tag="v${version}-build${code}"
+          if [ "$GITHUB_REF_TYPE" = tag ]; then tag="$GITHUB_REF_NAME"; fi
+          {
+            echo "TAG=$tag"
+            echo "TITLE=BankingBook ${version} (build ${code})"
+            echo "COMMIT=$(jq -r .gitCommitHash build.json)"
+          } >> "$GITHUB_ENV"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          target=$COMMIT
+          if [ -z "$target" ] || [ "$target" = null ]; then target=$GITHUB_SHA; fi
+          gh release create "$TAG" BankingBook.apk \
+            --title "$TITLE" \
+            --notes "Android APK for BankingBook. Install by opening BankingBook.apk on your phone." \
+            --target "$target" \
+            --latest

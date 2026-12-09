@@ -19,12 +19,12 @@ export const metadata: Metadata = pageMetadata({
   description: SITE_DESCRIPTION,
   path: "/",
 });
-// The Android APK on Google Drive — v4.1.0, build 53. Drive's download link
-// rather than its preview page; files this size still stop on Drive's "can't
-// scan for viruses" page with a Download anyway button. Swap for the Google
-// Play listing once it's published.
+// The newest Android APK, published as a GitHub Release by
+// .github/workflows/android-release.yml. "latest" always serves the newest
+// release, so new builds need no change here. Swap for the Google Play
+// listing once it's published.
 const ANDROID_APK_URL =
-  "https://drive.usercontent.google.com/download?id=1mr3YWerPvcwt2ZJ8XHiscsP8z1eOACIs&export=download&confirm=t";
+  "https://github.com/apkanwar/bankingbook/releases/latest/download/BankingBook.apk";
 
 /** The Android robot head (Simple Icons, CC0). */
 function AndroidMark({ className }: { className?: string }) {
