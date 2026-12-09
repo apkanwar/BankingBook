@@ -18,8 +18,9 @@ export type BookTab = (typeof BOOK_TABS)[number]["id"];
 
 export const ALL_BOOK_TABS: BookTab[] = BOOK_TABS.map((t) => t.id);
 
-/** The tabs an owner can share. Guests see nothing else of the book. */
-export const SHAREABLE_TABS: BookTab[] = ["plans", "investments"];
+/** The tabs an owner can share, in the order a guest's tabs show them.
+ *  Guests see nothing else of the book. */
+export const SHAREABLE_TABS: BookTab[] = ["plans", "expenses", "investments"];
 
 /** What one invite shares. `planIds` null means every plan, including ones
  *  made later; it only matters when `tabs` has "plans". */
@@ -67,9 +68,10 @@ export function isBookTab(value: unknown): value is BookTab {
   return ALL_BOOK_TABS.includes(value as BookTab);
 }
 
-/** Shareable tabs only, in display order, without repeats. */
+/** Shareable tabs only, in SHAREABLE_TABS order, without repeats. */
 export function toShareTabs(value: unknown): BookTab[] {
-  return toBookTabs(value).filter((t) => SHAREABLE_TABS.includes(t));
+  if (!Array.isArray(value)) return [];
+  return SHAREABLE_TABS.filter((t) => value.includes(t));
 }
 
 /** Known tabs only, in display order, without repeats. */
@@ -150,7 +152,7 @@ export function planPickSummary(
 /** Why a share's selection isn't valid, or null. */
 export function scopeError(scope: ShareScope): string | null {
   const tabs = toShareTabs(scope.tabs);
-  if (tabs.length === 0) return "Pick Payment Plans, Investments or both.";
+  if (tabs.length === 0) return "Pick at least one: Payment Plans, Expenses or Investments.";
   if (tabs.includes("plans") && scope.planIds?.length === 0) return "Pick at least one plan.";
   return null;
 }

@@ -314,14 +314,11 @@ export function Sheet({
   title,
   children,
   scrollable = true,
-  right,
 }: {
   visible: boolean;
   onClose: () => void;
   title: string;
   children: ReactNode;
-  /** A round button beside the title, e.g. a ✓ that saves. */
-  right?: ReactNode;
   /** Set false for short content that owns a drag gesture — a ScrollView wins
    *  vertical pans over a child PanResponder, which makes dragging impossible. */
   scrollable?: boolean;
@@ -391,9 +388,7 @@ export function Sheet({
                 <View className="h-1.5 w-10 rounded-full bg-gray-300" />
               </View>
               <View className="mb-4 pt-8 flex-row items-center justify-center">
-                {right ? <View className="w-10" /> : null}
-                <Text className="flex-1 text-center text-2xl font-semibold text-gray-900">{title}</Text>
-                {right ? <View className="w-10 items-end">{right}</View> : null}
+                <Text className="text-2xl font-semibold text-gray-900">{title}</Text>
               </View>
               {/* flexShrink lets the panel's maxHeight actually bound this, so a
                   tall form scrolls instead of overflowing on a short screen. */}

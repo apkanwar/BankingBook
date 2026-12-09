@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Pressable, RefreshControl, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { activePlanOrder, monthSummary, planAsOf } from '@bankingbook/core';
 import { colors, formatCAD, formatPercentAccounting } from '@bankingbook/ui';
@@ -9,17 +9,15 @@ import { DonutChart, Legend } from '@/components/charts';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { AppHeader } from '@/components/AppHeader';
 import { QuickActionsCard } from '@/components/QuickActionsCard';
-import { PlansScreen } from '../budget/plans';
-import { InvestmentsScreen } from '../budget/investments';
+import { SharedTabScreen } from '@/components/SharedTabScreen';
 import { todayKey } from '@/lib/dates';
 import { useSharing } from '@/lib/sharing';
 import { useStore, categoryColor } from '@/lib/store';
 
-/** Home: the dashboard, or in a shared book (Plans and Investments only) its
- *  first tab: the plans, or the investments when no plans are shared. */
+/** Home: the dashboard, or in a shared book its first shared part. */
 export default function Home() {
-  const { readOnly, canSee } = useSharing();
-  if (readOnly) return canSee('plans') ? <PlansScreen root /> : <InvestmentsScreen root />;
+  const { readOnly } = useSharing();
+  if (readOnly) return <SharedTabScreen slot={0} />;
   return <Dashboard />;
 }
 
@@ -38,7 +36,7 @@ function Dashboard() {
   if (store.loading) {
     return (
       <Screen>
-        <Text className="py-10 text-center text-gray-400">Loading…</Text>
+        <ActivityIndicator className="py-10" color={colors.gray[400]} accessibilityLabel="Loading" />
       </Screen>
     );
   }

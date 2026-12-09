@@ -45,8 +45,10 @@ function describeShare(tabs: string[], planNames: string[] | null) {
       parts.push(`their ${list} payment plans`);
     }
   }
+  if (tabs.includes("expenses")) parts.push(parts.length ? "expenses" : "their expenses");
   if (tabs.includes("investments")) parts.push(parts.length ? "investments" : "their investments");
-  return parts.join(" and ");
+  if (parts.length <= 2) return parts.join(" and ");
+  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
 // Kept plain on purpose: a short personal note with one ordinary link reads

@@ -1,0 +1,226 @@
+package expo.modules.swipelist
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ExitToApp
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.Delete
+import androidx.compose.material.icons.filled.Done
+import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ListItem
+import androidx.compose.material3.ListItemDefaults
+import androidx.compose.material3.SwipeToDismissBox
+import androidx.compose.material3.SwipeToDismissBoxValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberSwipeToDismissBoxState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import expo.modules.kotlin.modules.Module
+import expo.modules.kotlin.modules.ModuleDefinition
+import expo.modules.kotlin.views.ComposeProps
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.URL
+
+/** Rows come over as one JSON string (see modules/swipe-list/index.ts). */
+data class SwipeListProps(val rowsJson: String = "[]") : ComposeProps
+
+data class SwipeAction(val label: String, val icon: String, val color: Color)
+
+data class SwipeRow(
+  val id: String,
+  val title: String,
+  val lines: List<String>,
+  val badge: String?,
+  val badgeColor: Color?,
+  val avatarUri: String?,
+  val checked: Boolean,
+  val unread: Boolean,
+  val tappable: Boolean,
+  val leading: SwipeAction?,
+  val trailing: SwipeAction?,
+)
+
+private fun parseColor(value: String?): Color? =
+  value?.let { runCatching { Color(android.graphics.Color.parseColor(it)) }.getOrNull() }
+
+private fun JSONObject.str(name: String): String? =
+  if (has(name) && !isNull(name)) getString(name) else null
+
+private fun parseAction(o: JSONObject?): SwipeAction? = o?.let {
+  SwipeAction(it.optString("label"), it.optString("icon"), parseColor(it.str("color")) ?: Color(0xFF0066E0))
+}
+
+private fun parseRows(json: String): List<SwipeRow> {
+  val arr = runCatching { JSONArray(json) }.getOrNull() ?: return emptyList()
+  return (0 until arr.length()).map { i ->
+    val o = arr.getJSONObject(i)
+    val lines = o.optJSONArray("lines")
+    SwipeRow(
+      id = o.optString("id"),
+      title = o.optString("title"),
+      lines = if (lines == null) emptyList() else (0 until lines.length()).map { lines.getString(it) },
+      badge = o.str("badge"),
+      badgeColor = parseColor(o.str("badgeColor")),
+      avatarUri = o.str("avatarUri"),
+      checked = o.optBoolean("checked"),
+      unread = o.optBoolean("unread"),
+      tappable = o.optBoolean("tappable"),
+      leading = parseAction(o.optJSONObject("leading")),
+      trailing = parseAction(o.optJSONObject("trailing")),
+    )
+  }
+}
+
+private fun iconFor(name: String): ImageVector = when (name) {
+  "delete" -> Icons.Filled.Delete
+  "edit" -> Icons.Filled.Edit
+  "share" -> Icons.Filled.Share
+  "leave" -> Icons.AutoMirrored.Filled.ExitToApp
+  "read" -> Icons.Filled.Done
+  "unread" -> Icons.Filled.Email
+  else -> Icons.Filled.Check
+}
+
+private val Ink = Color(0xFF111827)
+private val Muted = Color(0xFF6B7280)
+private val Brand = Color(0xFF0066E0)
+private val Divider = Color(0xFFF3F4F6)
+
+/** An avatar preset: an http(s) URL in development, a drawable name in release. */
+@Composable
+private fun AvatarImage(uri: String) {
+  val context = LocalContext.current
+  val bitmap by produceState<Bitmap?>(null, uri) {
+    value = withContext(Dispatchers.IO) {
+      runCatching {
+        if (uri.startsWith("http") || uri.startsWith("file:")) {
+          URL(uri).openStream().use { BitmapFactory.decodeStream(it) }
+        } else {
+          val id = context.resources.getIdentifier(uri, "drawable", context.packageName)
+          if (id == 0) null else BitmapFactory.decodeResource(context.resources, id)
+        }
+      }.getOrNull()
+    }
+  }
+  val modifier = Modifier.size(36.dp).clip(CircleShape)
+  bitmap?.let {
+    Image(it.asImageBitmap(), contentDescription = null, modifier = modifier, contentScale = ContentScale.Crop)
+  } ?: Box(modifier.background(Divider))
+}
+
+@Composable
+private fun ActionBackground(action: SwipeAction?, alignEnd: Boolean) {
+  if (action == null) return
+  Row(
+    modifier = Modifier.fillMaxSize().background(action.color).padding(horizontal = 24.dp),
+    horizontalArrangement = if (alignEnd) Arrangement.End else Arrangement.Start,
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Icon(iconFor(action.icon), contentDescription = action.label, tint = Color.White)
+  }
+}
+
+@Composable
+private fun RowContent(row: SwipeRow, onPress: () -> Unit) {
+  ListItem(
+    modifier = if (row.tappable) Modifier.clickable(onClick = onPress) else Modifier,
+    colors = ListItemDefaults.colors(containerColor = if (row.unread) Color(0xFFF0F6FF) else Color.White),
+    leadingContent = when {
+      row.avatarUri != null -> ({ AvatarImage(row.avatarUri) })
+      row.unread -> ({ Box(Modifier.size(8.dp).clip(CircleShape).background(Color(0xFF3B82F6))) })
+      else -> null
+    },
+    headlineContent = {
+      Text(row.title, color = Ink, fontWeight = FontWeight.Medium, maxLines = 2, overflow = TextOverflow.Ellipsis)
+    },
+    supportingContent = if (row.lines.isEmpty()) null else ({
+      Column {
+        row.lines.forEach { Text(it, color = Muted, fontSize = 14.sp) }
+      }
+    }),
+    trailingContent = when {
+      row.badge != null -> ({ Text(row.badge, color = row.badgeColor ?: Muted, fontSize = 12.sp, fontWeight = FontWeight.Medium) })
+      row.checked -> ({ Icon(Icons.Filled.Check, contentDescription = "Selected", tint = Brand) })
+      else -> null
+    },
+  )
+}
+
+class SwipeListModule : Module() {
+  override fun definition() = ModuleDefinition {
+    Name("SwipeList")
+
+    View<SwipeListProps>("SwipeListView") {
+      val onRowPress by Event<Map<String, String>>()
+      val onRowAction by Event<Map<String, String>>()
+
+      Content { props ->
+        val rows = remember(props.rowsJson) { parseRows(props.rowsJson) }
+        Column(Modifier.fillMaxWidth()) {
+          rows.forEachIndexed { index, row ->
+            key(row.id) {
+              val state = rememberSwipeToDismissBoxState()
+              SwipeToDismissBox(
+                state = state,
+                enableDismissFromStartToEnd = row.leading != null,
+                enableDismissFromEndToStart = row.trailing != null,
+                // A full swipe runs that side's action, then the row settles
+                // back; the list's data decides whether it stays.
+                onDismiss = { value ->
+                  val edge = if (value == SwipeToDismissBoxValue.StartToEnd) "leading" else "trailing"
+                  if (value != SwipeToDismissBoxValue.Settled) onRowAction(mapOf("id" to row.id, "edge" to edge))
+                  state.reset()
+                },
+                backgroundContent = {
+                  when (state.dismissDirection) {
+                    SwipeToDismissBoxValue.StartToEnd -> ActionBackground(row.leading, alignEnd = false)
+                    SwipeToDismissBoxValue.EndToStart -> ActionBackground(row.trailing, alignEnd = true)
+                    else -> {}
+                  }
+                },
+              ) {
+                RowContent(row) { onRowPress(mapOf("id" to row.id)) }
+              }
+              if (index < rows.lastIndex) HorizontalDivider(color = Divider)
+            }
+          }
+        }
+      }
+    }
+  }
+}

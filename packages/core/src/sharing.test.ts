@@ -57,10 +57,10 @@ test("inviteError validates the form", () => {
 });
 
 test("scopeError needs a shareable tab, and a plan when Plans is picked", () => {
-  assert.equal(scopeError({ tabs: [], planIds: null }), "Pick Payment Plans, Investments or both.");
+  assert.equal(scopeError({ tabs: [], planIds: null }), "Pick at least one: Payment Plans, Expenses or Investments.");
   assert.equal(
     scopeError({ tabs: ["income"], planIds: null }),
-    "Pick Payment Plans, Investments or both.",
+    "Pick at least one: Payment Plans, Expenses or Investments.",
   );
   assert.equal(scopeError({ tabs: ["plans"], planIds: [] }), "Pick at least one plan.");
   assert.equal(scopeError({ tabs: ["investments"], planIds: [] }), null);
@@ -108,4 +108,13 @@ test("planPickSummary", () => {
   assert.equal(planPickSummary([], plans), "No Plans");
   assert.equal(planPickSummary(["a"], plans), "Japan");
   assert.equal(planPickSummary(["a", "b"], plans), "2 Plans");
+});
+
+test("Expenses can be shared, and shared tabs keep Plans, Expenses, Investments order", () => {
+  assert.deepEqual(toShareTabs(["investments", "expenses", "plans", "income"]), [
+    "plans",
+    "expenses",
+    "investments",
+  ]);
+  assert.equal(scopeError({ tabs: ["expenses"], planIds: null }), null);
 });

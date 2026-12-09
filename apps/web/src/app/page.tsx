@@ -96,16 +96,22 @@ export default async function Landing() {
     data: { user },
   } = await supabase.auth.getUser();
 
+  // The avatar is a preset stored on the profile (no longer the Google photo),
+  // and the name the one set in Profile, if any.
+  const { data: profile } = user
+    ? await supabase
+        .from("profiles")
+        .select("avatar, display_name")
+        .eq("id", user.id)
+        .maybeSingle()
+    : { data: null };
+
   const meta = user?.user_metadata ?? {};
   const name =
+    ((profile?.display_name as string | null) ?? "").trim() ||
     (meta.full_name as string) ||
     (meta.name as string) ||
     (user?.email ? user.email.split("@")[0]! : "");
-
-  // The avatar is a preset stored on the profile (no longer the Google photo).
-  const { data: profile } = user
-    ? await supabase.from("profiles").select("avatar").eq("id", user.id).maybeSingle()
-    : { data: null };
   const avatar = toAvatarPreset(profile?.avatar as string | undefined);
 
   return (

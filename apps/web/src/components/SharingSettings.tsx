@@ -197,7 +197,7 @@ function InviteCard() {
   return (
     <Card title="Share Your Book">
       <p className="mb-4 text-sm text-gray-500">
-        Let a partner, family member or advisor follow your payment plans or investments in{" "}
+        Let a partner, family member or advisor follow your payment plans, expenses or investments in{" "}
         <strong className="font-semibold text-gray-700">View Only Mode</strong>.
       </p>
       <form onSubmit={submit} className="space-y-4">
@@ -240,7 +240,7 @@ function InviteCard() {
   );
 }
 
-/** "2 Payment Plans and Investments" */
+/** "2 Payment Plans, Expenses and Investments" */
 function describeScope(
   member: Pick<BookMember, "tabs" | "planIds">,
   plans: { id: string; name: string }[],
@@ -252,8 +252,10 @@ function describeScope(
       parts.push(plans.find((p) => p.id === member.planIds![0])?.name ?? "1 Payment Plan");
     else parts.push(`${member.planIds.length} Payment Plans`);
   }
+  if (member.tabs.includes("expenses")) parts.push("Expenses");
   if (member.tabs.includes("investments")) parts.push("Investments");
-  return parts.join(" and ");
+  if (parts.length <= 2) return parts.join(" and ");
+  return `${parts.slice(0, -1).join(", ")} and ${parts[parts.length - 1]}`;
 }
 
 const STATUS_STYLE: Record<ShareStatus, string> = {
@@ -266,7 +268,7 @@ function MembersCard() {
   const sharing = useSharing();
   if (sharing.readOnly || sharing.members.length === 0) return null;
   return (
-    <Card title="People With Access">
+    <Card title="Invites Sent">
       <ul className="divide-y divide-gray-100">
         {sharing.members.map((m) => (
           <MemberRow key={m.id} member={m} />
@@ -286,10 +288,7 @@ function MemberRow({ member }: { member: BookMember }) {
   const hasAccount = member.name != null;
   return (
     <li className="flex gap-3 py-3 first:pt-0 last:pb-0">
-      {/* Same column with or without a picture, so every row's text lines up. */}
-      <div className="w-8 shrink-0">
-        {hasAccount && <AvatarImage avatar={member.avatar} size={32} />}
-      </div>
+      {hasAccount && <AvatarImage avatar={member.avatar} size={32} className="shrink-0" />}
       <div className="min-w-0 flex-1">
         <div className="flex items-center gap-2">
           <div className="min-w-0 flex-1 truncate text-sm font-medium">{who}</div>

@@ -13,6 +13,7 @@ import { useLayout } from '@/lib/layout';
 import { barButton } from '@/lib/native-header';
 import { useSectionStack } from '@/lib/section-stack';
 import { SharedSection } from '@/components/NotSharedScreen';
+import { AppHeader } from '@/components/AppHeader';
 
 // The sort chip cycles through these in order.
 type Sort = 'newest' | 'oldest' | 'highest' | 'lowest';
@@ -33,7 +34,8 @@ export default function Expenses() {
   );
 }
 
-function ExpensesScreen() {
+/** `root`: a shared book's own Expenses tab, with Home's header. */
+export function ExpensesScreen({ root = false }: { root?: boolean }) {
   useSectionStack();
   const store = useStore();
   const router = useRouter();
@@ -152,12 +154,17 @@ function ExpensesScreen() {
       {nativeSelect ? (
         <Stack.Screen options={{ unstable_headerRightItems: () => selectItems }} />
       ) : null}
-      <DetailHeader
-        title="Expenses"
-        onBack={() => router.back()}
-        right={nativeSelect ? null : selectControls}
-        hideBackWithSidebar
-      />
+      {root ? (
+        // A shared book's tab: Home's header (profile, bell, banner).
+        <AppHeader title="Expenses" />
+      ) : (
+        <DetailHeader
+          title="Expenses"
+          onBack={() => router.back()}
+          right={nativeSelect ? null : selectControls}
+          hideBackWithSidebar
+        />
+      )}
       <MonthSwitcher />
 
       <Text className="text-lg text-black text-center">

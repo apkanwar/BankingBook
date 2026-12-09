@@ -133,7 +133,7 @@ const LEGAL_LINKS = [
   { label: 'Terms of Service', url: 'https://www.bankingbook.app/terms' },
 ];
 
-/** The name others see. The sheet's ✓ saves it; blank goes back to the
+/** The name others see. The sheet's Save saves it; blank goes back to the
  *  account's name. */
 function NameField({
   draft,
@@ -338,7 +338,6 @@ export default function Profile() {
         visible={pickerOpen}
         onClose={() => setPickerOpen(false)}
         title="Edit Profile"
-        right={<GlassIconButton icon="checkmark" onPress={saveProfile} />}
       >
         <NameField draft={nameDraft} onChange={setNameDraft} onSubmit={saveProfile} />
         <Text className="mb-1 mt-2 text-xs font-medium text-gray-500">Profile Picture</Text>
@@ -356,7 +355,7 @@ export default function Profile() {
                 style={{ width: `${100 / AVATAR_COLUMNS}%` }}
               >
                 <Pressable
-                  // Picks it; the ✓ closes the sheet.
+                  // Picks it; Save closes the sheet.
                   onPress={() => store.setAvatar(preset)}
                   className={`rounded-full border-2 ${selected ? 'border-brand' : 'border-transparent'}`}
                   // The current picture stands out a size up; AVATAR_GAP leaves room.
@@ -368,6 +367,7 @@ export default function Profile() {
             );
           })}
         </View>
+        <Button title="Save" onPress={saveProfile} className="mt-2" />
       </Sheet>
     </Screen>
   );
