@@ -211,6 +211,18 @@ export function savingsPlanAdvice(
           `${laterRow.suggestedPercent}% from ${monthName(laterRow.month)} ` +
           `keeps your ${goalPercent}% yearly goal in reach.`
         : " There are no months left this year to move the rest to.");
+  } else if (behindPace > 0 && delta < 0) {
+    // Behind on the yearly goal, but this month is set above even the rate
+    // the catch-up needs (usually an override over the goal). The ask is to
+    // save LESS, so a "You're Behind" headline over a lower rate reads as a
+    // contradiction.
+    tone = "behind";
+    title = `You Can Save Less in ${monthName(monthKey)}`;
+    body =
+      `You're ${fmt(behindPace)} behind pace on your ${goalPercent}% yearly ` +
+      `goal, but ${currentPercent}% is more than you need to catch up. ` +
+      `Saving ${suggested}% for the remaining months gets you back on ` +
+      `track, freeing ${fmt(budgetShift)} a month to spend.`;
   } else if (behindPace > 0) {
     tone = "behind";
     title = "You're Behind on Savings";
