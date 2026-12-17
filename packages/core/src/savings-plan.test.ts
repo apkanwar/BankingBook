@@ -56,6 +56,28 @@ test("behind pace asks for more and names the gap", () => {
   assert.match(a.body, /\$50\.00 can't be recovered/);
 });
 
+test("behind pace but set above the needed rate says save less, not 'behind'", () => {
+  // December overridden to 55% over a 30% goal: the catch-up needs only 35%.
+  const a = savingsPlanAdvice(
+    input({
+      catchUp: plan({
+        savedSoFar: 8000,
+        perMonth: [{ month: "2026-12", suggestedPercent: 35, atCeiling: false }],
+      }),
+      monthKey: "2026-12",
+      currentPercent: 55,
+      goalPercent: 30,
+    }),
+  )!;
+  assert.equal(a.tone, "behind");
+  assert.equal(a.title, "You Can Save Less in December");
+  assert.doesNotMatch(a.title, /Behind/);
+  assert.match(a.body, /\$1000\.00 behind pace on your 30% yearly goal/);
+  assert.match(a.body, /55% is more than you need/);
+  assert.match(a.body, /freeing \$1000\.00 a month to spend/);
+  assert.equal(a.action, "applyPlan");
+});
+
 test("not behind but under the needed rate is on-track advice", () => {
   const a = savingsPlanAdvice(input())!;
   assert.equal(a.tone, "onTrack");
