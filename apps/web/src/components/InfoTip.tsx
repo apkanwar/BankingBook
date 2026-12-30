@@ -5,7 +5,8 @@ import { Info } from "lucide-react";
 
 /** An ⓘ button that explains a figure. Opens on hover, tap or keyboard;
  *  closes on leave, Escape or a tap elsewhere. Its bubble hangs from the
- *  icon's right edge, so it suits the top-right corner of a card. */
+ *  icon's right edge, so it suits the top-right corner of a card. Line breaks
+ *  in `text` are kept. */
 export function InfoTip({ label, text }: { label: string; text: string }) {
   const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
@@ -56,7 +57,7 @@ export function InfoTip({ label, text }: { label: string; text: string }) {
           <span
             id={id}
             role="tooltip"
-            className="block rounded-xl bg-gray-900 px-3 py-2 text-left text-xs leading-relaxed text-white shadow-lg"
+            className="block whitespace-pre-line rounded-xl bg-gray-900 px-3 py-2 text-left text-xs leading-relaxed text-white shadow-lg"
           >
             {text}
           </span>

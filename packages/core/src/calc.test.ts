@@ -128,12 +128,12 @@ test("savings rate info: splits the rate into the target's part and the invested
   const month = { income: 4000, investments: 500, savingsRate: 41.9, targetPercent: 40 };
   assert.equal(
     savingsRateInfo(month, fmt),
-    "The share of the month's income you didn't spend, including recurring investments from chequing. " +
+    "The share of the month's income you didn't spend, including recurring investments from chequing.\n\n" +
       "Your 40% target doesn't count those investments: you saved 29.4% toward it and invested 12.5%.",
   );
   // Nothing invested (or no income to divide by): no split.
   const plain =
-    "The share of the month's income you didn't spend, including recurring investments from chequing. " +
+    "The share of the month's income you didn't spend, including recurring investments from chequing.\n\n" +
     "Your 40% target doesn't count those investments.";
   assert.equal(savingsRateInfo({ ...month, investments: 0 }, fmt), plain);
   assert.equal(savingsRateInfo({ ...month, income: 0, savingsRate: 0 }, fmt), plain);
