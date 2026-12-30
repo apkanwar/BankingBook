@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { activePlanOrder, monthSummary, planAsOf } from '@bankingbook/core';
+import { activePlanOrder, monthSummary, planAsOf, savingsRateInfo } from '@bankingbook/core';
 import { colors, formatCAD, formatPercentAccounting } from '@bankingbook/ui';
 
 import { Card, EmptyText, Grid, ProgressBar, Screen, StatCard } from '@/components/ui';
 import { DonutChart, Legend } from '@/components/charts';
+import { InfoTip } from '@/components/InfoTip';
 import { MonthSwitcher } from '@/components/MonthSwitcher';
 import { AppHeader } from '@/components/AppHeader';
 import { QuickActionsCard } from '@/components/QuickActionsCard';
@@ -128,6 +129,22 @@ function Dashboard() {
           label="Savings Rate"
           value={showBudget ? formatPercentAccounting(summary.savingsRate) : HIDDEN}
           tone={!showBudget ? 'default' : summary.savingsRate >= 0 ? 'good' : 'bad'}
+          info={
+            showBudget ? (
+              <InfoTip
+                label="Savings Rate"
+                text={savingsRateInfo(
+                  {
+                    income,
+                    investments: store.investmentsFor(store.monthKey),
+                    savingsRate: summary.savingsRate,
+                    targetPercent: percent,
+                  },
+                  formatPercentAccounting,
+                )}
+              />
+            ) : undefined
+          }
         />
       </Grid>
 

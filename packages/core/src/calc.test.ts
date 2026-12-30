@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { monthSummary, planTotals } from "./calc";
+import { monthSummary, planTotals, savingsRateInfo } from "./calc";
 
 // Reproduces the user's May 2026 spreadsheet exactly.
 test("monthSummary matches the May sheet to the cent", () => {
@@ -121,4 +121,24 @@ test("recurring investments are set aside on top of the savings target", () => {
   assert.equal(goal.setAside, 400);
   assert.equal(goal.expenseBudget, 600);
   assert.equal(goal.actualSavings, 1000);
+});
+
+test("savings rate info: splits the rate into the target's part and the invested part", () => {
+  const fmt = (n: number) => `${n}%`;
+  const month = { income: 4000, investments: 500, savingsRate: 41.9, targetPercent: 40 };
+  assert.equal(
+    savingsRateInfo(month, fmt),
+    "The share of the month's income you didn't spend, including recurring investments from chequing. " +
+      "Your 40% target doesn't count those investments: you saved 29.4% toward it and invested 12.5%.",
+  );
+  // Nothing invested (or no income to divide by): no split.
+  const plain =
+    "The share of the month's income you didn't spend, including recurring investments from chequing. " +
+    "Your 40% target doesn't count those investments.";
+  assert.equal(savingsRateInfo({ ...month, investments: 0 }, fmt), plain);
+  assert.equal(savingsRateInfo({ ...month, income: 0, savingsRate: 0 }, fmt), plain);
+  assert.equal(
+    savingsRateInfo(null, fmt),
+    "The share of the year's income you didn't spend, including recurring investments from chequing.",
+  );
 });

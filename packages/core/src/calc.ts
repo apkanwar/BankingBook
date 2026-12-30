@@ -93,6 +93,28 @@ export function monthSummary(m: MonthInputs): MonthSummary {
   };
 }
 
+/**
+ * What the Savings Rate cards explain in their ⓘ tooltip. The rate counts
+ * recurring investments from chequing as saved, but a month's target is set
+ * aside before them, so the two don't compare directly. `month` splits the
+ * rate into the part that counts toward the target and the part invested;
+ * leave it out for a whole year.
+ */
+export function savingsRateInfo(
+  month: { income: number; investments: number; savingsRate: number; targetPercent: number } | null,
+  /** Percent formatter (the apps pass formatPercentAccounting). */
+  fmt: (percent: number) => string,
+): string {
+  const what = (period: string) =>
+    `The share of the ${period}'s income you didn't spend, including recurring investments from chequing.`;
+  if (!month) return what("year");
+  const target = `Your ${fmt(month.targetPercent)} target doesn't count those investments`;
+  if (!(month.income > 0) || !(month.investments > 0)) return `${what("month")} ${target}.`;
+  const invested = round2((month.investments / month.income) * 100);
+  const toward = round2(month.savingsRate - invested);
+  return `${what("month")} ${target}: you saved ${fmt(toward)} toward it and invested ${fmt(invested)}.`;
+}
+
 export interface PlanTotals {
   totalCost: number;
   totalPaid: number;

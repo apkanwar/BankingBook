@@ -198,11 +198,14 @@ export function StatCard({
   value,
   tone = 'default',
   sub,
+  info,
 }: {
   label: string;
   value: string;
   tone?: 'default' | 'good' | 'bad' | 'info';
   sub?: string;
+  /** Optional InfoTip, in the card's top-right corner. */
+  info?: ReactNode;
 }) {
   const toneColor =
     tone === 'good'
@@ -214,9 +217,10 @@ export function StatCard({
           : 'text-gray-900';
   return (
     <View className="flex-1 rounded-2xl border border-gray-200 bg-white p-4">
-      <Text className="text-xs font-medium uppercase tracking-wide text-gray-500">
+      <Text className={`text-xs font-medium uppercase tracking-wide text-gray-500 ${info ? 'pr-5' : ''}`}>
         {label}
       </Text>
+      {info ? <View className="absolute right-3 top-3">{info}</View> : null}
       {/* Shrinks rather than wrapping when four cards share a row. */}
       <Text
         className={`mt-1 text-xl font-semibold ${toneColor}`}

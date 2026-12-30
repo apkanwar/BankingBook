@@ -3,9 +3,10 @@
 import { useState } from "react";
 import Link from "next/link";
 import { Pencil, Trash2, ArrowUpRight } from "lucide-react";
-import { activePlanOrder, monthSummary, planAsOf } from "@bankingbook/core";
+import { activePlanOrder, monthSummary, planAsOf, savingsRateInfo } from "@bankingbook/core";
 import { colors, formatCAD, formatPercentAccounting } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
+import { InfoTip } from "@/components/InfoTip";
 import { StatCard } from "@/components/StatCard";
 import { ProgressBar } from "@/components/ProgressBar";
 import { DonutWithLegend } from "@/components/charts/DonutWithLegend";
@@ -126,6 +127,22 @@ export default function Dashboard() {
           label="Savings Rate"
           value={showBudget ? formatPercentAccounting(summary.savingsRate) : HIDDEN}
           tone={!showBudget ? undefined : summary.savingsRate >= 0 ? "good" : "bad"}
+          info={
+            showBudget ? (
+              <InfoTip
+                label="Savings Rate"
+                text={savingsRateInfo(
+                  {
+                    income,
+                    investments: store.investmentsFor(store.monthKey),
+                    savingsRate: summary.savingsRate,
+                    targetPercent: percent,
+                  },
+                  formatPercentAccounting,
+                )}
+              />
+            ) : undefined
+          }
         />
       </div>
 

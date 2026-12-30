@@ -1,7 +1,9 @@
 "use client";
 
+import { savingsRateInfo } from "@bankingbook/core";
 import { colors, formatCAD, formatPercent, formatPercentAccounting } from "@bankingbook/ui";
 import { Card } from "@/components/Card";
+import { InfoTip } from "@/components/InfoTip";
 import { StatCard } from "@/components/StatCard";
 import { DonutWithLegend } from "@/components/charts/DonutWithLegend";
 import { BarChart } from "@/components/charts/BarChart";
@@ -102,6 +104,11 @@ export default function Yearly() {
               value={hidden(showBudget, formatPercentAccounting(savingsRate))}
               tone={!showBudget ? undefined : savingsRate >= 0 ? "good" : "bad"}
               sub={showBudget ? `spent ${formatPercent(expenseRate)}` : undefined}
+              info={
+                showBudget ? (
+                  <InfoTip label="Savings Rate" text={savingsRateInfo(null, formatPercentAccounting)} />
+                ) : undefined
+              }
             />
           </div>
 

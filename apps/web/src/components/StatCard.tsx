@@ -11,7 +11,7 @@ export function StatCard({
   value: string;
   sub?: string;
   tone?: "default" | "good" | "bad" | "brand" | "info";
-  /** Optional InfoTip (or similar) rendered beside the label. */
+  /** Optional InfoTip, in the card's top-right corner. */
   info?: ReactNode;
 }) {
   const toneText =
@@ -25,10 +25,10 @@ export function StatCard({
             ? "text-income"
             : "text-gray-900";
   return (
-    <div className="rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
-      <div className="flex items-center gap-1 text-xs font-medium uppercase tracking-wide text-gray-500">
+    <div className="relative rounded-2xl border border-gray-200 bg-white p-5 shadow-sm">
+      {info && <div className="absolute right-4 top-4 flex">{info}</div>}
+      <div className={`text-xs font-medium uppercase tracking-wide text-gray-500 ${info ? "pr-6" : ""}`}>
         {label}
-        {info}
       </div>
       <div className={`mt-2 text-2xl font-semibold tabular-nums ${toneText}`}>
         {value}

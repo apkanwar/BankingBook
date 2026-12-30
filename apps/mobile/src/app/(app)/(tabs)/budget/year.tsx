@@ -1,8 +1,10 @@
 import { Pressable, Switch, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { savingsRateInfo } from '@bankingbook/core';
 import { colors, formatCAD, formatPercent, formatPercentAccounting } from '@bankingbook/ui';
 
+import { InfoTip } from '@/components/InfoTip';
 import { Card, DetailHeader, EmptyText, Grid, Screen, StatCard } from '@/components/ui';
 import { DonutChart, BarChart, Legend } from '@/components/charts';
 import { CategoryTrendChart } from '@/components/CategoryTrendChart';
@@ -111,6 +113,11 @@ function YearlyScreen() {
               value={hidden(showBudget, formatPercentAccounting(savingsRate))}
               tone={!showBudget ? 'default' : savingsRate >= 0 ? 'good' : 'bad'}
               sub={showBudget ? `spent ${formatPercent(expenseRate)}` : undefined}
+              info={
+                showBudget ? (
+                  <InfoTip label="Savings Rate" text={savingsRateInfo(null, formatPercentAccounting)} />
+                ) : undefined
+              }
             />
           </Grid>
 
