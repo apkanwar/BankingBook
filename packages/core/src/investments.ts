@@ -834,10 +834,12 @@ export interface UnusedMoney {
 /**
  * Chequing as it should stand on December 31st of `year`: the balance
  * before the start date, plus each month from the start through December of
- * what the budget saved (completed months: actual; this month and later:
- * what the month sets aside, i.e. the savings target plus its recurring
- * investments from chequing, as if all of Spendable Left gets spent), less
- * contributions from chequing dated in the month, plus withdrawals. Contributions marked as not from chequing
+ * what the budget saved, less contributions from chequing dated in the month,
+ * plus withdrawals. Completed months count what they actually saved. Later
+ * months count what they set aside: the savings target plus their recurring
+ * investments from chequing, as if all of Spendable Left gets spent. This
+ * month counts the lower of the two, so going over budget lowers the estimate
+ * instead of being ignored. Contributions marked as not from chequing
  * (source "other") are left out. The Full Year View's Chequing figure.
  */
 export function unusedAtYearEnd(input: {
@@ -854,7 +856,9 @@ export function unusedAtYearEnd(input: {
   let total = input.openingBalance ?? 0;
   for (let mk = start; mk <= end; mk = nextMonthKey(mk)) {
     const m = input.monthSavings(mk);
-    total += mk < input.currentMonth ? m.actual : m.planned;
+    if (mk < input.currentMonth) total += m.actual;
+    else if (mk === input.currentMonth) total += Math.min(m.actual, m.planned);
+    else total += m.planned;
     for (const t of input.txns) {
       if (!t.date.startsWith(mk)) continue;
       if (t.direction === "withdrawal") total += t.amount;

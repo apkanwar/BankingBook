@@ -951,7 +951,7 @@ test("chequing: the balance before the start date adds to the total", () => {
 test("chequing at year end: actual months, then targets, less contributions through December", () => {
   const savings: Record<string, { planned: number; actual: number }> = {
     "2026-10": { planned: 800, actual: 700 },
-    "2026-11": { planned: 1000, actual: 300 },
+    "2026-11": { planned: 1000, actual: 1300 }, // $300 of budget still unspent
     "2026-12": { planned: 1000, actual: 0 },
   };
   const end = unusedAtYearEnd({
@@ -970,6 +970,42 @@ test("chequing at year end: actual months, then targets, less contributions thro
   });
   // 100 + (700 − 200) + (1000 + 50) + (1000 − 400)
   assert.equal(end, 2250);
+});
+
+test("chequing at year end: an over-budget month counts what it actually saved", () => {
+  // $4,000 income, 40% goal, $500 recurring investment, $2,352 spent: a 41.2%
+  // savings rate, but $452 over budget once the investment is set aside.
+  const series: RecurringContribution[] = [
+    { id: "r", accountId: "a", amount: 500, day: 5, startMonth: "2026-12", endMonth: null, source: "income" },
+  ];
+  const overview = (expenses: number) =>
+    investmentOverview({
+      accounts: [],
+      txns: [],
+      recurring: series,
+      settings: { ...DEFAULT_INVESTMENT_SETTINGS, trackingStartMonth: "2026-12" },
+      birthday: null,
+      year: 2026,
+      today: "2026-12-30",
+      monthSavings: (mk) => {
+        const s = monthSummary({
+          income: 4000,
+          expenses,
+          explicitSavings: 1600,
+          savingsPercent: 40,
+          investments: recurringFromChequingIn(series, mk),
+        });
+        return { planned: s.setAside, actual: s.actualSavings };
+      },
+      fmt: String,
+    });
+  const over = overview(2352);
+  assert.equal(over.unused.total, 1148);
+  assert.equal(over.unusedYearEnd, 1148); // not the 1600 the plan hoped for
+  // Under budget, what's left is still assumed spent.
+  const under = overview(1800);
+  assert.equal(under.unused.total, 1700);
+  assert.equal(under.unusedYearEnd, 1600);
 });
 
 test("recurring from chequing: the month's recurring contributions, Not From Chequing left out", () => {
