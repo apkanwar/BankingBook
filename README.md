@@ -38,6 +38,18 @@ pnpm typecheck                          # typecheck all packages
 pnpm lint                               # lint all packages
 ```
 
+## Releasing to Google Play
+
+From `apps/mobile`:
+
+```bash
+eas workflow:run play-store.yml   # build the .aab, upload to internal testing
+```
+
+Then promote the release in the Play Console. The upload uses the Google service
+account key stored on expo.dev (project → Credentials → Android); never commit it.
+The website's APK is separate, built by `.github/workflows/android-release.yml`.
+
 ## Stack
 
 - **Next.js (web) + Expo React Native (mobile)** sharing `packages/*`.
