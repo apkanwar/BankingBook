@@ -2,7 +2,7 @@
   "expo": {
     "name": "Banking Book",
     "slug": "bankingbook",
-    "version": "4.1.0",
+    "version": "4.1.1",
     "orientation": "default",
     "icon": "./assets/images/appIcon.png",
     "scheme": "bankingbook",
