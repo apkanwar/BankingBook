@@ -1,0 +1,29 @@
+# Builds the Android app bundle and uploads it to Google Play's internal
+# testing track. Nothing here reaches the public: promote the release to
+# closed testing or production in the Play Console.
+#
+# Runs only by hand, from apps/mobile:  eas workflow:run play-store.yml
+#
+# Needs the Google service account key on expo.dev (project → Credentials →
+# Android → com.rezpoint.bankingbook). The APK on the website is separate: see
+# .github/workflows/android-release.yml.
+name: Google Play
+
+on:
+  workflow_dispatch: {}
+
+jobs:
+  build:
+    name: Build app bundle
+    type: build
+    params:
+      platform: android
+      profile: production
+
+  submit:
+    name: Upload to internal testing
+    needs: [build]
+    type: submit
+    params:
+      profile: production
+      build_id: ${{ needs.build.outputs.build_id }}
