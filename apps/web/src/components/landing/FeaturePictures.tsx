@@ -79,19 +79,16 @@ function Screen({ className }: { className: string }) {
   );
 }
 
-/** The phones come out from behind the computer, with the same number on all. */
+/** A phone comes out from behind the computer, with the same number on it. */
 export function EveryScreen() {
   return (
     <div className="relative flex items-end justify-center">
-      <div className="pic-left">
-        <Screen className="h-20 w-11 rounded-lg border-[3px]" />
-      </div>
-      <div className="relative z-1 mx-2">
-        <Screen className="h-[72px] w-28 rounded-t-lg border-[3px]" />
+      <div className="relative z-1 mr-5">
+        <Screen className="h-20 w-[7.5rem] rounded-t-lg border-[3px]" />
         <div className="-mx-2 h-1.5 rounded-b-md bg-gray-700" />
       </div>
       <div className="pic-right">
-        <Screen className="h-20 w-11 rounded-lg border-[3px]" />
+        <Screen className="h-[5.5rem] w-[3.25rem] rounded-xl border-[3px]" />
       </div>
     </div>
   );

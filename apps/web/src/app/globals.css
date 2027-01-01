@@ -74,7 +74,7 @@ select.rounded-full {
      the goal     0  the slider goes to 30%; at 560 the spending cap comes
      the import   0  the bank's lines turn into expenses, 160 apart
      the room     0  a contribution drops in; at 320 the bar and what's left follow
-     the screens  0  the phones come out; at 380 all three fill up */
+     the screens  0  the phone comes out; at 380 both fill up */
 [data-moves] {
   --play: paused;
   --turn: 250ms;
@@ -122,9 +122,6 @@ select.rounded-full {
 }
 [data-moves] .pic-after {
   animation: arrive 300ms var(--move-out) calc(var(--turn) + 580ms) backwards var(--play);
-}
-[data-moves] .pic-left {
-  animation: from-right 560ms var(--move-out) var(--turn) backwards var(--play);
 }
 [data-moves] .pic-right {
   animation: from-left 560ms var(--move-out) var(--turn) backwards var(--play);
@@ -178,13 +175,8 @@ select.rounded-full {
     scale: 0.4667 1;
   }
 }
-@keyframes from-right {
-  from {
-    transform: translateX(64px) scale(0.85);
-  }
-}
 @keyframes from-left {
   from {
-    transform: translateX(-64px) scale(0.85);
+    transform: translateX(-80px) scale(0.85);
   }
 }

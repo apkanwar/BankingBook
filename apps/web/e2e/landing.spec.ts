@@ -74,10 +74,14 @@ test("the feature cards act out their pictures once they're in sight, with their
   await expect.poll(moving, { timeout: 8000 }).toBe(0);
 });
 
-test("the cards also play when the window shows them from the start", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 1500 });
-  await page.goto("/");
-  await expect(page.locator('[data-card][data-moves="on"]')).toHaveCount(4);
+test("the hero fills the window, and the cards wait under it", async ({ page }) => {
+  for (const height of [800, 1100, 1500]) {
+    await page.setViewportSize({ width: 1280, height });
+    await page.goto("/");
+    const top = (await page.locator("[data-card]").first().boundingBox())!.y;
+    expect(top, `${height} high`).toBeGreaterThanOrEqual(height);
+    await expect(page.locator('[data-card][data-moves="waiting"]')).toHaveCount(4);
+  }
 });
 
 /** A page of its own, for what has to be set before it opens. */

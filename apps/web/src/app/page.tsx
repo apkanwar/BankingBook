@@ -188,7 +188,9 @@ export default async function Landing() {
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center px-6">
         {/* Sized so that on a phone the badge, headline, text and every button
             fit in the first screen; the feature cards can sit below the fold. */}
-        <section className="flex w-full flex-col items-center pb-10 pt-6 text-center sm:pb-16 sm:pt-14">
+        {/* It fills the window under the header (4.25rem, 5.5rem from sm), so
+            the feature cards start below it and play as they're scrolled to. */}
+        <section className="flex min-h-[calc(100svh-4.25rem)] w-full flex-col items-center justify-center pb-10 pt-6 text-center sm:min-h-[calc(100svh-5.5rem)] sm:pb-14 sm:pt-4">
           <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">
             Built for Canadians 🍁
           </span>
