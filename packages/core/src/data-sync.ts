@@ -16,25 +16,52 @@ export interface WriteQueue {
    * they were made, so the last change wins. `after` names keys this write
    * needs saved first without queueing behind it, e.g. the category a new
    * expense points to. Everything else runs in parallel.
+   *
+   * `replaces` marks a write that sets the whole value, like a setting: if a
+   * newer one comes along while it's still waiting its turn, it's skipped. So
+   * dragging a slider sends the first step and the last, not every one.
    */
   run: (
     ctx: string,
-    order: { key: string; after?: (string | null | undefined)[] },
+    order: { key: string; after?: (string | null | undefined)[]; replaces?: boolean },
     write: () => PromiseLike<WriteResult>,
   ) => Promise<void>;
-  /** Resolves when every write made so far has finished. */
+  /** Resolves when every write made so far has finished (or is stuck). */
   settled: () => Promise<void>;
 }
 
-export function createWriteQueue(onError: (ctx: string, message: string) => void): WriteQueue {
+/** A request can hang for good on a bad connection. Past this, whatever is
+ *  waiting for it goes ahead. */
+const STUCK_AFTER_MS = 10_000;
+
+export function createWriteQueue(
+  onError: (ctx: string, message: string) => void,
+  stuckAfterMs = STUCK_AFTER_MS,
+): WriteQueue {
   // The latest write of each key, while it's still running.
   const latest = new Map<string, Promise<void>>();
+  // These never reject: a failed write is reported, not thrown.
+  const finished = async (writes: Promise<void>[]) => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stuck = new Promise<void>((resolve) => {
+      timer = setTimeout(resolve, stuckAfterMs);
+    });
+    await Promise.race([Promise.all(writes), stuck]);
+    clearTimeout(timer);
+  };
+  // The newest whole-value write of each key that has one waiting.
+  const newest = new Map<string, object>();
   return {
-    run(ctx, { key, after = [] }, write) {
+    run(ctx, { key, after = [], replaces = false }, write) {
       const first = [key, ...after].flatMap((k) => (k && latest.get(k)) || []);
+      const me = {};
+      if (replaces) newest.set(key, me);
       const done = (async () => {
-        // These never reject: a failed write is reported, not thrown.
-        if (first.length > 0) await Promise.all(first);
+        if (first.length > 0) await finished(first);
+        if (replaces) {
+          if (newest.get(key) !== me) return;
+          newest.delete(key);
+        }
         try {
           const { error } = await write();
           if (error) onError(ctx, error.message);
@@ -49,7 +76,7 @@ export function createWriteQueue(onError: (ctx: string, message: string) => void
       return done;
     },
     async settled() {
-      while (latest.size > 0) await Promise.all(latest.values());
+      if (latest.size > 0) await finished([...latest.values()]);
     },
   };
 }

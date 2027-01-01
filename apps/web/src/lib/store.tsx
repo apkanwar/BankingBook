@@ -531,7 +531,9 @@ export function BudgetProvider({
   const [recExpenses, setRecExpenses] = useState<RecExpSeries[]>([]);
   const [oneTime, setOneTime] = useState<OneTimeExpense[]>([]);
   const [plans, setPlans] = useState<PaymentPlan[]>([]);
-  const [recurringContributions, setRecurringContributions] = useState<RecurringContribution[]>([]);
+  // Null until the investments load: what depends on them waits, rather than
+  // working as if there were none.
+  const [recurringContributions, setRecurringContributions] = useState<RecurringContribution[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [descriptions, setDescriptions] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -852,7 +854,7 @@ export function BudgetProvider({
           if (p.date.startsWith(mk)) rows.push({ category: plan.category, amount: p.amount, date: p.date });
       return rows;
     };
-    const investmentsFor = (mk: string) => recurringFromChequingIn(recurringContributions, mk);
+    const investmentsFor = (mk: string) => recurringFromChequingIn(recurringContributions ?? [], mk);
 
     // Full expense rows dated within [start, end] — one-time + resolved
     // recurring instances, but NOT plan payoffs (those already pay down a plan's
@@ -1234,7 +1236,7 @@ export function BudgetProvider({
     const inScope = (key: string | null | undefined) => key === savingsAdviceScope;
     // Hidden everywhere when turned off in settings, or cleared in this scope.
     const savingsAdvice =
-      computedAdvice && !readOnly && notificationSettings.savingsPlan && !inScope(clearedAdviceKey)
+      computedAdvice && recurringContributions && !readOnly && notificationSettings.savingsPlan && !inScope(clearedAdviceKey)
         ? computedAdvice
         : null;
     const savingsAdviceDismissed = savingsAdvice !== null && inScope(dismissedAdviceKey);
@@ -2018,7 +2020,7 @@ export function BudgetProvider({
    */
   const autoPlanFp = useRef<string | null>(null);
   useEffect(() => {
-    if (loading) return;
+    if (loading || !recurringContributions) return;
     const today = todayKey();
     const fp = JSON.stringify([
       oneTime.map((e) => [e.date, e.amount, e.category]),
@@ -2045,7 +2047,7 @@ export function BudgetProvider({
     autoPlanFp.current = fp;
     value.rebalanceAutoPlans();
   }, [
-    loading, oneTime, recExpenses, incomeSeries, savingsOverrides,
+    loading, recurringContributions, oneTime, recExpenses, incomeSeries, savingsOverrides,
     yearlyGoals, plans, value, readOnly,
   ]);
 

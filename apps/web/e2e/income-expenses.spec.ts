@@ -195,6 +195,7 @@ test("an expense needs a category", async ({ open, page, user }) => {
   await add(page, "Expense");
   await fillField(dialog(page), "Description", "Mystery");
   await fillField(dialog(page), "Category", "");
+  await dialog(page).getByRole("heading").click(); // closes the category list, which covers Amount
   await fillField(dialog(page), "Amount", "5");
   await dialog(page).getByRole("button", { name: "Add Expense" }).click();
   await expect(dialog(page)).toBeVisible();

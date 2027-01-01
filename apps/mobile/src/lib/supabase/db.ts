@@ -600,7 +600,7 @@ export function pUpdateProfile(
     investment_settings?: InvestmentSettings;
   },
 ) {
-  void writes.run("profile.update", { key: userId }, () =>
+  void writes.run("profile.update", { key: `${userId}|${Object.keys(patch).join()}`, replaces: true }, () =>
     s.from("profiles").update(patch).eq("id", userId),
   );
 }
@@ -661,7 +661,7 @@ export function pClearNotifications(s: Db, userId: string) {
 
 export function pMonthOverride(s: Db, userId: string, monthKey: string, percent: number | null) {
   if (percent === null) {
-    void writes.run("monthSetting.delete", { key: `${userId}|${monthKey}` }, () =>
+    void writes.run("monthSetting.delete", { key: `${userId}|${monthKey}`, replaces: true }, () =>
       s
         .from("month_settings")
         .delete()
@@ -670,7 +670,7 @@ export function pMonthOverride(s: Db, userId: string, monthKey: string, percent:
     );
     return;
   }
-  void writes.run("monthSetting.upsert", { key: `${userId}|${monthKey}` }, () =>
+  void writes.run("monthSetting.upsert", { key: `${userId}|${monthKey}`, replaces: true }, () =>
     s
       .from("month_settings")
       .upsert(

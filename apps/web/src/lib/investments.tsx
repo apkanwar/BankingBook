@@ -177,6 +177,7 @@ export function InvestmentsProvider({
   const userId = useRef<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [available, setAvailable] = useState(true);
+  const [loaded, setLoaded] = useState(false);
   const [accounts, setAccounts] = useState<InvestmentAccount[]>([]);
   const [oneTimeTxns, setOneTimeTxns] = useState<InvestmentTxn[]>([]);
   const [recurring, setRecurring] = useState<RecurringContribution[]>([]);
@@ -188,9 +189,11 @@ export function InvestmentsProvider({
     (async () => {
       const raw = await fetchInvestments(supabase, ownerId).catch(() => null);
       if (cancelled) return;
-      if (raw) {
+      // A refresh that fails keeps what's already here.
+      if (raw && (raw.ok || !userId.current)) {
         // Saving over settings that didn't load would reset them.
         userId.current = raw.ok ? raw.userId : null;
+        setLoaded(raw.ok);
         setAvailable(raw.ok);
         setAccounts(raw.accounts.map(toAccount));
         setOneTimeTxns(raw.txns.map(toTxn));
@@ -207,7 +210,9 @@ export function InvestmentsProvider({
 
   // The budget sets recurring contributions from chequing aside each month.
   const { setRecurringContributions } = store;
-  useEffect(() => setRecurringContributions(recurring), [recurring, setRecurringContributions]);
+  useEffect(() => {
+    if (loaded) setRecurringContributions(recurring);
+  }, [loaded, recurring, setRecurringContributions]);
 
   const { monthSavings, year } = store;
   const birthday = store.bookBirthday;

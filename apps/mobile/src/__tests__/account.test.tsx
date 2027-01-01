@@ -23,7 +23,7 @@ test('savings advice: shown, applied to the months left', async () => {
   const user = await behind();
   setNow(NOW);
   const live = await renderApp(<Notifications />, user);
-  expect(text()).toContain("You're Behind on Savings | November: 30% → 50% | December: 30% → 50%");
+  await waitFor(() => expect(text()).toContain("You're Behind on Savings | November: 30% → 50% | December: 30% → 50%"));
   await press("Apply Now You're Behind on Savings");
   await reload(live);
   expect(live.current.store.savingsAdvice).toBeNull();
@@ -37,7 +37,7 @@ test('savings advice: investments count, and January starts quiet', async () => 
   await seed.recurringContribution(user, id, { amount: 400, day: 5, from: '2026-11' });
   setNow(NOW);
   await renderApp(<Notifications />, user);
-  expect(text()).toContain('November: 30% → 40%');
+  await waitFor(() => expect(text()).toContain('November: 30% → 40%'));
   await screen.unmount();
   setNow('2027-01-01T09:00:00-05:00');
   const january = await renderApp(<Notifications />, user);

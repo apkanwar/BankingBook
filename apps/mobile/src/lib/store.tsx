@@ -543,7 +543,9 @@ export function BudgetProvider({
   const [recExpenses, setRecExpenses] = useState<RecExpSeries[]>([]);
   const [oneTime, setOneTime] = useState<OneTimeExpense[]>([]);
   const [plans, setPlans] = useState<PaymentPlan[]>([]);
-  const [recurringContributions, setRecurringContributions] = useState<RecurringContribution[]>([]);
+  // Null until the investments load: what depends on them waits, rather than
+  // working as if there were none.
+  const [recurringContributions, setRecurringContributions] = useState<RecurringContribution[] | null>(null);
   const [categories, setCategories] = useState<Category[]>([]);
   const [descriptions, setDescriptions] = useState<string[]>([]);
   const [notifications, setNotifications] = useState<AppNotification[]>([]);
@@ -873,7 +875,7 @@ export function BudgetProvider({
           if (p.date.startsWith(mk)) rows.push({ category: plan.category, amount: p.amount, date: p.date });
       return rows;
     };
-    const investmentsFor = (mk: string) => recurringFromChequingIn(recurringContributions, mk);
+    const investmentsFor = (mk: string) => recurringFromChequingIn(recurringContributions ?? [], mk);
 
     // Real current month's pulse, independent of the selected month.
     const nowMk = `${currentYear}-${pad(new Date().getMonth() + 1)}`;
@@ -1274,7 +1276,7 @@ export function BudgetProvider({
     const savingsAdviceScope = `${realMonthKey}|${goalFor(currentYear)}|${pctForMonth(realMonthKey)}`;
     const inScope = (key: string | null | undefined) => key === savingsAdviceScope;
     const savingsAdvice =
-      computedAdvice && !readOnly && savingsPlanAlerts && !inScope(clearedAdviceKey)
+      computedAdvice && recurringContributions && !readOnly && savingsPlanAlerts && !inScope(clearedAdviceKey)
         ? computedAdvice
         : null;
     const savingsAdviceDismissed =
@@ -2073,7 +2075,7 @@ export function BudgetProvider({
    */
   const autoPlanFp = useRef<string | null>(null);
   useEffect(() => {
-    if (loading) return;
+    if (loading || !recurringContributions) return;
     const today = todayKey();
     const fp = JSON.stringify([
       oneTime.map((e) => [e.date, e.amount, e.category]),
@@ -2100,7 +2102,7 @@ export function BudgetProvider({
     autoPlanFp.current = fp;
     value.rebalanceAutoPlans();
   }, [
-    loading, oneTime, recExpenses, incomeSeries, savingsOverrides,
+    loading, recurringContributions, oneTime, recExpenses, incomeSeries, savingsOverrides,
     yearlyGoals, plans, value, readOnly,
   ]);
 

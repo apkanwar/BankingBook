@@ -70,9 +70,10 @@ test("Auto-Plan spreads the balance to December, adjusts to spending, and clears
   await open("/plans", { now: NOW });
   await page.getByRole("switch", { name: "Auto-Plan Trip" }).click();
   await expect(page.getByText("$1,500.00 scheduled through December")).toBeVisible();
-  await page.waitForLoadState("networkidle");
+  await expect
+    .poll(async () => (await payments(id)).map((r) => r.date))
+    .toEqual(["2026-10-31", "2026-11-30", "2026-12-31"]);
   let rows = await payments(id);
-  expect(rows.map((r) => r.date)).toEqual(["2026-10-31", "2026-11-30", "2026-12-31"]);
   expect(rows.reduce((s, r) => s + r.amount, 0)).toBeCloseTo(1500, 2);
   const october = rows[0]!.amount;
 
@@ -96,7 +97,37 @@ test("Auto-Plan spreads the balance to December, adjusts to spending, and clears
   await expect.poll(() => payments(id)).toEqual([]);
 });
 
-test("Auto-Plan on the year's last day, and after it", async ({ open, page, user }) => {
+test("Auto-Plan waits for investments, and leaves its schedule alone if they can't be read", async ({ open, page, user, pageErrors }) => {
+  await autoPlanUser(user);
+  const account = await seed.account(user, { name: "Save", kind: "savings" });
+  await seed.recurringContribution(user, account, { amount: 900, day: 5, from: "2026-11" }); // little room left from November
+  const id = await seed.plan(user, { name: "Trip", auto: true, items: [{ label: "Flights", amount: 1500 }] });
+  await open("/plans", { now: NOW });
+  await expect.poll(async () => (await payments(id)).reduce((s, r) => s + r.amount, 0)).toBeCloseTo(1500, 2);
+  await page.waitForTimeout(500);
+  const rows = await payments(id);
+  expect(rows[0]!.amount).toBeGreaterThan(rows[1]!.amount); // October has more room
+
+  const writes: string[] = [];
+  page.on("request", (r) => {
+    if (r.url().includes("/payment_plan_payments") && r.method() !== "GET") writes.push(r.method());
+  });
+  let broken = false;
+  await page.route("**/rest/v1/investment_recurring*", async (route) => {
+    if (broken) return route.fulfill({ status: 400, body: '{"message":"down"}' });
+    await new Promise((r) => setTimeout(r, 800));
+    await route.continue();
+  });
+  for (broken of [false, true]) {
+    await reload(page);
+    await page.waitForTimeout(1500);
+    expect(writes).toEqual([]);
+    expect(await payments(id)).toEqual(rows);
+  }
+  pageErrors.length = 0; // the failed request itself
+});
+
+test("Auto-Plan on the year's last day, and after it", async ({ open, user }) => {
   await autoPlanUser(user);
   const id = await seed.plan(user, {
     name: "Trip",

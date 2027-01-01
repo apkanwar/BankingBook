@@ -68,6 +68,29 @@ test("a failed write is reported and doesn't hold up the next", async () => {
   assert.ok(log.includes("end third"));
 });
 
+test("dragging a slider saves the first step and the last, not every one", async () => {
+  const { log, queue, write } = recorder();
+  for (const v of [5, 10, 15, 20, 25])
+    void queue.run("rate", { key: "month", replaces: true }, write(`${v}%`, 10));
+  await queue.settled();
+  assert.deepEqual(log, ["start 5%", "end 5%", "start 25%", "end 25%"]);
+  void queue.run("rate", { key: "month", replaces: true }, write("30%", 1));
+  await queue.settled();
+  assert.equal(log.at(-1), "end 30%");
+});
+
+test("a request that never finishes doesn't block later saves or a refresh", async () => {
+  const log: string[] = [];
+  const queue = createWriteQueue(() => {}, 20);
+  void queue.run("hangs", { key: "k" }, () => new Promise(() => {}));
+  await queue.settled();
+  await queue.run("next", { key: "k" }, async () => {
+    log.push("next");
+    return OK;
+  });
+  assert.deepEqual(log, ["next"]);
+});
+
 test("fetchAllPages reads past the per-request limit", async () => {
   for (const total of [0, 3, PAGE_SIZE - 1, PAGE_SIZE, PAGE_SIZE + 1, PAGE_SIZE * 2 + 50]) {
     const table = Array.from({ length: total }, (_, i) => i);
