@@ -1,3 +1,4 @@
+import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
@@ -5,6 +6,8 @@ import { Target, Upload, Smartphone, PiggyBank } from "lucide-react";
 import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
 import { SiteFooter } from "@/components/SiteFooter";
+import { EveryDollar } from "@/components/landing/EveryDollar";
+import { InSight } from "@/components/landing/InSight";
 import {
   APP_STORE_URL,
   COMPANY,
@@ -137,7 +140,7 @@ export default async function Landing() {
               rel="noopener noreferrer"
               aria-label="Download on the App Store"
               title="Download on the App Store"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand hover:brightness-95"
+              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand hover:brightness-95"
             >
               <Image
                 src="/appStore.png"
@@ -152,7 +155,7 @@ export default async function Landing() {
               href={ANDROID_APK_URL}
               aria-label="Download for Android"
               title="Download for Android"
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white hover:brightness-95"
+              className="press flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-brand text-white hover:brightness-95"
             >
               <AndroidMark className="h-5 w-5" />
             </a>
@@ -160,7 +163,7 @@ export default async function Landing() {
           {user ? (
             <Link
               href="/dashboard"
-              className="flex shrink-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 shadow-sm hover:bg-gray-50 sm:pr-3"
+              className="press flex shrink-0 items-center gap-2 rounded-full border border-gray-200 bg-white p-1 shadow-sm hover:bg-gray-50 sm:pr-3"
             >
               <Image
                 src={`/profile/${avatar}.png`}
@@ -174,7 +177,7 @@ export default async function Landing() {
           ) : (
             <Link
               href="/login"
-              className="shrink-0 whitespace-nowrap rounded-full bg-brand px-3 py-2 text-sm font-semibold text-white hover:brightness-95 sm:px-4"
+              className="press shrink-0 whitespace-nowrap rounded-full bg-brand px-3 py-2 text-sm font-semibold text-white hover:brightness-95 sm:px-4"
             >
               Sign In
             </Link>
@@ -185,7 +188,7 @@ export default async function Landing() {
       <main className="mx-auto flex w-full max-w-6xl flex-1 flex-col items-center px-6">
         {/* Sized so that on a phone the badge, headline, text and every button
             fit in the first screen; the feature cards can sit below the fold. */}
-        <section className="flex flex-col items-center pb-10 pt-6 text-center sm:py-20">
+        <section className="flex w-full flex-col items-center pb-10 pt-6 text-center sm:pb-16 sm:pt-14">
           <span className="rounded-full bg-brand-100 px-3 py-1 text-xs font-semibold text-brand-700">
             Built for Canadians 🍁
           </span>
@@ -202,7 +205,7 @@ export default async function Landing() {
               href={APP_STORE_URL}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center gap-2 rounded-full border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+              className="press flex items-center gap-2 rounded-full border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
             >
               <Image
                 src="/appStore.png"
@@ -215,7 +218,7 @@ export default async function Landing() {
             </a>
             <a
               href={ANDROID_APK_URL}
-              className="flex items-center gap-2 rounded-full border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
+              className="press flex items-center gap-2 rounded-full border border-brand-200 bg-white px-4 py-2.5 text-sm font-semibold text-brand-700 hover:bg-brand-100"
             >
               <AndroidMark className="h-5 w-5 text-[#3DDC84]" />
               Android
@@ -224,14 +227,17 @@ export default async function Landing() {
           <div className="mt-3 flex gap-3 sm:mt-8">
             <Link
               href="/dashboard"
-              className="rounded-full bg-brand px-6 py-3 text-base font-semibold text-white shadow-sm hover:brightness-95"
+              className="press rounded-full bg-brand px-6 py-3 text-base font-semibold text-white shadow-sm hover:brightness-95"
             >
               Open the Dashboard
             </Link>
           </div>
+          <div className="mt-10 flex w-full justify-center sm:mt-12">
+            <EveryDollar />
+          </div>
         </section>
 
-        <section
+        <InSight
           aria-labelledby="features-heading"
           className="grid w-full gap-6 pb-24 md:grid-cols-2 lg:grid-cols-4"
         >
@@ -240,19 +246,20 @@ export default async function Landing() {
           <h2 id="features-heading" className="sr-only">
             Features
           </h2>
-          {FEATURES.map((f) => (
+          {FEATURES.map((f, n) => (
             <div
               key={f.title}
-              className="rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
+              style={{ "--n": n } as CSSProperties}
+              className="lifts rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
             >
-              <f.Icon className="h-8 w-8 text-brand-500" />
+              <f.Icon className="drawn h-8 w-8 text-brand-500" />
               <h3 className="mt-4 text-lg font-semibold">{f.title}</h3>
               <p className="mt-2 text-sm leading-relaxed text-gray-500">
                 {f.body}
               </p>
             </div>
           ))}
-        </section>
+        </InSight>
       </main>
 
       <SiteFooter />

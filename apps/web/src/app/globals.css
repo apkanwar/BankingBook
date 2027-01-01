@@ -23,3 +23,77 @@ select.rounded-full {
   background-size: 1rem;
   padding-right: 2.5rem;
 }
+
+/* What moves on the homepage. Two curves: one for what comes or goes, one for
+   what travels. Everything here is as the page has it until its code says it
+   may wait, which it never does with Reduce Motion. */
+:root {
+  --move-out: cubic-bezier(0.32, 0.72, 0, 1);
+  --move-across: cubic-bezier(0.77, 0, 0.175, 1);
+}
+
+/* A button gives a little under a finger. */
+@media (prefers-reduced-motion: no-preference) {
+  .press {
+    transition: scale 150ms var(--move-out);
+  }
+  .press:active {
+    scale: 0.97;
+  }
+}
+
+/* The paycheque before its dollars have a job (components/landing/EveryDollar). */
+.every-dollar[data-waits] [data-fills] {
+  opacity: 0.3;
+}
+.every-dollar[data-waits] :is([data-amount], [data-done]) {
+  opacity: 0;
+}
+.flying-dollars {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  pointer-events: none;
+}
+.flying-dollars > span {
+  position: absolute;
+  display: block;
+  padding: 0.25rem 0.75rem;
+  border-radius: 999px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  box-shadow: 0 8px 18px rgb(0 50 111 / 0.25);
+}
+
+/* The feature cards lift into their row, and their icons are drawn with a pen
+   (components/landing/InSight). Their text is there all along. */
+[data-moves="waiting"] .lifts {
+  transform: translateY(24px);
+}
+[data-moves="waiting"] .drawn {
+  opacity: 0;
+}
+[data-moves="on"] .lifts {
+  animation: lift 560ms var(--move-out) calc(var(--n) * 70ms) backwards;
+}
+[data-moves="on"] .drawn * {
+  stroke-dasharray: 1;
+  animation: draw 900ms var(--move-across) calc(var(--n) * 130ms + 100ms) backwards;
+}
+@keyframes lift {
+  from {
+    transform: translateY(24px);
+  }
+}
+@keyframes draw {
+  /* Round ends show as dots before there's a line. */
+  from {
+    stroke-dashoffset: 1;
+    opacity: 0;
+  }
+  6% {
+    opacity: 1;
+  }
+}
