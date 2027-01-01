@@ -8,7 +8,7 @@ export const PUBLISHABLE_KEY =
   process.env.E2E_PUBLISHABLE_KEY ?? "sb_publishable_ACJWlzQHlZjBrEguHvfOxg_3BJgxAaH";
 const SECRET_KEY = process.env.E2E_SECRET_KEY;
 if (!SECRET_KEY) throw new Error("Set E2E_SECRET_KEY to the local Supabase's secret key: see apps/web/e2e/README.md.");
-const PASSWORD = "local-test-only";
+export const PASSWORD = "local-test-only";
 
 /** Bypasses row-level security: for seeding and checking what was saved. */
 export const admin: SupabaseClient = createClient(API_URL, SECRET_KEY, {

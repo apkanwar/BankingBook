@@ -80,7 +80,7 @@ test("contributions and withdrawals move Chequing, room and balances", async ({ 
   await expect(chequing).toContainText("$4,800.00");
   await reload(page);
   await expect(chequing).toContainText("$4,800.00");
-  await expect(card(page, "Accounts")).toContainText("My TFSA+$1,400.00 this year$1,400.00");
+  await expect(card(page, "Accounts")).toContainText("My TFSATest Bank · +$1,400.00 this year$1,400.00");
   await expect(card(page, "Contribution Room · 2026")).toContainText("$107,300.00 left"); // withdrawals return next year
 
   const activity = card(page, "Activity");

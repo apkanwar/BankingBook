@@ -34,6 +34,8 @@ pnpm install                            # install everything
 pnpm web                                # run the Next.js web app
 pnpm mobile                             # run the Expo app (then i / a)
 pnpm --filter @bankingbook/core test    # budget-math tests
+pnpm --filter @bankingbook/web e2e      # the website in a browser (see apps/web/e2e/README.md)
+pnpm --filter @bankingbook/mobile test  # the phone app's screens (same setup)
 pnpm typecheck                          # typecheck all packages
 pnpm lint                               # lint all packages
 ```
