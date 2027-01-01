@@ -32,7 +32,6 @@ interface ReviewRow {
   amount: string;
 }
 
-const today = () => new Date().toISOString().slice(0, 10);
 const uid = () =>
   typeof crypto !== "undefined" && crypto.randomUUID
     ? crypto.randomUUID()
@@ -57,7 +56,7 @@ function buildRows(
       id: uid(),
       include: t.amount < 0, // spending by default; credits unticked
       isCredit: t.amount >= 0,
-      date: t.date ?? today(),
+      date: t.date ?? todayKey(),
       description,
       category,
       amount: Math.abs(t.amount).toFixed(2),
@@ -197,12 +196,14 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
     for (const r of included) {
       const amt = parseFloat(r.amount);
       if (!amt || amt <= 0 || !r.description.trim()) continue;
-      store.addCategory(r.category);
+      // An expense can't be saved without a category.
+      const category = r.category.trim() || "Miscellaneous";
+      store.addCategory(category);
       store.addDescription(r.description.trim());
       store.addExpense({
         type: "one_time",
         date: r.date,
-        category: r.category,
+        category,
         description: r.description.trim(),
         amount: amt,
       });

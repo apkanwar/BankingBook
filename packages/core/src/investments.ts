@@ -108,6 +108,7 @@ export const TFSA_LIMITS: Record<number, number> = {
   2019: 6000, 2020: 6000, 2021: 6000, 2022: 6000,
   2023: 6500,
   2024: 7000, 2025: 7000, 2026: 7000,
+  2027: 7500,
 };
 
 export const TFSA_FIRST_YEAR = 2009;
@@ -734,6 +735,25 @@ export function fhsaRoom(
   };
 }
 
+export interface InvestmentsYearView {
+  /** Only the year under way has both a "so far" and a "full year". */
+  canToggle: boolean;
+  /** Show December 31st's figures rather than today's. */
+  fullYear: boolean;
+  /** Those figures are still an estimate (the year isn't over). */
+  estimated: boolean;
+}
+
+/**
+ * How Investments shows `year`, the same rule as the Yearly tab: the current
+ * year follows the Full Year View switch; any other year has no switch and is
+ * always shown in full. A finished year's figures are final.
+ */
+export function investmentsYearView(year: number, todayYear: number, switchedOn: boolean): InvestmentsYearView {
+  const canToggle = year === todayYear;
+  return { canToggle, fullYear: !canToggle || switchedOn, estimated: year >= todayYear };
+}
+
 /** The room as it will stand on December 31st: scheduled contributions
  *  (recurring and future-dated) counted as made. The Full Year View. */
 export function roomAtYearEnd(r: RoomStatus): RoomStatus {
@@ -841,6 +861,8 @@ export interface UnusedMoney {
  * month counts the lower of the two, so going over budget lowers the estimate
  * instead of being ignored. Contributions marked as not from chequing
  * (source "other") are left out. The Full Year View's Chequing figure.
+ * Null when `year` ended before the start date: nothing was tracked yet, and
+ * the opening balance is from later than that.
  */
 export function unusedAtYearEnd(input: {
   txns: InvestmentTxn[];
@@ -850,9 +872,10 @@ export function unusedAtYearEnd(input: {
   trackingStartMonth: string | null;
   openingBalance?: number;
   monthSavings: (mk: string) => { planned: number; actual: number };
-}): number {
+}): number | null {
   const start = input.trackingStartMonth ?? input.currentMonth;
   const end = `${input.year}-12`;
+  if (end < start) return null;
   let total = input.openingBalance ?? 0;
   for (let mk = start; mk <= end; mk = nextMonthKey(mk)) {
     const m = input.monthSavings(mk);
@@ -1018,8 +1041,9 @@ export interface InvestmentOverview {
   /** Room for the viewed year. */
   room: RoomStatus[];
   unused: UnusedMoney;
-  /** Chequing estimated for December 31st of the viewed year. */
-  unusedYearEnd: number;
+  /** Chequing on December 31st of the viewed year (an estimate until the year
+   *  is over), or null when it ended before Chequing was tracked. */
+  unusedYearEnd: number | null;
   /** Over-contribution warnings for the real current year. */
   alerts: InvestmentAlert[];
 }

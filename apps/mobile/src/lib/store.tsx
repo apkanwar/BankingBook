@@ -28,6 +28,7 @@ import {
   expectedDiscretionarySpend,
   toAvatarPreset,
   type CatchUpResult,
+  type RemainingMonth,
   type SavingsPlanAdvice,
   type LookupPreset,
   type LookupPresetItem,
@@ -39,7 +40,7 @@ import {
   descriptionKey,
 } from "@bankingbook/core";
 import { formatCAD } from "@bankingbook/ui";
-import { endOfMonth, todayKey } from "./dates";
+import { endOfMonth, localDate, todayKey } from "./dates";
 import {
   db,
   fetchAll,
@@ -286,6 +287,9 @@ function withRevision<R extends { month: string }>(revisions: R[], rev: R): R[] 
 
 export interface Store {
   loading: boolean;
+  /** The book couldn't be read; `loading` stays true, so nothing acts on (or
+   *  saves over) data that only looks empty. */
+  loadFailed: boolean;
 
   year: number;
   month: number;
@@ -522,6 +526,7 @@ export function BudgetProvider({
   const usedColors = useRef<Set<string>>(new Set());
 
   const [loading, setLoading] = useState(true);
+  const [loadFailed, setLoadFailed] = useState(false);
   const [user, setUser] = useState<AppUser | null>(null);
   const [bookBirthday, setBookBirthday] = useState<string | null>(null);
   const [year, setYear] = useState(() => new Date().getFullYear());
@@ -570,8 +575,17 @@ export function BudgetProvider({
     [],
   );
   const hydrate = useCallback(async () => {
-    const raw = await fetchAll(supabase, ownerId);
+    let raw: Awaited<ReturnType<typeof fetchAll>>;
+    try {
+      raw = await fetchAll(supabase, ownerId);
+    } catch (e) {
+      // A failed pull-to-refresh keeps what's already on screen.
+      console.error("[budget:load]", e instanceof Error ? e.message : e);
+      if (mounted.current) setLoadFailed(true);
+      return;
+    }
     if (!mounted.current) return;
+      setLoadFailed(false);
       if (!raw) {
         setLoading(false);
         return;
@@ -719,7 +733,7 @@ export function BudgetProvider({
           id: n.id,
           title: n.title,
           body: n.body,
-          date: n.created_at.slice(0, 10),
+          date: localDate(n.created_at),
           at: n.created_at,
           read: n.read_at != null,
         })),
@@ -738,7 +752,17 @@ export function BudgetProvider({
 
   const value = useMemo<Store>(() => {
     const uoid = authId;
-    const catId = (name: string) => catIdByName.current.get(name) ?? null;
+    // The saved spelling of a category: "gifts" is the existing "Gifts".
+    const catName = (name: string) => {
+      const lower = name.trim().toLowerCase();
+      for (const known of catIdByName.current.keys()) if (known.toLowerCase() === lower) return known;
+      return name.trim();
+    };
+    const catId = (name: string) => catIdByName.current.get(catName(name)) ?? null;
+    // A series' day after an edit. One due on the 31st shows as the 30th in
+    // November; saving that unchanged mustn't move it to the 30th for good.
+    const movedDay = (date: string | undefined, day: number) =>
+      !date || date === dateInMonth(monthKey, day) ? day : dayOf(date);
 
     // Years selectable in the UI: the current year by default, expanding to
     // span any year the user actually has data in (past or future) plus the
@@ -780,7 +804,7 @@ export function BudgetProvider({
               id: s.id,
               source: r.source,
               amount: r.amount,
-              date: `${monthKey}-${pad(r.day)}`,
+              date: dateInMonth(monthKey, r.day),
               recurring: true as const,
             },
           ]
@@ -794,7 +818,7 @@ export function BudgetProvider({
         ? [
             {
               id: s.id,
-              date: `${monthKey}-${pad(r.day)}`,
+              date: dateInMonth(monthKey, r.day),
               category: r.category,
               description: r.description,
               amount: r.amount,
@@ -886,7 +910,7 @@ export function BudgetProvider({
           if (ser.endMonth && mk > ser.endMonth) break;
           const r = resolve(ser.revisions, mk);
           if (!r) continue;
-          const date = `${mk}-${pad(r.day)}`;
+          const date = dateInMonth(mk, r.day);
           if (date >= lo && date <= hi)
             rows.push({
               id: ser.id,
@@ -1209,7 +1233,7 @@ export function BudgetProvider({
       });
       completed.push({ month: mk, income: inc, actualSavings: s.actualSavings });
     }
-    const remaining: { month: string; projectedIncome: number; committed: number }[] = [];
+    const remaining: RemainingMonth[] = [];
     for (let m = realM; m <= 12; m++) {
       const mk = `${currentYear}-${pad(m)}`;
       // Everything already dated in the month: recurring, scheduled payoffs,
@@ -1218,7 +1242,12 @@ export function BudgetProvider({
       // smaller than what the month has already used, which lands as a
       // negative Spendable Left the moment the plan is applied.
       const committed = expenseRowsForMonth(mk).reduce((s, r) => s + r.amount, 0);
-      remaining.push({ month: mk, projectedIncome: incomeForMonth(mk), committed });
+      remaining.push({
+        month: mk,
+        projectedIncome: incomeForMonth(mk),
+        committed,
+        investments: investmentsFor(mk),
+      });
     }
     const catchUpPlan: CatchUpResult = computeCatchUp(goalFor(currentYear), completed, remaining);
     // Months overspent past their income are paid from chequing, which comes
@@ -1295,6 +1324,7 @@ export function BudgetProvider({
 
     return {
       loading,
+      loadFailed,
       year,
       month,
       monthKey,
@@ -1415,7 +1445,7 @@ export function BudgetProvider({
                 active: true,
                 source: patch.source ?? base.source,
                 amount: patch.amount ?? base.amount,
-                day: patch.date ? dayOf(patch.date) : base.day,
+                day: movedDay(patch.date, base.day),
               }),
             };
           }),
@@ -1431,7 +1461,7 @@ export function BudgetProvider({
             active: true,
             label: patch.source ?? base.source,
             amount: patch.amount ?? base.amount,
-            day: patch.date ? dayOf(patch.date) : base.day,
+            day: movedDay(patch.date, base.day),
             categoryId: null,
           });
         }
@@ -1470,7 +1500,7 @@ export function BudgetProvider({
 
       /* ---- expenses ---- */
       addExpense: (raw) => {
-        const e = { ...raw, description: cleanDescription(raw.description) };
+        const e = { ...raw, category: catName(raw.category), description: cleanDescription(raw.description) };
         // One id for whichever bucket the row lands in, returned to the caller.
         const id = uid();
         if (e.type === "plan" && e.planId) {
@@ -1558,10 +1588,11 @@ export function BudgetProvider({
         if (uoid) pUpdateTemplateEnd(supabase, id, end);
       },
       updateExpense: (row, rawPatch) => {
-        const patch =
-          rawPatch.description === undefined
-            ? rawPatch
-            : { ...rawPatch, description: cleanDescription(rawPatch.description) };
+        const patch = {
+          ...rawPatch,
+          ...(rawPatch.description !== undefined && { description: cleanDescription(rawPatch.description) }),
+          ...(rawPatch.category !== undefined && { category: catName(rawPatch.category) }),
+        };
         if (row.type === "plan" && row.planId) {
           setPlans((prev) =>
             prev.map((pl) =>
@@ -1594,7 +1625,7 @@ export function BudgetProvider({
                   category: patch.category ?? base.category,
                   description: patch.description ?? base.description,
                   amount: patch.amount ?? base.amount,
-                  day: patch.date ? dayOf(patch.date) : base.day,
+                  day: movedDay(patch.date, base.day),
                 }),
               };
             }),
@@ -1611,7 +1642,7 @@ export function BudgetProvider({
               active: true,
               label: patch.description ?? base.description,
               amount: patch.amount ?? base.amount,
-              day: patch.date ? dayOf(patch.date) : base.day,
+              day: movedDay(patch.date, base.day),
               categoryId: catId(category),
             });
           }
@@ -1688,6 +1719,7 @@ export function BudgetProvider({
 
       addCategory: (name) => {
         const trimmed = name.trim();
+        if (!trimmed) return { name: "", color: "#999" };
         const lower = trimmed.toLowerCase();
         // Synchronous dedupe via the ref — catches repeats within one import
         // batch, before React state has flushed.
@@ -1723,7 +1755,8 @@ export function BudgetProvider({
         setDescriptions((p) => (p.includes(d) || !d ? p : [...p, d]));
       },
 
-      addPlan: (p) => {
+      addPlan: (raw) => {
+        const p = { ...raw, category: catName(raw.category) };
         const id = uid();
         const startDate = p.startDate ?? null;
         const endDate = p.endDate ?? null;
@@ -1755,7 +1788,8 @@ export function BudgetProvider({
         setPlans((prev) => prev.filter((pl) => pl.id !== id));
         pDelete(supabase, "payment_plans", id);
       },
-      addPlanItem: (planId, item) => {
+      addPlanItem: (planId, raw) => {
+        const item = { ...raw, category: catName(raw.category) };
         const id = uid();
         setPlans((prev) =>
           prev.map((pl) =>
@@ -1772,7 +1806,8 @@ export function BudgetProvider({
           categoryId: item.category ? catId(item.category) : null,
         });
       },
-      updatePlanItem: (planId, itemId, patch) => {
+      updatePlanItem: (planId, itemId, raw) => {
+        const patch = { ...raw, ...(raw.category !== undefined && { category: catName(raw.category) }) };
         setPlans((prev) =>
           prev.map((pl) =>
             pl.id === planId
@@ -1880,7 +1915,7 @@ export function BudgetProvider({
           prev.some((x) => x.id === n.id)
             ? prev
             : [
-                { id: n.id, title: n.title, body: n.body, date: n.date.slice(0, 10), at: n.date, read: false },
+                { id: n.id, title: n.title, body: n.body, date: localDate(n.date), at: n.date, read: false },
                 ...prev,
               ],
         );
@@ -2014,7 +2049,7 @@ export function BudgetProvider({
       },
     };
   }, [
-    supabase, hydrate, authId, loading, user, bookBirthday, readOnly, merchantRules, quickActions, lookupPresets,
+    supabase, hydrate, authId, loading, loadFailed, user, bookBirthday, readOnly, merchantRules, quickActions, lookupPresets,
     year, month, monthKey, yearToDate, yearlyGoals, savingsOverrides,
     incomeSeries, recExpenses, oneTime, plans, categories, descriptions, notifications,
     recurringContributions,

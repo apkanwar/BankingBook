@@ -248,3 +248,16 @@ test("no income this year → neither goal change fires", () => {
   const empty = plan({ yearIncome: 0, requiredYearSavings: 0, requiredToDate: 0, savedSoFar: 0 });
   assert.equal(savingsPlanAdvice(input({ catchUp: empty, reach: reachAt(null, 0) })), null);
 });
+
+test("in January, a month that follows the goal isn't called ahead", () => {
+  // Nothing completed yet; investments alone bring the needed rate under 25%.
+  const january = plan({
+    requiredToDate: 0,
+    savedSoFar: 0,
+    perMonth: [{ month: "2027-01", suggestedPercent: 20, atCeiling: false }],
+  });
+  const at = (currentPercent: number) =>
+    savingsPlanAdvice(input({ catchUp: january, monthKey: "2027-01", currentPercent }));
+  assert.equal(at(25), null);
+  assert.equal(at(40)?.tone, "ahead"); // set above the goal: still worth saying
+});

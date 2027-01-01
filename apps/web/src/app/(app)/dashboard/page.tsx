@@ -149,7 +149,7 @@ export default function Dashboard() {
       {!readOnly && <QuickActionsCard spendableLeft={summary.spendableLeft} />}
 
       {(showIncome || showPlans) && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Income management */}
           {showIncome && (
             <Card
@@ -230,7 +230,7 @@ export default function Dashboard() {
       )}
 
       {(showExpenses || showIncome) && (
-        <div className="grid gap-6 lg:grid-cols-2">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {showExpenses && (
             <Card title="Expenses by Category">
               {donut.length === 0 ? (

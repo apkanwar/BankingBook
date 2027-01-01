@@ -14,6 +14,7 @@ import { Combobox } from "@/components/Combobox";
 import { Toggle } from "@/components/Toggle";
 import { inputClass, iconDelete, iconEdit } from "@/components/Modal";
 import { useStore, categoryColor } from "@/lib/store";
+import { todayKey } from "@/lib/dates";
 import { useConfirm } from "@/components/Confirm";
 import { createClient } from "@/lib/supabase/client";
 import { DateInput } from "@/components/DateInput";
@@ -109,7 +110,7 @@ export default function Profile() {
             role="tab"
             aria-selected={tab === t}
             onClick={() => setTab(t)}
-            className={`flex-1 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+            className={`flex-auto rounded-full px-2 py-1.5 text-sm font-medium transition-colors sm:flex-1 sm:px-4 ${
               tab === t
                 ? "bg-white text-brand-700 shadow-sm"
                 : "text-gray-600 hover:bg-brand-100"
@@ -267,7 +268,7 @@ function DeleteAccount() {
  *  turn 18. Saved as soon as a full date is picked. */
 function BirthdayCard() {
   const { user, setBirthday } = useStore();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
   return (
     <Card title="Birthday">
       <div className="max-w-xs">

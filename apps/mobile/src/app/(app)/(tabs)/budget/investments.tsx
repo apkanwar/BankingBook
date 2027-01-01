@@ -8,6 +8,7 @@ import {
   recentActivity,
   recurringScheduleLabel,
   accountBalances,
+  investmentsYearView,
   recurringYearTotals,
   roomAtYearEnd,
   type InvestmentAccount,
@@ -60,7 +61,12 @@ export function InvestmentsScreen({ root = false }: { root?: boolean }) {
   const inv = useInvestments();
   const [sheet, setSheetState] = useState<SheetState | null>(null);
   const [refreshing, setRefreshing] = useState(false);
-  const [fullYear, setFullYear] = useState(false);
+  const [fullYearOn, setFullYearOn] = useState(false);
+  const { canToggle, fullYear, estimated } = investmentsYearView(
+    store.year,
+    Number(todayKey().slice(0, 4)),
+    fullYearOn,
+  );
   // A shared book is view-only: rows don't open the editors.
   const { readOnly } = store;
   const setSheet = (next: SheetState | null) => {
@@ -92,7 +98,7 @@ export function InvestmentsScreen({ root = false }: { root?: boolean }) {
           onBack={() => router.back()}
           hideBackWithSidebar
           right={
-            readOnly ? undefined : (
+            readOnly || !inv.available ? undefined : (
               <GlassIconButton icon="add" onPress={() => setSheet({ kind: 'account' })} />
             )
           }
@@ -101,17 +107,19 @@ export function InvestmentsScreen({ root = false }: { root?: boolean }) {
       <Text className="text-center text-sm text-gray-500">
         Where your savings go. Money in and out only, no market values.
       </Text>
-      <View className="flex-row items-center justify-end gap-3">
-        <View className="flex-row items-center gap-2">
-          <Text className="text-sm font-medium text-gray-600">Full Year</Text>
-          <Switch
-            value={fullYear}
-            onValueChange={setFullYear}
-            trackColor={{ true: colors.positive, false: colors.gray[200] }}
-            accessibilityLabel="Full year view"
-          />
+      {canToggle ? (
+        <View className="flex-row items-center justify-end gap-3">
+          <View className="flex-row items-center gap-2">
+            <Text className="text-sm font-medium text-gray-600">Full Year</Text>
+            <Switch
+              value={fullYearOn}
+              onValueChange={setFullYearOn}
+              trackColor={{ true: colors.positive, false: colors.gray[200] }}
+              accessibilityLabel="Full year view"
+            />
+          </View>
         </View>
-      </View>
+      ) : null}
 
       {!inv.loading && !inv.available ? (
         <View className="rounded-xl border border-amber-200 bg-amber-50 p-4">
@@ -131,29 +139,38 @@ export function InvestmentsScreen({ root = false }: { root?: boolean }) {
 
       {/* Wide: Chequing, Room, Recurring and Activity on the left, Accounts on
           the right. Compact screens stack in that order. */}
-      <Columns>
-        <Column>
-          {/* Chequing comes from income and expenses, which guests don't see. */}
-          {!store.readOnly ? (
-            <UnusedMoneyCard
-              year={store.year}
-              fullYear={fullYear}
-              onMove={() => setSheet({ kind: 'contribution' })}
-              onAdjust={() => setSheet({ kind: 'unused' })}
-            />
-          ) : null}
-          <RoomCard year={store.year} fullYear={fullYear} />
+      {inv.loading || inv.available ? (
+        <Columns>
+          <Column>
+            {/* Chequing comes from income and expenses, which guests don't see. */}
+            {!store.readOnly ? (
+              <UnusedMoneyCard
+                year={store.year}
+                fullYear={fullYear}
+                estimated={estimated}
+                onMove={() => setSheet({ kind: 'contribution' })}
+                onAdjust={() => setSheet({ kind: 'unused' })}
+              />
+      ) : null}
+          <RoomCard year={store.year} fullYear={fullYear} estimated={estimated} />
           <RecurringCard
             year={store.year}
             fullYear={fullYear}
+            estimated={estimated}
             onEdit={(s) => setSheet({ kind: 'recurring', series: s })}
           />
           <ActivityCard onEdit={(t) => setSheet({ kind: 'contribution', edit: t })} />
         </Column>
         <Column>
-          <AccountsCard year={store.year} fullYear={fullYear} onEdit={(a) => setSheet({ kind: 'account', edit: a })} />
+          <AccountsCard
+            year={store.year}
+            fullYear={fullYear}
+            estimated={estimated}
+            onEdit={(a) => setSheet({ kind: 'account', edit: a })}
+          />
         </Column>
       </Columns>
+      ) : null}
 
       {sheet?.kind === 'account' ? <InvestmentAccountSheet visible onClose={close} edit={sheet.edit} /> : null}
       {sheet?.kind === 'contribution' ? (
@@ -185,31 +202,42 @@ function CardHeader({ title, action }: { title: string; action?: { label: string
 
 /* ------------------------------------------------------------------ */
 
+/** Marks a December 31st figure as an estimate until the year is over. */
+const est = (estimated: boolean) => (estimated ? ' (Est.)' : '');
+
 function UnusedMoneyCard({
   year,
   fullYear,
+  estimated,
   onMove,
   onAdjust,
 }: {
   year: number;
   fullYear: boolean;
+  estimated: boolean;
   onMove: () => void;
   onAdjust: () => void;
 }) {
   const inv = useInvestments();
   const { readOnly } = useStore();
-  // Full Year View: the estimate for December 31st of the viewed year.
+  // Full Year View: December 31st of the viewed year.
   const total = fullYear ? inv.unusedYearEnd : inv.unused.total;
-  const short = total < 0;
+  const start = inv.settings.trackingStartMonth;
   return (
     <Card>
       <CardHeader
-        title={fullYear ? `Chequing · End of ${year} (Est.)` : 'Chequing'}
+        title={fullYear ? `Chequing · End of ${year}${est(estimated)}` : 'Chequing'}
         action={readOnly ? undefined : { label: 'Adjust', onPress: onAdjust }}
       />
-      <Text className={`text-3xl font-bold ${short ? 'text-red-600' : 'text-saved'}`}>
-        {short ? `Short ${formatCAD(-total)}` : formatCAD(total)}
-      </Text>
+      {total === null ? (
+        <Text className="text-sm text-gray-500">
+          {start ? `Chequing is tracked from ${monthName(start)}.` : "Chequing wasn't tracked yet."}
+        </Text>
+      ) : (
+        <Text className={`text-3xl font-bold ${total < 0 ? 'text-red-600' : 'text-saved'}`}>
+          {total < 0 ? `Short ${formatCAD(-total)}` : formatCAD(total)}
+        </Text>
+      )}
       {readOnly ? null : (
         <View className="pt-3">
           <Button title="Move to an Account" onPress={() => onMove()} />
@@ -221,12 +249,12 @@ function UnusedMoneyCard({
 
 /* ------------------------------------------------------------------ */
 
-function RoomCard({ year, fullYear }: { year: number; fullYear: boolean }) {
+function RoomCard({ year, fullYear, estimated }: { year: number; fullYear: boolean; estimated: boolean }) {
   const inv = useInvestments();
   const shown = inv.room.filter((r) => !r.noAccounts);
   return (
     <Card>
-      <CardHeader title={fullYear ? `Contribution Room · End of ${year} (Est.)` : `Contribution Room · ${year}`} />
+      <CardHeader title={fullYear ? `Contribution Room · End of ${year}${est(estimated)}` : `Contribution Room · ${year}`} />
       {shown.length === 0 ? (
         <EmptyText>Add a TFSA or FHSA with + above to see your room left across every account.</EmptyText>
       ) : (
@@ -304,10 +332,12 @@ function RoomRow({ r }: { r: RoomStatus }) {
 function AccountsCard({
   year,
   fullYear,
+  estimated,
   onEdit,
 }: {
   year: number;
   fullYear: boolean;
+  estimated: boolean;
   onEdit: (a: InvestmentAccount) => void;
 }) {
   const inv = useInvestments();
@@ -354,7 +384,7 @@ function AccountsCard({
           ))}
           <View className="flex-row items-center justify-between border-t border-gray-200 pt-3">
             <Text className="text-sm font-medium text-gray-900">
-              {fullYear ? 'Total Put Away by Dec 31 (Est.)' : 'Total Put Away'}
+              {fullYear ? `Total Put Away by Dec 31${est(estimated)}` : 'Total Put Away'}
             </Text>
             <Text className="text-sm font-semibold text-gray-900">{formatCAD(total)}</Text>
           </View>
@@ -370,10 +400,12 @@ function AccountsCard({
 function RecurringCard({
   year,
   fullYear,
+  estimated,
   onEdit,
 }: {
   year: number;
   fullYear: boolean;
+  estimated: boolean;
   onEdit: (s: RecurringContribution) => void;
 }) {
   const inv = useInvestments();
@@ -419,7 +451,7 @@ function RecurringCard({
       )}
       {fullYear && live.length > 0 ? (
         <View className="flex-row items-center justify-between border-t border-gray-200 pt-3">
-          <Text className="text-sm font-medium text-gray-900">{`Total in ${year} (Est.)`}</Text>
+          <Text className="text-sm font-medium text-gray-900">{`Total in ${year}${est(estimated)}`}</Text>
           <Text className="text-sm font-semibold text-gray-900">{formatCAD(yearTotal)}</Text>
         </View>
       ) : null}

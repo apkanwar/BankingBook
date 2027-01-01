@@ -18,6 +18,7 @@ import { useAuth } from '@/lib/auth';
 import { useLayout } from '@/lib/layout';
 import { barButton } from '@/lib/native-header';
 import { useStore } from '@/lib/store';
+import { todayKey } from '@/lib/dates';
 
 /** Picker avatars: 4 a row, as large as 60pt while keeping 20pt of space
  *  around each (the folded iPhone Duo's sheet is narrow once it clears the
@@ -58,7 +59,7 @@ function StepButton({
  *  turn 18. Saved as soon as a date is picked. */
 function BirthdayCard() {
   const { user, setBirthday } = useStore();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
   return (
     <Card title="Birthday">
       <DateField

@@ -71,7 +71,7 @@ function PlanDetailScreen() {
   // Inline add fields for costs + payoffs.
   const [costLabel, setCostLabel] = useState('');
   const [costAmount, setCostAmount] = useState('');
-  const [payoffDate, setPayoffDate] = useState(() => new Date().toISOString().slice(0, 10));
+  const [payoffDate, setPayoffDate] = useState(() => todayKey());
   const [payoffAmount, setPayoffAmount] = useState('');
 
   if (!plan) {
@@ -94,7 +94,7 @@ function PlanDetailScreen() {
 
   function addCost() {
     const amt = parseFloat(costAmount);
-    if (!costLabel.trim() || !amt) return;
+    if (!costLabel.trim() || !(amt > 0)) return;
     store.addPlanItem(plan!.id, { label: costLabel.trim(), amount: amt, category: plan!.category });
     setCostLabel('');
     setCostAmount('');
@@ -102,7 +102,7 @@ function PlanDetailScreen() {
 
   function addPayoff() {
     const amt = parseFloat(payoffAmount);
-    if (!amt) return;
+    if (!(amt > 0)) return;
     store.addPlanPayment(plan!.id, { date: payoffDate, amount: amt });
     setPayoffAmount('');
   }
@@ -307,9 +307,9 @@ function PlanDetailScreen() {
             </View>
             <Pressable
               onPress={addCost}
-              disabled={!costLabel.trim() || !parseFloat(costAmount)}
+              disabled={!costLabel.trim() || !(parseFloat(costAmount) > 0)}
               className={`flex-row items-center justify-center gap-1.5 rounded-full bg-brand px-5 py-3 active:opacity-80 ${
-                !costLabel.trim() || !parseFloat(costAmount) ? 'opacity-40' : ''
+                !costLabel.trim() || !(parseFloat(costAmount) > 0) ? 'opacity-40' : ''
               }`}
             >
               <Ionicons name="add" size={20} color={colors.white} />
@@ -357,9 +357,9 @@ function PlanDetailScreen() {
             </View>
             <Pressable
               onPress={addPayoff}
-              disabled={!parseFloat(payoffAmount)}
+              disabled={!(parseFloat(payoffAmount) > 0)}
               className={`flex-row items-center justify-center gap-1.5 rounded-full bg-brand px-5 py-3 active:opacity-80 ${
-                !parseFloat(payoffAmount) ? 'opacity-40' : ''
+                !(parseFloat(payoffAmount) > 0) ? 'opacity-40' : ''
               }`}
             >
               <Ionicons name="add" size={20} color={colors.white} />

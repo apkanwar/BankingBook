@@ -35,15 +35,13 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
     setState(null);
   }
 
-  // Escape cancels an open confirm dialog; Enter confirms it.
+  // Escape cancels an open confirm dialog. Enter presses the focused button,
+  // which starts out as the confirming one.
   useEffect(() => {
     if (!state) return;
     function onKey(e: KeyboardEvent) {
       if (e.key === "Escape") {
         state!.resolve(false);
-        setState(null);
-      } else if (e.key === "Enter") {
-        state!.resolve(true);
         setState(null);
       }
     }
@@ -77,6 +75,7 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
                 Cancel
               </button>
               <button
+                autoFocus
                 onClick={() => close(true)}
                 className="rounded-full bg-red-500 px-4 py-2 text-sm font-semibold text-white hover:bg-red-600"
               >

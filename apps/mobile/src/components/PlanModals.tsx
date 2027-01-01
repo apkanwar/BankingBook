@@ -82,7 +82,7 @@ export function CostFormModal({
 
   function save() {
     const amt = parseFloat(amount);
-    if (!label.trim() || !amt) return;
+    if (!label.trim() || !(amt > 0)) return;
     store.addCategory(category);
     if (isEdit) {
       store.updatePlanItem(planId, edit!.id, { label: label.trim(), amount: amt, category });
@@ -137,7 +137,7 @@ export function PayoffFormModal({
 
   function save() {
     const amt = parseFloat(amount);
-    if (!amt) return;
+    if (!(amt > 0)) return;
     if (isEdit) {
       store.updatePlanPayment(planId, edit!.id, { date, amount: amt });
     } else {

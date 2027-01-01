@@ -23,6 +23,7 @@ import {
   type BookTab,
   type SharedBook,
 } from "@bankingbook/core";
+import { localDate } from "./dates";
 import {
   db,
   emailInvites,
@@ -130,7 +131,7 @@ export function SharingProvider({ children }: { children: ReactNode }) {
         name: i.name,
         avatar: i.avatar,
         tabs: toBookTabs(i.tabs),
-        date: i.created_at.slice(0, 10),
+        date: localDate(i.created_at),
         at: i.created_at,
       })),
     );

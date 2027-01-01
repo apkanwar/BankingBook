@@ -20,12 +20,14 @@ import {
   limitFor,
   parseContributionLimits,
   parseInvestmentSettings,
+  type InvestmentSettings,
   roomAlerts,
   roomStatus,
   tfsaLimitFor,
   tfsaRoom,
   unusedMoney,
   unusedAtYearEnd,
+  investmentsYearView,
   recurringYearTotals,
   recurringFromChequingIn,
   roomAtYearEnd,
@@ -254,7 +256,8 @@ test("TFSA: eligibility starts the year you turn 18", () => {
   const r = tfsaRoom(2002, [acct("a", "tfsa")], [], 2026, "2026-06-01"); // 18 in 2020
   assert.equal(r.available, 6000 * 3 + 6500 + 7000 * 3);
   assert.equal(tfsaLimitFor(2008), 0);
-  assert.equal(tfsaLimitFor(2030), 7000); // carries the latest limit
+  assert.equal(tfsaLimitFor(2027), 7500);
+  assert.equal(tfsaLimitFor(2030), 7500); // carries the latest limit
 });
 
 test("TFSA: anyone 18 before 2009 starts in 2009", () => {
@@ -286,7 +289,7 @@ test("TFSA: a withdrawal comes back the next January, not the same year", () => 
   const now = tfsaRoom(2006, accounts, txns, 2026, "2026-06-01"); // 18 in 2024: 7,000 × 3
   assert.equal(now.left, 0);
   assert.equal(now.withdrawnThisYear, 1000);
-  assert.equal(tfsaRoom(2006, accounts, txns, 2027, "2027-01-02").available, 7000 + 1000);
+  assert.equal(tfsaRoom(2006, accounts, txns, 2027, "2027-01-02").available, 7500 + 1000);
 });
 
 test("TFSA: scheduled recurring contributions project an over-contribution", () => {
@@ -451,11 +454,12 @@ test("limits: a row overrides the built-in limit for its year", () => {
   assert.equal(DEFAULT_CONTRIBUTION_LIMITS.tfsa[2026], 7000); // defaults untouched
 });
 
-test("limits: adding a 2027 TFSA row changes cumulative room", () => {
+test("limits: a new year's TFSA row changes cumulative room", () => {
   const accounts = [acct("a", "tfsa")];
-  assert.equal(tfsaRoom(1990, accounts, [], 2027, "2027-02-01").available, 116000);
-  const l = parseContributionLimits([{ kind: "tfsa", year: 2027, amount: 7500 }]);
-  assert.equal(tfsaRoom(1990, accounts, [], 2027, "2027-02-01", l).available, 116500);
+  assert.equal(tfsaRoom(1990, accounts, [], 2027, "2027-02-01").available, 116500); // CRA's figure
+  assert.equal(tfsaRoom(1990, accounts, [], 2028, "2028-02-01").available, 124000); // 2027's carries
+  const l = parseContributionLimits([{ kind: "tfsa", year: 2028, amount: 8000 }]);
+  assert.equal(tfsaRoom(1990, accounts, [], 2028, "2028-02-01", l).available, 124500);
 });
 
 test("limits: unknown kinds (RRSP rows too), bad years and bad amounts are ignored", () => {
@@ -1030,4 +1034,74 @@ test("chequing this month takes off all of its expenses, even ones not yet due",
     fmt: String,
   });
   assert.equal(o.unused.total, 2470.58);
+});
+
+/* ---- new year ---- */
+
+// $6,000 income and $3,500 spent each month of late 2026; January has $20,500
+// of income (a one-time amount carried over) and only its $1,500 rent so far.
+const newYear = (today: string, year: number, over: Partial<InvestmentSettings> = {}) =>
+  investmentOverview({
+    accounts: [acct("a", "tfsa")],
+    txns: [txn("a", "2026-12-20", 500), txn("a", "2027-01-15", 300)],
+    recurring: [],
+    settings: { trackingStartMonth: "2026-10", openingBalance: 20000, ...over },
+    birthday: "1990-05-05",
+    year,
+    today,
+    monthSavings: (mk) => {
+      const [income, expenses] = mk >= "2027-01" ? [20500, 1500] : [6000, 3500];
+      const s = monthSummary({ income, expenses, explicitSavings: income * 0.3, savingsPercent: 30 });
+      return { planned: s.setAside, actual: s.actualSavings };
+    },
+    fmt: String,
+  });
+
+test("new year: a finished year's Chequing is final and January never changes it", () => {
+  const dec31 = newYear("2026-12-31", 2026);
+  const jan1 = newYear("2027-01-01", 2026);
+  assert.equal(dec31.unused.total, 27000); // 20,000 + 3 x 2,500 - 500
+  assert.equal(jan1.unusedYearEnd, 27000);
+  assert.equal(newYear("2027-06-30", 2026).unusedYearEnd, 27000);
+  // Today's figure does include January, which is the whole gap.
+  assert.equal(jan1.unused.total, 27000 + 20500 - 1500 - 300);
+  assert.equal(jan1.unused.total - jan1.unusedYearEnd!, jan1.unused.current.unused);
+});
+
+test("new year: a year that ended before Chequing was tracked has no figure", () => {
+  assert.equal(newYear("2027-01-01", 2025).unusedYearEnd, null);
+  assert.equal(newYear("2027-01-01", 2026, { trackingStartMonth: "2027-01" }).unusedYearEnd, null);
+  assert.equal(newYear("2027-01-01", 2026, { trackingStartMonth: null }).unusedYearEnd, null);
+  assert.equal(newYear("2027-01-01", 2026, { trackingStartMonth: "2026-12" }).unusedYearEnd, 22000);
+});
+
+test("new year: room resets and December's contribution stays in 2026", () => {
+  const room = (year: number) => newYear("2027-01-20", year).room.find((r) => r.kind === "tfsa")!;
+  assert.equal(room(2026).contributed, 500);
+  assert.equal(room(2027).contributed, 300);
+  assert.equal(room(2027).available, 109000 + 7500 - 500);
+});
+
+test("year view: only the current year has a switch; a finished year isn't an estimate", () => {
+  const view = (year: number, on: boolean) => investmentsYearView(year, 2027, on);
+  assert.deepEqual(view(2026, false), { canToggle: false, fullYear: true, estimated: false });
+  assert.deepEqual(view(2026, true), view(2026, false)); // left on from 2027
+  assert.deepEqual(view(2027, false), { canToggle: true, fullYear: false, estimated: true });
+  assert.deepEqual(view(2027, true), { canToggle: true, fullYear: true, estimated: true });
+  assert.deepEqual(view(2028, false), { canToggle: false, fullYear: true, estimated: true });
+});
+
+test("recurring dates: year ends, leap days and daylight saving don't drop or double a date", () => {
+  const s = (over: Partial<RecurringContribution>): RecurringContribution => ({
+    id: "r", accountId: "a", amount: 1, day: 31, startMonth: "2027-01", endMonth: null, source: "income", ...over,
+  });
+  const dates = (x: RecurringContribution, from: string, to: string) => expandRecurring([x], from, to).map((t) => t.date);
+  assert.deepEqual(dates(s({}), "2028-01", "2028-03"), ["2028-01-31", "2028-02-29", "2028-03-31"]);
+  assert.deepEqual(dates(s({}), "2027-02", "2027-02"), ["2027-02-28"]);
+  // Every 14 days across both clock changes and into the next year.
+  const biweekly = dates(s({ frequency: "biweekly", day: 1 }), "2027-01", "2028-01");
+  assert.equal(new Set(biweekly).size, biweekly.length);
+  for (let i = 1; i < biweekly.length; i++)
+    assert.equal((Date.parse(biweekly[i]!) - Date.parse(biweekly[i - 1]!)) / 86_400_000, 14);
+  assert.equal(biweekly.filter((d) => d.startsWith("2027")).length, 27);
 });

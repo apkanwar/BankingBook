@@ -175,6 +175,10 @@ export interface RemainingMonth {
    *  is not optional, and a ceiling built from fixed costs alone can demand a
    *  rate whose budget is smaller than what the month has already used. */
   committed: number;
+  /** Recurring investments from chequing dated in the month. They count as
+   *  saved (see monthSummary) and are set aside on top of the savings %, so
+   *  they cover part of the goal and take up part of the month's room. */
+  investments?: number;
 }
 
 /** Every savings control in both apps sits on a 5-point step (the dashboard
@@ -239,13 +243,20 @@ export function savingsCatchUp(
     sum(completed.map((m) => m.income)) * (goalPercent / 100),
   );
   const savedSoFar = round2(sum(completed.map((m) => m.actualSavings)));
-  let shortfall = Math.max(0, requiredYearSavings - savedSoFar);
+  // What the remaining months' investments will save without any help from the
+  // savings % (only as far as the month's income covers them).
+  const invested = sum(
+    remaining.map((m) =>
+      Math.min(m.investments ?? 0, Math.max(0, m.projectedIncome - m.committed)),
+    ),
+  );
+  let shortfall = Math.max(0, requiredYearSavings - savedSoFar - invested);
 
   const ceiling = (m: RemainingMonth) =>
     m.projectedIncome > 0
       ? Math.min(
           maxCatchUpPercent,
-          Math.max(0, (1 - m.committed / m.projectedIncome) * 100),
+          Math.max(0, (1 - (m.committed + (m.investments ?? 0)) / m.projectedIncome) * 100),
         )
       : 0;
 

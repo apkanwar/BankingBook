@@ -7,6 +7,7 @@ import { colors, formatCAD } from '@bankingbook/ui';
 import { AppHeader } from '@/components/AppHeader';
 import { Card, DetailHeader, EmptyText, ProgressBar, Screen } from '@/components/ui';
 import { useStore, categoryColor, type PaymentPlan } from '@/lib/store';
+import { todayKey } from '@/lib/dates';
 import { useSectionStack } from '@/lib/section-stack';
 import { SharedSection } from '@/components/NotSharedScreen';
 
@@ -66,7 +67,7 @@ export function PlansScreen({ root = false }: { root?: boolean }) {
   useSectionStack();
   const store = useStore();
   const router = useRouter();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
   const plans = [...store.plans].sort(
     (a, b) =>
       planRank(a, today) - planRank(b, today) ||

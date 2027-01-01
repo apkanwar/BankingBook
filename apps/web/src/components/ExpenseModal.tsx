@@ -45,7 +45,7 @@ export function ExpenseModal({
   function save() {
     const amt = parseFloat(amount);
     if (!amt || amt <= 0) return;
-    if (type === "plan" ? !planId : !description.trim()) return;
+    if (type === "plan" ? !planId : !description.trim() || !category.trim()) return;
     const end = type === "recurring" ? endMonth || null : null;
 
     const addNew = () => {

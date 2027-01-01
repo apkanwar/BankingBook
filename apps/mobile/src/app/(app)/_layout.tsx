@@ -3,6 +3,7 @@ import { Stack, usePathname } from 'expo-router';
 import { useQuickActionRouting } from 'expo-quick-actions/router';
 import * as SplashScreen from 'expo-splash-screen';
 
+import { LoadGate } from '@/components/LoadGate';
 import { ToastProvider } from '@/components/Toast';
 import { QuickActionShortcuts } from '@/lib/quick-action-shortcuts';
 import { NotificationSettingsProvider, ReminderScheduler } from '@/lib/reminders';
@@ -43,7 +44,9 @@ function BookScope({ children }: { children: ReactNode }) {
   const ownerId = activeBook?.ownerId ?? null;
   return (
     <BudgetProvider ownerId={ownerId}>
-      <InvestmentsProvider ownerId={ownerId}>{children}</InvestmentsProvider>
+      <InvestmentsProvider ownerId={ownerId}>
+        <LoadGate>{children}</LoadGate>
+      </InvestmentsProvider>
     </BudgetProvider>
   );
 }

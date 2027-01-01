@@ -184,9 +184,10 @@ export function InvestmentsProvider({
   const [limits, setLimits] = useState<ContributionLimits>(DEFAULT_CONTRIBUTION_LIMITS);
 
   const hydrate = useCallback(async () => {
-    const raw = await fetchInvestments(supabase, ownerId);
+    const raw = await fetchInvestments(supabase, ownerId).catch(() => null);
     if (raw) {
-      userId.current = raw.userId;
+      // Saving over settings that didn't load would reset them.
+      userId.current = raw.ok ? raw.userId : null;
       setAvailable(raw.ok);
       setAccounts(raw.accounts.map(toAccount));
       setOneTimeTxns(raw.txns.map(toTxn));

@@ -12,6 +12,7 @@ import { PlanCosts, PlanPayoffs } from "@/components/PlanItems";
 import { iconDelete } from "@/components/Modal";
 import { useConfirm } from "@/components/Confirm";
 import { useStore, categoryColor, type PaymentPlan } from "@/lib/store";
+import { todayKey } from "@/lib/dates";
 
 // A plan is only "paid off" once payments dated up to today cover the cost —
 // future-dated (scheduled) payoffs are commitments, not payments made.
@@ -118,7 +119,7 @@ function useColumnCount() {
 export default function Plans() {
   const store = useStore();
   const columnCount = useColumnCount();
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
   const plans = [...store.plans].sort(
     (a, b) =>
       planRank(a, today) - planRank(b, today) ||
@@ -168,7 +169,7 @@ function PlanCard({ plan }: { plan: PaymentPlan }) {
     plan.items.map((i) => i.amount),
     plan.payments.map((p) => p.amount),
   );
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
   const paid = paidToDate(plan, today);
   const scheduled = round2(t.totalPaid - paid); // future-dated payoffs
   const hasCosts = t.totalCost > 0;

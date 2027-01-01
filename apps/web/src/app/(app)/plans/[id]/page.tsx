@@ -13,6 +13,7 @@ import { ExpenseModal } from "@/components/ExpenseModal";
 import { PlanCosts, PlanPayoffs } from "@/components/PlanItems";
 import { iconEdit } from "@/components/Modal";
 import { useStore, categoryColor, type ExpenseRow } from "@/lib/store";
+import { todayKey } from "@/lib/dates";
 import { DateInput } from "@/components/DateInput";
 
 export default function PlanDetail() {
@@ -64,7 +65,7 @@ export default function PlanDetail() {
   // Only payments dated up to today count as paid — future-dated (scheduled)
   // payoffs are commitments, not payments made. Both sides are round2'd via
   // planTotals so a sub-cent float can't keep a settled plan from settling.
-  const today = new Date().toISOString().slice(0, 10);
+  const today = todayKey();
   const paid = planTotals(
     [],
     plan.payments.filter((p) => p.date <= today).map((p) => p.amount),
@@ -180,7 +181,7 @@ export default function PlanDetail() {
         />
       </div>
 
-      <div className="grid gap-6 lg:grid-cols-2">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <Card title="Real Cost by Category">
           {donut.length === 0 ? (
             <Empty>Add costs or set trip dates to see a breakdown.</Empty>
@@ -212,71 +213,74 @@ export default function PlanDetail() {
           {tripRows.length === 0 ? (
             <Empty>No expenses logged between these dates.</Empty>
           ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
-                  <th className="pb-2 font-medium">Include</th>
-                  <th className="pb-2 font-medium">Date</th>
-                  <th className="pb-2 font-medium">Description</th>
-                  <th className="pb-2 font-medium">Category</th>
-                  <th className="pb-2 text-right font-medium">Amount</th>
-                  <th className="pb-2" />
-                </tr>
-              </thead>
-              <tbody>
-                {tripRows.map((r) => {
-                  const included = isIncluded(r);
-                  return (
-                    <tr
-                      key={r.id}
-                      className={`border-t border-gray-100 ${included ? "" : "text-gray-400"}`}
-                    >
-                      <td className="py-2">
-                        <input
-                          type="checkbox"
-                          checked={included}
-                          onChange={(e) =>
-                            store.setTripExpenseOverride(
-                              plan.id,
-                              r.id,
-                              e.target.checked !== defaultIncluded(r),
-                            )
-                          }
-                          className="h-4 w-4 accent-brand-500"
-                          disabled={store.readOnly}
-                          aria-label="Include in trip"
-                        />
-                      </td>
-                      <td className="py-2 tabular-nums text-gray-500">{r.date.slice(5)}</td>
-                      <td className={`py-2 ${included ? "" : "line-through"}`}>{r.description}</td>
-                      <td className="py-2">
-                        <span className="inline-flex items-center gap-1.5">
-                          <span
-                            className="h-2 w-2 rounded-full"
-                            style={{ background: categoryColor(store.categories, r.category) }}
+            // Wider than a phone: the table scrolls, not the page.
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="text-left text-xs uppercase tracking-wide text-gray-400">
+                    <th className="pb-2 font-medium">Include</th>
+                    <th className="pb-2 font-medium">Date</th>
+                    <th className="pb-2 font-medium">Description</th>
+                    <th className="pb-2 font-medium">Category</th>
+                    <th className="pb-2 text-right font-medium">Amount</th>
+                    <th className="pb-2" />
+                  </tr>
+                </thead>
+                <tbody>
+                  {tripRows.map((r) => {
+                    const included = isIncluded(r);
+                    return (
+                      <tr
+                        key={r.id}
+                        className={`border-t border-gray-100 ${included ? "" : "text-gray-400"}`}
+                      >
+                        <td className="py-2">
+                          <input
+                            type="checkbox"
+                            checked={included}
+                            onChange={(e) =>
+                              store.setTripExpenseOverride(
+                                plan.id,
+                                r.id,
+                                e.target.checked !== defaultIncluded(r),
+                              )
+                            }
+                            className="h-4 w-4 accent-brand-500"
+                            disabled={store.readOnly}
+                            aria-label="Include in trip"
                           />
-                          {r.category}
-                        </span>
-                      </td>
-                      <td className={`py-2 text-right font-medium tabular-nums ${included ? "" : "line-through"}`}>
-                        {formatCAD(r.amount)}
-                      </td>
-                      <td className="py-2 text-right">
-                        {!store.readOnly && (
-                          <button
-                            onClick={() => setEditExpense(r)}
-                            className={iconEdit}
-                            aria-label="Edit expense"
-                          >
-                            <Pencil className="h-4 w-4" />
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                        </td>
+                        <td className="py-2 tabular-nums text-gray-500">{r.date.slice(5)}</td>
+                        <td className={`py-2 ${included ? "" : "line-through"}`}>{r.description}</td>
+                        <td className="py-2">
+                          <span className="inline-flex items-center gap-1.5">
+                            <span
+                              className="h-2 w-2 rounded-full"
+                              style={{ background: categoryColor(store.categories, r.category) }}
+                            />
+                            {r.category}
+                          </span>
+                        </td>
+                        <td className={`py-2 text-right font-medium tabular-nums ${included ? "" : "line-through"}`}>
+                          {formatCAD(r.amount)}
+                        </td>
+                        <td className="py-2 text-right">
+                          {!store.readOnly && (
+                            <button
+                              onClick={() => setEditExpense(r)}
+                              className={iconEdit}
+                              aria-label="Edit expense"
+                            >
+                              <Pencil className="h-4 w-4" />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
           )}
         </Card>
       )}

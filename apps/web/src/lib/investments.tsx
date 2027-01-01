@@ -186,10 +186,11 @@ export function InvestmentsProvider({
   useEffect(() => {
     let cancelled = false;
     (async () => {
-      const raw = await fetchInvestments(supabase, ownerId);
+      const raw = await fetchInvestments(supabase, ownerId).catch(() => null);
       if (cancelled) return;
       if (raw) {
-        userId.current = raw.userId;
+        // Saving over settings that didn't load would reset them.
+        userId.current = raw.ok ? raw.userId : null;
         setAvailable(raw.ok);
         setAccounts(raw.accounts.map(toAccount));
         setOneTimeTxns(raw.txns.map(toTxn));

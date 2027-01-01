@@ -11,6 +11,7 @@ import {
   recentActivity,
   recurringScheduleLabel,
   accountBalances,
+  investmentsYearView,
   recurringYearTotals,
   roomAtYearEnd,
   type InvestmentAccount,
@@ -50,7 +51,12 @@ export default function InvestmentsPage() {
   const store = useStore();
   const inv = useInvestments();
   const [modal, setModal] = useState<ModalState | null>(null);
-  const [fullYear, setFullYear] = useState(false);
+  const [fullYearOn, setFullYearOn] = useState(false);
+  const { canToggle, fullYear, estimated } = investmentsYearView(
+    store.year,
+    Number(todayKey().slice(0, 4)),
+    fullYearOn,
+  );
   const close = () => setModal(null);
 
   return (
@@ -63,21 +69,23 @@ export default function InvestmentsPage() {
           </p>
         </div>
         <div className="flex items-center gap-4">
-          {!store.readOnly && (
+          {!store.readOnly && inv.available && (
             <button onClick={() => setModal({ kind: "account" })} className={btnSecondary}>
               Add Account
             </button>
           )}
-          <div className="flex items-center gap-2 text-sm font-medium text-gray-600">
-            Full Year View
-            <Toggle checked={fullYear} onChange={setFullYear} label="Full year view" />
-          </div>
+          {canToggle && (
+            <div className="flex items-center gap-2 text-sm font-medium text-gray-600">
+              Full Year View
+              <Toggle checked={fullYearOn} onChange={setFullYearOn} label="Full year view" />
+            </div>
+          )}
         </div>
       </div>
 
       {!inv.loading && !inv.available && (
         <p className="rounded-xl border border-amber-200 bg-amber-50 p-4 text-sm text-amber-800">
-          Investments couldn&apos;t be loaded. If this is a new install, apply the latest database migration.
+          Investments couldn&apos;t be loaded, so changes here are off for now. Refresh the page to try again.
         </p>
       )}
 
@@ -98,32 +106,37 @@ export default function InvestmentsPage() {
 
       {/* Left half: Chequing, Contribution Room, Recurring, Activity.
           Right half: Accounts. Below lg everything stacks in that order. */}
-      <div className="grid items-start gap-6 lg:grid-cols-2">
-        <div className="space-y-6">
-          {/* Chequing comes from income and expenses, which guests don't see. */}
-          {!store.readOnly && (
-            <UnusedMoneyCard
+      {(inv.loading || inv.available) && (
+        <div className="grid items-start grid-cols-1 gap-6 lg:grid-cols-2">
+          <div className="space-y-6">
+            {/* Chequing comes from income and expenses, which guests don't see. */}
+            {!store.readOnly && (
+              <UnusedMoneyCard
+                year={store.year}
+                fullYear={fullYear}
+                estimated={estimated}
+                onMove={() => setModal({ kind: "contribution" })}
+                onAdjust={() => setModal({ kind: "unused" })}
+              />
+            )}
+            <RoomCard year={store.year} fullYear={fullYear} estimated={estimated} />
+            <RecurringCard
               year={store.year}
               fullYear={fullYear}
-              onMove={() => setModal({ kind: "contribution" })}
-              onAdjust={() => setModal({ kind: "unused" })}
+              estimated={estimated}
+              onEdit={(s) => setModal({ kind: "recurring", series: s })}
             />
-          )}
-          <RoomCard year={store.year} fullYear={fullYear} />
-          <RecurringCard
+            <ActivityCard onEdit={(t) => setModal({ kind: "contribution", edit: t })} />
+          </div>
+          <AccountsCard
             year={store.year}
             fullYear={fullYear}
-            onEdit={(s) => setModal({ kind: "recurring", series: s })}
+            estimated={estimated}
+            onEdit={(a) => setModal({ kind: "account", edit: a })}
+            onContribute={(a) => setModal({ kind: "contribution", defaults: { accountId: a.id } })}
           />
-          <ActivityCard onEdit={(t) => setModal({ kind: "contribution", edit: t })} />
         </div>
-        <AccountsCard
-          year={store.year}
-          fullYear={fullYear}
-          onEdit={(a) => setModal({ kind: "account", edit: a })}
-          onContribute={(a) => setModal({ kind: "contribution", defaults: { accountId: a.id } })}
-        />
-      </div>
+      )}
 
       {modal?.kind === "account" && <InvestmentAccountModal onClose={close} edit={modal.edit} />}
       {modal?.kind === "contribution" && (
@@ -137,26 +150,31 @@ export default function InvestmentsPage() {
 
 /* ------------------------------------------------------------------ */
 
+/** Marks a December 31st figure as an estimate until the year is over. */
+const est = (estimated: boolean) => (estimated ? " (Est.)" : "");
+
 function UnusedMoneyCard({
   year,
   fullYear,
+  estimated,
   onMove,
   onAdjust,
 }: {
   year: number;
   fullYear: boolean;
+  estimated: boolean;
   onMove: () => void;
   onAdjust: () => void;
 }) {
   const inv = useInvestments();
   const { readOnly } = useStore();
-  // Full Year View: the estimate for December 31st of the viewed year.
+  // Full Year View: December 31st of the viewed year.
   const total = fullYear ? inv.unusedYearEnd : inv.unused.total;
-  const short = total < 0;
+  const start = inv.settings.trackingStartMonth;
 
   return (
     <Card
-      title={fullYear ? `Chequing · End of ${year} (Est.)` : "Chequing"}
+      title={fullYear ? `Chequing · End of ${year}${est(estimated)}` : "Chequing"}
       action={
         readOnly ? undefined : (
           <button onClick={onAdjust} className={iconEdit} aria-label="Adjust Chequing" title="Adjust">
@@ -165,9 +183,15 @@ function UnusedMoneyCard({
         )
       }
     >
-      <div className={`text-3xl font-bold tabular-nums ${short ? "text-red-600" : "text-saved"}`}>
-        {short ? `Short ${formatCAD(-total)}` : formatCAD(total)}
-      </div>
+      {total === null ? (
+        <p className="text-sm text-gray-500">
+          {start ? `Chequing is tracked from ${monthName(start)}.` : "Chequing wasn't tracked yet."}
+        </p>
+      ) : (
+        <div className={`text-3xl font-bold tabular-nums ${total < 0 ? "text-red-600" : "text-saved"}`}>
+          {total < 0 ? `Short ${formatCAD(-total)}` : formatCAD(total)}
+        </div>
+      )}
       {!readOnly && (
         <div className="pt-4">
           <button onClick={() => onMove()} className={btnPrimary}>
@@ -232,11 +256,11 @@ function UnusedSettingsModal({ onClose }: { onClose: () => void }) {
 
 /* ------------------------------------------------------------------ */
 
-function RoomCard({ year, fullYear }: { year: number; fullYear: boolean }) {
+function RoomCard({ year, fullYear, estimated }: { year: number; fullYear: boolean; estimated: boolean }) {
   const inv = useInvestments();
   const shown = inv.room.filter((r) => !r.noAccounts);
   return (
-    <Card title={fullYear ? `Contribution Room · End of ${year} (Est.)` : `Contribution Room · ${year}`}>
+    <Card title={fullYear ? `Contribution Room · End of ${year}${est(estimated)}` : `Contribution Room · ${year}`}>
       {shown.length === 0 ? (
         <p className="py-4 text-center text-sm text-gray-500">
           Add a TFSA or FHSA with Add Account above to see how much room you have left - across every account you hold.
@@ -317,11 +341,13 @@ function RoomRow({ r }: { r: RoomStatus }) {
 function AccountsCard({
   year,
   fullYear,
+  estimated,
   onEdit,
   onContribute,
 }: {
   year: number;
   fullYear: boolean;
+  estimated: boolean;
   onEdit: (a: InvestmentAccount) => void;
   onContribute: (a: InvestmentAccount) => void;
 }) {
@@ -338,7 +364,7 @@ function AccountsCard({
     inv.txns
       .filter((t) => t.accountId === id && t.date.startsWith(shownYear) && t.date <= asOf)
       .reduce((s, t) => s + (t.direction === "contribution" ? t.amount : -t.amount), 0);
-  const yearLabel = fullYear ? `in ${year} (est.)` : "this year";
+  const yearLabel = fullYear ? `in ${year}${est(estimated).toLowerCase()}` : "this year";
   const total = inv.accounts.reduce((s, a) => s + (balance(a.id)?.totalContributed ?? 0), 0);
 
   return (
@@ -407,7 +433,7 @@ function AccountsCard({
             </div>
           ))}
           <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-sm">
-            <span className="font-medium">{fullYear ? `Total Put Away by Dec 31 (Est.)` : "Total Put Away"}</span>
+            <span className="font-medium">{fullYear ? `Total Put Away by Dec 31${est(estimated)}` : "Total Put Away"}</span>
             <span className="font-semibold tabular-nums">{formatCAD(total)}</span>
           </div>
           <p className="text-xs text-gray-400">Market growth isn&apos;t tracked.</p>
@@ -422,10 +448,12 @@ function AccountsCard({
 function RecurringCard({
   year,
   fullYear,
+  estimated,
   onEdit,
 }: {
   year: number;
   fullYear: boolean;
+  estimated: boolean;
   onEdit: (s: RecurringContribution) => void;
 }) {
   const inv = useInvestments();
@@ -480,7 +508,7 @@ function RecurringCard({
           })}
           <div className="flex items-center justify-between border-t border-gray-200 pt-3 text-sm">
             <span className="font-medium">
-              {fullYear ? `Total in ${year} (Est.)` : allMonthly ? "Each Month" : "Per Month (Average)"}
+              {fullYear ? `Total in ${year}${est(estimated)}` : allMonthly ? "Each Month" : "Per Month (Average)"}
             </span>
             <span className="font-semibold tabular-nums">{formatCAD(fullYear ? yearTotal : monthlyTotal)}</span>
           </div>

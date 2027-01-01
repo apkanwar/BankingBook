@@ -75,7 +75,7 @@ export function PlanCosts({
 
   function add() {
     const amt = parseFloat(amount);
-    if (!label.trim() || !amt) return;
+    if (!label.trim() || !(amt > 0)) return;
     store.addCategory(category);
     store.addPlanItem(plan.id, { label: label.trim(), amount: amt, category });
     setLabel("");
@@ -174,7 +174,7 @@ function CostModal({
 
   function save() {
     const amt = parseFloat(amount);
-    if (!label.trim() || !amt) return;
+    if (!label.trim() || !(amt > 0)) return;
     store.addCategory(category);
     store.updatePlanItem(planId, edit.id, { label: label.trim(), amount: amt, category });
     onClose();
@@ -233,7 +233,7 @@ export function PlanPayoffs({
 
   function add() {
     const amt = parseFloat(amount);
-    if (!amt) return;
+    if (!(amt > 0)) return;
     store.addPlanPayment(plan.id, { date, amount: amt });
     setAmount("");
   }
@@ -307,7 +307,7 @@ function PayoffModal({
 
   function save() {
     const amt = parseFloat(amount);
-    if (!amt) return;
+    if (!(amt > 0)) return;
     store.updatePlanPayment(planId, edit.id, { date, amount: amt });
     onClose();
   }

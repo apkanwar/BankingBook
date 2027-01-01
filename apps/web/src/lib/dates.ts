@@ -1,10 +1,14 @@
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Today in the user's local timezone, as YYYY-MM-DD. */
-export function todayKey() {
-  const d = new Date();
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-}
+const dayKey = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+
+/** Today in the user's local timezone, as YYYY-MM-DD. Not
+ *  `toISOString().slice(0, 10)`: that is UTC, which is already tomorrow on a
+ *  Canadian evening. */
+export const todayKey = () => dayKey(new Date());
+
+/** The local day a timestamp falls on, as YYYY-MM-DD. */
+export const localDate = (timestamp: string) => dayKey(new Date(timestamp));
 
 /**
  * Default date for a new entry in the month being viewed: today when that's the

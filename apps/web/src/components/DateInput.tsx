@@ -66,7 +66,11 @@ export function DateInput({
           value={value}
           min={min}
           max={max}
-          onChange={(e) => onChange(e.target.value)}
+          // The browser's picker has its own Clear; a required date keeps its
+          // value instead.
+          onChange={(e) => {
+            if (e.target.value || clearable) onChange(e.target.value);
+          }}
         />
       </div>
       {clearable && value && (

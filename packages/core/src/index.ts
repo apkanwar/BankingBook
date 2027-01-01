@@ -11,3 +11,4 @@ export * from "./savings-plan";
 export * from "./lookup-presets";
 export * from "./investments";
 export * from "./sharing";
+export * from "./data-sync";

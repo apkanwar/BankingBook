@@ -187,6 +187,10 @@ export function savingsPlanAdvice(
   // lower rate as "ahead of pace" would be exactly backwards.
   const capped = delta < 0 && nowRow.atCeiling;
   const easing = delta < 0 && !capped && behindPace <= 0;
+  // Before the year's first month is done there's nothing to be ahead of: the
+  // rate is only lower because investments will cover part of the goal. Speak
+  // up if the month is set above the goal, not when it simply follows it.
+  if (easing && catchUp.requiredToDate <= 0 && currentPercent <= goalPercent) return null;
   const laterRow = catchUp.perMonth.find((m) => m.month > monthKey);
   const budgetShift = round2((monthIncome * Math.abs(delta)) / 100);
 

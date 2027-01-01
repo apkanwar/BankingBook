@@ -1,10 +1,13 @@
-import type { SupabaseClient } from "@supabase/supabase-js";
-import type {
-  InvestmentDirection,
-  InvestmentKind,
-  InvestmentSettings,
-  InvestmentSource,
-  LookupPreset,
+import { isAuthRetryableFetchError, type SupabaseClient } from "@supabase/supabase-js";
+import {
+  BookLoadError,
+  createWriteQueue,
+  fetchAllPages,
+  type InvestmentDirection,
+  type InvestmentKind,
+  type InvestmentSettings,
+  type InvestmentSource,
+  type LookupPreset,
 } from "@bankingbook/core";
 import { createClient } from "./client";
 
@@ -186,15 +189,41 @@ export interface RawData {
   notifications: DbNotification[];
 }
 
-/** Loads the full dataset for the current user. Returns null if signed out. */
+interface Loaded {
+  data: unknown;
+  error: { message: string } | null;
+}
+
+/** Promise.all for queries, but one that failed fails the whole load. */
+async function loaded<T extends readonly PromiseLike<Loaded>[]>(
+  queries: readonly [...T],
+): Promise<{ -readonly [K in keyof T]: Awaited<T[K]> }> {
+  const results = await Promise.all(queries);
+  for (const r of results as Loaded[]) if (r.error) throw new BookLoadError(r.error.message);
+  return results as { -readonly [K in keyof T]: Awaited<T[K]> };
+}
+
+/** Who's signed in, or null. Throws when that can't be checked (offline), so
+ *  it's never mistaken for being signed out. */
+async function currentUser(s: Db) {
+  const {
+    data: { user },
+    error,
+  } = await s.auth.getUser();
+  if (!user && error && isAuthRetryableFetchError(error)) throw new BookLoadError(error.message);
+  return user;
+}
+
+/** Loads the full dataset for the current user. Returns null if signed out,
+ *  and throws BookLoadError unless every part of it loaded. */
 export async function fetchAll(
   supabase: Db,
   /** Whose book to load: another user's book shared with me, or mine (null). */
   ownerId: string | null = null,
 ): Promise<RawData | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  // A reload mustn't read the book from before the latest changes.
+  await writes.settled();
+  const user = await currentUser(supabase);
   if (!user) return null;
 
   const meta = user.user_metadata ?? {};
@@ -223,7 +252,7 @@ export async function fetchAll(
     planOverrides,
     monthSettings,
     notifications,
-  ] = await Promise.all([
+  ] = await loaded([
     supabase.from("profiles").select("*").eq("id", user.id).maybeSingle(),
     shared
       ? supabase.rpc("shared_book_profile", { owner })
@@ -231,31 +260,58 @@ export async function fetchAll(
     // system categories + the owner's
     supabase.from("categories").select("*").or(`user_id.is.null,user_id.eq.${owner}`),
     supabase.from("recurring_templates").select("*").eq("user_id", owner),
-    supabase
-      .from("recurring_revisions")
-      .select("*, recurring_templates!inner(user_id)")
-      .eq("recurring_templates.user_id", owner),
-    supabase.from("expenses").select("*").eq("user_id", owner),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("recurring_revisions")
+        .select("*, recurring_templates!inner(user_id)")
+        .eq("recurring_templates.user_id", owner)
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("expenses")
+        .select("*")
+        .eq("user_id", owner)
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
     supabase.from("payment_plans").select("*").eq("user_id", owner),
     supabase
       .from("payment_plan_items")
       .select("*, payment_plans!inner(user_id)")
       .eq("payment_plans.user_id", owner),
-    supabase
-      .from("payment_plan_payments")
-      .select("*, payment_plans!inner(user_id)")
-      .eq("payment_plans.user_id", owner),
-    supabase
-      .from("payment_plan_expense_overrides")
-      .select("*, payment_plans!inner(user_id)")
-      .eq("payment_plans.user_id", owner),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("payment_plan_payments")
+        .select("*, payment_plans!inner(user_id)")
+        .eq("payment_plans.user_id", owner)
+        .order("date")
+        .order("id")
+        .range(from, to),
+    ),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("payment_plan_expense_overrides")
+        .select("*, payment_plans!inner(user_id)")
+        .eq("payment_plans.user_id", owner)
+        .order("plan_id")
+        .order("expense_ref")
+        .range(from, to),
+    ),
     supabase.from("month_settings").select("*").eq("user_id", owner),
     // always my own inbox, whichever book is open
-    supabase
-      .from("notifications")
-      .select("*")
-      .eq("user_id", user.id)
-      .order("created_at", { ascending: false }),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("notifications")
+        .select("*")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .order("id")
+        .range(from, to),
+    ),
   ]);
 
   return {
@@ -291,13 +347,8 @@ export function db(): Db {
 /* fire-and-forget; failures are logged, not surfaced.                 */
 /* ------------------------------------------------------------------ */
 
-type Result = { error: { message: string } | null };
-
-function log(ctx: string) {
-  return (res: Result) => {
-    if (res.error) console.error(`[budget:${ctx}]`, res.error.message);
-  };
-}
+/** Keeps each row's changes in order, and rows after what they point to. */
+const writes = createWriteQueue((ctx, message) => console.error(`[budget:${ctx}]`, message));
 
 export interface NewSeries {
   id: string;
@@ -319,26 +370,26 @@ export interface NewSeries {
  */
 export function pNewSeries(s: Db, n: NewSeries) {
   const month = monthFirst(n.monthKey);
-  void (async () => {
-    const res = await s.from("recurring_templates").insert({
+  void writes.run("template.insert", { key: n.id }, () =>
+    s.from("recurring_templates").insert({
       id: n.id,
       user_id: n.userId,
       type: n.type,
       start_date: month,
       end_date: n.endMonth ? monthFirst(n.endMonth) : null,
-    });
-    log("template.insert")(res);
-    if (!res.error) pRevision(s, { templateId: n.id, ...n });
-  })();
+    }),
+  );
+  pRevision(s, { templateId: n.id, ...n });
 }
 
 /** Set/clear a recurring series' end date (YYYY-MM end month, or null). */
 export function pUpdateTemplateEnd(s: Db, templateId: string, endMonth: string | null) {
-  void s
-    .from("recurring_templates")
-    .update({ end_date: endMonth ? monthFirst(endMonth) : null })
-    .eq("id", templateId)
-    .then(log("template.end"));
+  void writes.run("template.end", { key: templateId }, () =>
+    s
+      .from("recurring_templates")
+      .update({ end_date: endMonth ? monthFirst(endMonth) : null })
+      .eq("id", templateId),
+  );
 }
 
 export interface RevisionPatch {
@@ -353,21 +404,22 @@ export interface RevisionPatch {
 
 /** Upsert the revision effective at monthKey (unique on template+month). */
 export function pRevision(s: Db, r: RevisionPatch) {
-  void s
-    .from("recurring_revisions")
-    .upsert(
-      {
-        template_id: r.templateId,
-        effective_month: monthFirst(r.monthKey),
-        is_active: r.active ?? true,
-        label: r.label,
-        category_id: r.categoryId,
-        amount: r.amount,
-        day_of_month: r.day,
-      },
-      { onConflict: "template_id,effective_month" },
-    )
-    .then(log("revision.upsert"));
+  void writes.run("revision.upsert", { key: r.templateId, after: [r.categoryId] }, () =>
+    s
+      .from("recurring_revisions")
+      .upsert(
+        {
+          template_id: r.templateId,
+          effective_month: monthFirst(r.monthKey),
+          is_active: r.active ?? true,
+          label: r.label,
+          category_id: r.categoryId,
+          amount: r.amount,
+          day_of_month: r.day,
+        },
+        { onConflict: "template_id,effective_month" },
+      ),
+  );
 }
 
 export function pInsertExpense(
@@ -381,17 +433,18 @@ export function pInsertExpense(
     amount: number;
   },
 ) {
-  void s
-    .from("expenses")
-    .insert({
-      id: e.id,
-      user_id: e.userId,
-      date: e.date,
-      category_id: e.categoryId,
-      description: e.description,
-      amount: e.amount,
-    })
-    .then(log("expense.insert"));
+  void writes.run("expense.insert", { key: e.id, after: [e.categoryId] }, () =>
+    s
+      .from("expenses")
+      .insert({
+        id: e.id,
+        user_id: e.userId,
+        date: e.date,
+        category_id: e.categoryId,
+        description: e.description,
+        amount: e.amount,
+      }),
+  );
 }
 
 export function pUpdateExpense(
@@ -399,26 +452,29 @@ export function pUpdateExpense(
   id: string,
   patch: { date?: string; category_id?: string; description?: string; amount?: number },
 ) {
-  void s.from("expenses").update(patch).eq("id", id).then(log("expense.update"));
+  void writes.run("expense.update", { key: id, after: [patch.category_id] }, () =>
+    s.from("expenses").update(patch).eq("id", id),
+  );
 }
 
 export function pDelete(s: Db, table: string, id: string) {
-  void s.from(table).delete().eq("id", id).then(log(`${table}.delete`));
+  void writes.run(`${table}.delete`, { key: id }, () => s.from(table).delete().eq("id", id));
 }
 
 export function pInsertCategory(
   s: Db,
   c: { id: string; userId: string; name: string; color: string },
 ) {
-  void s
-    .from("categories")
-    .insert({
-      id: c.id,
-      user_id: c.userId,
-      name: c.name,
-      color: c.color,
-    })
-    .then(log("category.insert"));
+  void writes.run("category.insert", { key: c.id }, () =>
+    s
+      .from("categories")
+      .insert({
+        id: c.id,
+        user_id: c.userId,
+        name: c.name,
+        color: c.color,
+      }),
+  );
 }
 
 export function pInsertPlan(
@@ -432,27 +488,29 @@ export function pInsertPlan(
     endDate?: string | null;
   },
 ) {
-  void s
-    .from("payment_plans")
-    .insert({
-      id: p.id,
-      user_id: p.userId,
-      name: p.name,
-      category_id: p.categoryId,
-      start_date: p.startDate ?? null,
-      end_date: p.endDate ?? null,
-    })
-    .then(log("plan.insert"));
+  void writes.run("plan.insert", { key: p.id, after: [p.categoryId] }, () =>
+    s
+      .from("payment_plans")
+      .insert({
+        id: p.id,
+        user_id: p.userId,
+        name: p.name,
+        category_id: p.categoryId,
+        start_date: p.startDate ?? null,
+        end_date: p.endDate ?? null,
+      }),
+  );
 }
 
 export function pInsertPlanItem(
   s: Db,
   i: { id: string; planId: string; label: string; amount: number; categoryId: string | null },
 ) {
-  void s
-    .from("payment_plan_items")
-    .insert({ id: i.id, plan_id: i.planId, label: i.label, amount: i.amount, category_id: i.categoryId })
-    .then(log("planItem.insert"));
+  void writes.run("planItem.insert", { key: i.id, after: [i.planId, i.categoryId] }, () =>
+    s
+      .from("payment_plan_items")
+      .insert({ id: i.id, plan_id: i.planId, label: i.label, amount: i.amount, category_id: i.categoryId }),
+  );
 }
 
 /** Sets a plan's optional trip window (YYYY-MM-DD strings, or null to clear). */
@@ -462,51 +520,56 @@ export function pUpdatePlanDates(
   start: string | null,
   end: string | null,
 ) {
-  void s
-    .from("payment_plans")
-    .update({ start_date: start, end_date: end })
-    .eq("id", planId)
-    .then(log("plan.updateDates"));
+  void writes.run("plan.updateDates", { key: planId }, () =>
+    s
+      .from("payment_plans")
+      .update({ start_date: start, end_date: end })
+      .eq("id", planId),
+  );
 }
 
 export function pUpdatePlanAutoPlan(s: Db, planId: string, on: boolean) {
-  void s
-    .from("payment_plans")
-    .update({ auto_plan: on })
-    .eq("id", planId)
-    .then(log("plan.autoPlan"));
+  void writes.run("plan.autoPlan", { key: planId }, () =>
+    s
+      .from("payment_plans")
+      .update({ auto_plan: on })
+      .eq("id", planId),
+  );
 }
 
 export function pInsertPlanOverride(s: Db, planId: string, ref: string) {
-  void s
-    .from("payment_plan_expense_overrides")
-    .insert({ plan_id: planId, expense_ref: ref })
-    .then(log("planOverride.insert"));
+  void writes.run("planOverride.insert", { key: `${planId}|${ref}`, after: [planId] }, () =>
+    s
+      .from("payment_plan_expense_overrides")
+      .insert({ plan_id: planId, expense_ref: ref }),
+  );
 }
 
 export function pDeletePlanOverride(s: Db, planId: string, ref: string) {
-  void s
-    .from("payment_plan_expense_overrides")
-    .delete()
-    .eq("plan_id", planId)
-    .eq("expense_ref", ref)
-    .then(log("planOverride.delete"));
+  void writes.run("planOverride.delete", { key: `${planId}|${ref}` }, () =>
+    s
+      .from("payment_plan_expense_overrides")
+      .delete()
+      .eq("plan_id", planId)
+      .eq("expense_ref", ref),
+  );
 }
 
 export function pInsertPlanPayment(
   s: Db,
   p: { id: string; planId: string; date: string; amount: number; locked?: boolean },
 ) {
-  void s
-    .from("payment_plan_payments")
-    .insert({
-      id: p.id,
-      plan_id: p.planId,
-      date: p.date,
-      amount: p.amount,
-      locked: p.locked ?? false,
-    })
-    .then(log("planPayment.insert"));
+  void writes.run("planPayment.insert", { key: p.id, after: [p.planId] }, () =>
+    s
+      .from("payment_plan_payments")
+      .insert({
+        id: p.id,
+        plan_id: p.planId,
+        date: p.date,
+        amount: p.amount,
+        locked: p.locked ?? false,
+      }),
+  );
 }
 
 export function pUpdatePlanPayment(
@@ -514,7 +577,9 @@ export function pUpdatePlanPayment(
   id: string,
   patch: { date?: string; amount?: number; locked?: boolean },
 ) {
-  void s.from("payment_plan_payments").update(patch).eq("id", id).then(log("planPayment.update"));
+  void writes.run("planPayment.update", { key: id }, () =>
+    s.from("payment_plan_payments").update(patch).eq("id", id),
+  );
 }
 
 export function pUpdatePlanItem(
@@ -526,7 +591,9 @@ export function pUpdatePlanItem(
   if (patch.label !== undefined) row.label = patch.label;
   if (patch.amount !== undefined) row.amount = patch.amount;
   if (patch.categoryId !== undefined) row.category_id = patch.categoryId;
-  void s.from("payment_plan_items").update(row).eq("id", id).then(log("planItem.update"));
+  void writes.run("planItem.update", { key: id, after: [patch.categoryId] }, () =>
+    s.from("payment_plan_items").update(row).eq("id", id),
+  );
 }
 
 export function pUpdateProfile(
@@ -544,48 +611,56 @@ export function pUpdateProfile(
     investment_settings?: InvestmentSettings;
   },
 ) {
-  void s.from("profiles").update(patch).eq("id", userId).then(log("profile.update"));
+  void writes.run("profile.update", { key: userId }, () =>
+    s.from("profiles").update(patch).eq("id", userId),
+  );
 }
 
 export function pMarkNotificationsRead(s: Db, userId: string) {
-  void s
-    .from("notifications")
-    .update({ read_at: new Date().toISOString() })
-    .eq("user_id", userId)
-    .is("read_at", null)
-    .then(log("notifications.markRead"));
+  void writes.run("notifications.markRead", { key: `notifications|${userId}` }, () =>
+    s
+      .from("notifications")
+      .update({ read_at: new Date().toISOString() })
+      .eq("user_id", userId)
+      .is("read_at", null),
+  );
 }
 
 /** Deletes all of the user's notifications (keeps the table lean). */
 export function pDeleteNotification(s: Db, id: string) {
-  void s.from("notifications").delete().eq("id", id).then(log("notifications.delete"));
+  void writes.run("notifications.delete", { key: id }, () =>
+    s.from("notifications").delete().eq("id", id),
+  );
 }
 
 export function pClearNotifications(s: Db, userId: string) {
-  void s
-    .from("notifications")
-    .delete()
-    .eq("user_id", userId)
-    .then(log("notifications.clear"));
+  void writes.run("notifications.clear", { key: `notifications|${userId}` }, () =>
+    s
+      .from("notifications")
+      .delete()
+      .eq("user_id", userId),
+  );
 }
 
 export function pMonthOverride(s: Db, userId: string, monthKey: string, percent: number | null) {
   if (percent === null) {
-    void s
-      .from("month_settings")
-      .delete()
-      .eq("user_id", userId)
-      .eq("month", monthFirst(monthKey))
-      .then(log("monthSetting.delete"));
+    void writes.run("monthSetting.delete", { key: `${userId}|${monthKey}` }, () =>
+      s
+        .from("month_settings")
+        .delete()
+        .eq("user_id", userId)
+        .eq("month", monthFirst(monthKey)),
+    );
     return;
   }
-  void s
-    .from("month_settings")
-    .upsert(
-      { user_id: userId, month: monthFirst(monthKey), savings_percent_override: percent },
-      { onConflict: "user_id,month" },
-    )
-    .then(log("monthSetting.upsert"));
+  void writes.run("monthSetting.upsert", { key: `${userId}|${monthKey}` }, () =>
+    s
+      .from("month_settings")
+      .upsert(
+        { user_id: userId, month: monthFirst(monthKey), savings_percent_override: percent },
+        { onConflict: "user_id,month" },
+      ),
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -646,14 +721,21 @@ export async function fetchInvestments(
   /** Whose book: another user's shared with me, or mine (null). */
   ownerId: string | null = null,
 ): Promise<InvestmentData | null> {
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
+  await writes.settled();
+  const user = await currentUser(supabase);
   if (!user) return null;
   const owner = ownerId ?? user.id;
   const [accounts, txns, recurring, profile, limits] = await Promise.all([
     supabase.from("investment_accounts").select("*").eq("user_id", owner).order("created_at"),
-    supabase.from("investment_transactions").select("*").eq("user_id", owner),
+    fetchAllPages((from, to) =>
+      supabase
+        .from("investment_transactions")
+        .select("*")
+        .eq("user_id", owner)
+        .order("created_at")
+        .order("id")
+        .range(from, to),
+    ),
     supabase.from("investment_recurring").select("*").eq("user_id", owner),
     owner === user.id
       ? supabase.from("profiles").select("investment_settings").eq("id", user.id).maybeSingle()
@@ -671,20 +753,26 @@ export async function fetchInvestments(
     recurring: (recurring.data as DbInvestmentRecurring[]) ?? [],
     settings: (profile.data as { investment_settings?: unknown } | null)?.investment_settings ?? {},
     limits: (limits.data as unknown[] | null) ?? [],
-    ok: !accounts.error && !txns.error && !recurring.error,
+    ok: !accounts.error && !txns.error && !recurring.error && !profile.error,
   };
 }
 
 export function pUpsertInvestmentAccount(s: Db, row: DbInvestmentAccount) {
-  void s.from("investment_accounts").upsert(row).then(log("investmentAccount.upsert"));
+  void writes.run("investmentAccount.upsert", { key: row.id }, () =>
+    s.from("investment_accounts").upsert(row),
+  );
 }
 
 export function pUpsertInvestmentTxn(s: Db, row: DbInvestmentTxn) {
-  void s.from("investment_transactions").upsert(row).then(log("investmentTxn.upsert"));
+  void writes.run("investmentTxn.upsert", { key: row.id, after: [row.account_id] }, () =>
+    s.from("investment_transactions").upsert(row),
+  );
 }
 
 export function pUpsertInvestmentRecurring(s: Db, row: DbInvestmentRecurring) {
-  void s.from("investment_recurring").upsert(row).then(log("investmentRecurring.upsert"));
+  void writes.run("investmentRecurring.upsert", { key: row.id, after: [row.account_id] }, () =>
+    s.from("investment_recurring").upsert(row),
+  );
 }
 
 /* ------------------------------------------------------------------ */
@@ -800,16 +888,19 @@ export function emailInvites(s: Db, shareIds: string[]) {
 }
 
 export function pUpdateShareScope(s: Db, id: string, tabs: string[], planIds: string[] | null) {
-  void s
-    .from("book_shares")
-    .update({ tabs, plan_ids: planIds })
-    .eq("id", id)
-    .then(log("sharing.scope"));
+  void writes.run("sharing.scope", { key: id }, () =>
+    s
+      .from("book_shares")
+      .update({ tabs, plan_ids: planIds })
+      .eq("id", id),
+  );
 }
 
 /** Owner removes someone, or a guest leaves (RLS allows both to delete). */
 export function pDeleteShare(s: Db, id: string) {
-  void s.from("book_shares").delete().eq("id", id).then(log("sharing.delete"));
+  void writes.run("sharing.delete", { key: id }, () =>
+    s.from("book_shares").delete().eq("id", id),
+  );
 }
 
 /** A guest leaves a book they accepted. */

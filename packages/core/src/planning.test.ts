@@ -311,3 +311,39 @@ test("expectedDiscretionarySpend needs two months of history", () => {
   });
   assert.equal(spend, 0);
 });
+
+test("catch-up counts the remaining months' recurring investments as saved", () => {
+  // Eleven months at 29.95%; December needs 30.55% in total for a 30% year.
+  const completed = Array.from({ length: 11 }, (_, i) => ({
+    month: `2026-${String(i + 1).padStart(2, "0")}`,
+    income: 4000,
+    actualSavings: 1198,
+  }));
+  const december = (investments?: number) =>
+    savingsCatchUp(30, completed, [{ month: "2026-12", projectedIncome: 4000, committed: 2000, investments }]);
+  assert.equal(december().perMonth[0]!.suggestedPercent, 30);
+  // 5.1% invested leaves 25.45% for the savings rate.
+  assert.equal(december(204).perMonth[0]!.suggestedPercent, 25);
+  // Investments alone cover it.
+  assert.equal(december(1300).perMonth[0]!.suggestedPercent, 0);
+});
+
+test("catch-up: investments take up a month's room", () => {
+  const completed = [{ month: "2026-11", income: 4000, actualSavings: 0 }];
+  const r = savingsCatchUp(50, completed, [
+    { month: "2026-12", projectedIncome: 4000, committed: 2000, investments: 800 },
+  ]);
+  // $2,000 left after bills, $800 of it invested: 30% is the most to ask for.
+  assert.equal(r.perMonth[0]!.suggestedPercent, 30);
+  assert.equal(r.perMonth[0]!.atCeiling, true);
+  assert.equal(r.unrecoverable, 2000); // 4,000 needed - 800 invested - 1,200
+});
+
+test("catch-up: investments an over-budget month can't afford don't count as saved", () => {
+  const r = savingsCatchUp(20, [], [
+    { month: "2026-11", projectedIncome: 1000, committed: 1200, investments: 300 },
+    { month: "2026-12", projectedIncome: 1000, committed: 0 },
+  ]);
+  assert.equal(r.perMonth[0]!.suggestedPercent, 0);
+  assert.equal(r.perMonth[1]!.suggestedPercent, 40); // all $400, not $100
+});
