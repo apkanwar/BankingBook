@@ -45,6 +45,10 @@ const withFixedR8 = (config) =>
 // Older phones still use them, so the theme sets the same colours instead: a
 // clear status bar, and a clear navigation bar from Android 10, shaded before
 // that. (React Native's pop-up theme already clears its own status bar.)
+//
+// The last rule there says the app is always edge-to-edge, which it is
+// (edgeToEdgeEnabled in gradle.properties), so R8 drops React Native's older
+// full-screen code and the cutout settings Google Play also flags.
 const NAVIGATION_BAR = {
   values: '#801B1B1B',
   'values-v26': '#E6FFFFFF',
