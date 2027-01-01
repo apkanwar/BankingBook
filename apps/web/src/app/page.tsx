@@ -2,11 +2,11 @@ import type { CSSProperties } from "react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { Target, Upload, Smartphone, PiggyBank } from "lucide-react";
 import { toAvatarPreset } from "@bankingbook/core";
 import { createClient } from "@/lib/supabase/server";
 import { SiteFooter } from "@/components/SiteFooter";
 import { EveryDollar } from "@/components/landing/EveryDollar";
+import { BankImport, ContributionRoom, EveryScreen, SavingsGoal } from "@/components/landing/FeaturePictures";
 import { InSight } from "@/components/landing/InSight";
 import {
   APP_STORE_URL,
@@ -40,22 +40,22 @@ function AndroidMark({ className }: { className?: string }) {
 
 const FEATURES = [
   {
-    Icon: Target,
+    Picture: SavingsGoal,
     title: "Zero-Based Budgeting",
     body: "Every dollar gets a job. Set a savings % and BankingBook turns it into a spending cap - underspend sweeps straight into savings.",
   },
   {
-    Icon: Upload,
+    Picture: BankImport,
     title: "Import from Your Bank",
     body: "No bank linking in Canada? No problem. Drop in a CSV or OFX export from Amex, TD, or BMO and BankingBook sorts the dates, amounts, and categories for you.",
   },
   {
-    Icon: PiggyBank,
+    Picture: ContributionRoom,
     title: "TFSA & FHSA Room",
     body: "Track contributions across every account you hold - one-time or recurring - and see your room left before you over-contribute. Plus the savings still sitting idle in chequing.",
   },
   {
-    Icon: Smartphone,
+    Picture: EveryScreen,
     title: "One App, Everywhere",
     body: "Web, iOS, and Android share the same brain, so your budget math is identical no matter where you open it.",
   },
@@ -250,11 +250,15 @@ export default async function Landing() {
             <div
               key={f.title}
               style={{ "--n": n } as CSSProperties}
-              className="lifts rounded-2xl border border-gray-200 bg-white p-6 shadow-sm"
+              data-card
+              suppressHydrationWarning
+              className="rounded-2xl border border-gray-200 bg-white p-4 shadow-sm"
             >
-              <f.Icon className="drawn h-8 w-8 text-brand-500" />
-              <h3 className="mt-4 text-lg font-semibold">{f.title}</h3>
-              <p className="mt-2 text-sm leading-relaxed text-gray-500">
+              <div aria-hidden="true" className="flex h-40 items-center justify-center overflow-hidden rounded-xl bg-brand-50 px-3">
+                <f.Picture />
+              </div>
+              <h3 className="mt-4 px-2 text-lg font-semibold">{f.title}</h3>
+              <p className="mt-2 px-2 pb-2 text-sm leading-relaxed text-gray-500">
                 {f.body}
               </p>
             </div>

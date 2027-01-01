@@ -61,21 +61,23 @@ test("on a phone it waits with the whole paycheque until it's in sight", async (
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
 });
 
-test("the feature cards come in once they're in sight, with their text there all along", async ({ page }) => {
+test("the feature cards act out their pictures once they're in sight, with their text there all along", async ({ page }) => {
   await page.goto("/");
-  const features = page.getByRole("region", { name: "Features" });
-  await expect(features).toHaveAttribute("data-moves", "waiting");
-  await expect(features.getByText("No bank linking in Canada?")).toHaveCSS("opacity", "1");
-  await features.scrollIntoViewIfNeeded();
+  const cards = page.locator("[data-card]");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.first()).toHaveAttribute("data-moves", "waiting");
+  await expect(page.getByText("No bank linking in Canada?")).toHaveCSS("opacity", "1");
   await page.evaluate(() => scrollTo(0, document.body.scrollHeight));
-  await expect(features).toHaveAttribute("data-moves", "on");
-  await expect
-    .poll(() => features.evaluate((el) => el.getAnimations({ subtree: true }).filter((a) => a.playState === "running").length))
-    .toBe(0);
-  const lines = await features.evaluate((el) =>
-    [...el.querySelectorAll(".drawn, .drawn *")].map((line) => [getComputedStyle(line).strokeDashoffset, getComputedStyle(line).opacity].join()),
-  );
-  expect(new Set(lines)).toEqual(new Set(["0px,1"]));
+  for (const card of await cards.all()) await expect(card).toHaveAttribute("data-moves", "on");
+  const moving = () => cards.evaluateAll((all) => all.flatMap((el) => el.getAnimations({ subtree: true })).filter((a) => a.playState !== "finished").length);
+  expect(await moving()).toBeGreaterThan(0);
+  await expect.poll(moving, { timeout: 8000 }).toBe(0);
+});
+
+test("the cards also play when the window shows them from the start", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 1500 });
+  await page.goto("/");
+  await expect(page.locator('[data-card][data-moves="on"]')).toHaveCount(4);
 });
 
 /** A page of its own, for what has to be set before it opens. */
@@ -90,7 +92,7 @@ test("nothing waits or moves with Reduce Motion, without scripts, or if they nev
   await still.waitForLoadState("networkidle");
   expect(await state(still)).toEqual(FINISHED);
   await expect(still.getByRole("button", { name: "Play Again" })).toHaveCount(0);
-  await expect(still.getByRole("region", { name: "Features" })).not.toHaveAttribute("data-moves");
+  await expect(still.locator("[data-moves]")).toHaveCount(0);
   expect(await still.evaluate(() => document.getAnimations().length)).toBe(0);
 
   const plain = await other(browser, { baseURL, javaScriptEnabled: false });
@@ -102,5 +104,6 @@ test("nothing waits or moves with Reduce Motion, without scripts, or if they nev
   await lost.route("**/_next/static/**/*.js", (route) => route.abort());
   await lost.goto("/");
   await finished(lost);
+  await expect(lost.locator("[data-moves]")).toHaveCount(0, { timeout: 6000 });
   await Promise.all([still, plain, lost].map((p) => p.context().close()));
 });

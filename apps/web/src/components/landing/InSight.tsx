@@ -1,35 +1,51 @@
 "use client";
 
-import { useEffect, useRef, type ComponentProps } from "react";
+import { useLayoutEffect, useRef, type ComponentProps } from "react";
+import { InlineScript } from "./InlineScript";
+
+/** Before the page first shows, the cards start at their first picture. If the
+ *  page's code doesn't come, they're simply as they end. */
+const WAIT = `(function(){try{
+if(matchMedia("(prefers-reduced-motion: reduce)").matches)return;
+var s=document.currentScript.previousElementSibling,c=s.querySelectorAll("[data-card]");
+c.forEach(function(e){e.dataset.moves="waiting"});
+setTimeout(function(){if(!("ready" in s.dataset))c.forEach(function(e){delete e.dataset.moves})},3000);
+}catch(e){}})()`;
 
 /**
- * A section whose cards move once, when it comes into sight (globals.css, "What
- * moves on the homepage"). It's plain HTML until then: only one that's still
- * further down waits, so nothing on screen jumps, and without scripts or with
- * Reduce Motion it's simply there.
+ * A section whose cards (data-card) each act out their picture once, when
+ * they're in sight (globals.css, "The feature cards"). Without scripts or with
+ * Reduce Motion they're there as they end.
  */
 export function InSight(props: ComponentProps<"section">) {
   const section = useRef<HTMLElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const el = section.current!;
     if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
-    if (el.getBoundingClientRect().top < window.innerHeight) return;
-    // Every line of an icon counts as 1 long, so they're all drawn together.
-    el.querySelectorAll(".drawn *").forEach((line) => line.setAttribute("pathLength", "1"));
-    el.dataset.moves = "waiting";
+    el.dataset.ready = "";
+    const cards = el.querySelectorAll<HTMLElement>("[data-card]");
     const sight = new IntersectionObserver(
-      (found) => {
-        if (!found.some((f) => f.isIntersecting)) return;
-        sight.disconnect();
-        el.dataset.moves = "on";
-      },
-      { rootMargin: "0px 0px -12% 0px" },
+      (found) =>
+        found.forEach(({ isIntersecting, target }) => {
+          if (!isIntersecting) return;
+          sight.unobserve(target);
+          (target as HTMLElement).dataset.moves = "on";
+        }),
+      { threshold: 0.5 },
     );
-    sight.observe(el);
+    cards.forEach((card) => {
+      card.dataset.moves = "waiting"; // the script did this already, unless another page led here
+      sight.observe(card);
+    });
     return () => {
       sight.disconnect();
-      delete el.dataset.moves;
+      cards.forEach((card) => delete card.dataset.moves);
     };
   }, []);
-  return <section ref={section} {...props} />;
+  return (
+    <>
+      <section ref={section} suppressHydrationWarning {...props} />
+      <InlineScript html={WAIT} />
+    </>
+  );
 }

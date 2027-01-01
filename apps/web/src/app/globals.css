@@ -67,33 +67,124 @@ select.rounded-full {
   box-shadow: 0 8px 18px rgb(0 50 111 / 0.25);
 }
 
-/* The feature cards lift into their row, and their icons are drawn with a pen
-   (components/landing/InSight). Their text is there all along. */
-[data-moves="waiting"] .lifts {
-  transform: translateY(24px);
+/* The feature cards (components/landing/FeaturePictures). Each lifts and acts
+   out its picture once it's in sight; beside each other, one starts as the one
+   before ends. Until then they're held at their first frame (--play). ms after
+   --turn:
+     the goal     0  the slider goes to 30%; at 560 the spending cap comes
+     the import   0  the bank's lines turn into expenses, 160 apart
+     the room     0  a contribution drops in; at 320 the bar and what's left follow
+     the screens  0  the phones come out; at 380 all three fill up */
+[data-moves] {
+  --play: paused;
+  --turn: 250ms;
+  animation: lift 560ms var(--move-out) backwards var(--play);
 }
-[data-moves="waiting"] .drawn {
-  opacity: 0;
+[data-moves="on"] {
+  --play: running;
 }
-[data-moves="on"] .lifts {
-  animation: lift 560ms var(--move-out) calc(var(--n) * 70ms) backwards;
+@media (min-width: 48rem) {
+  [data-moves] {
+    --turn: calc(250ms + mod(var(--n), 2) * 950ms);
+  }
 }
-[data-moves="on"] .drawn * {
-  stroke-dasharray: 1;
-  animation: draw 900ms var(--move-across) calc(var(--n) * 130ms + 100ms) backwards;
+@media (min-width: 64rem) {
+  [data-moves] {
+    --turn: calc(250ms + var(--n) * 950ms);
+  }
+}
+[data-moves] .pic-goal-fill {
+  animation: grow 620ms var(--move-across) var(--turn) backwards var(--play);
+}
+[data-moves] .pic-goal-thumb {
+  animation: slide 620ms var(--move-across) var(--turn) backwards var(--play);
+}
+[data-moves] .pic-goal {
+  animation: pop 320ms var(--move-out) calc(var(--turn) + 480ms) backwards var(--play);
+}
+[data-moves] .pic-cap {
+  animation: arrive 340ms var(--move-out) calc(var(--turn) + 560ms) backwards var(--play);
+}
+[data-moves] .pic-raw {
+  animation: leave 240ms ease calc(var(--turn) + var(--row) * 160ms) backwards var(--play);
+}
+[data-moves] .pic-clean {
+  animation: arrive 360ms var(--move-out) calc(var(--turn) + var(--row) * 160ms + 120ms) backwards var(--play);
+}
+[data-moves] .pic-drop {
+  animation: drop 420ms var(--move-out) var(--turn) backwards var(--play);
+}
+[data-moves] .pic-room {
+  animation: fill-room 520ms var(--move-across) calc(var(--turn) + 320ms) backwards var(--play);
+}
+[data-moves] .pic-before {
+  animation: leave 200ms ease calc(var(--turn) + 520ms) backwards var(--play);
+}
+[data-moves] .pic-after {
+  animation: arrive 300ms var(--move-out) calc(var(--turn) + 580ms) backwards var(--play);
+}
+[data-moves] .pic-left {
+  animation: from-right 560ms var(--move-out) var(--turn) backwards var(--play);
+}
+[data-moves] .pic-right {
+  animation: from-left 560ms var(--move-out) var(--turn) backwards var(--play);
+}
+[data-moves] .pic-same {
+  animation: grow 480ms var(--move-across) calc(var(--turn) + 380ms) backwards var(--play);
 }
 @keyframes lift {
   from {
     transform: translateY(24px);
   }
 }
-@keyframes draw {
-  /* Round ends show as dots before there's a line. */
+@keyframes grow {
   from {
-    stroke-dashoffset: 1;
+    transform: scaleX(0);
+  }
+}
+@keyframes slide {
+  from {
+    translate: 0 0;
+  }
+}
+@keyframes pop {
+  from {
     opacity: 0;
   }
-  6% {
+  50% {
+    scale: 1.15;
+  }
+}
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+    filter: blur(2px);
+  }
+}
+@keyframes leave {
+  from {
     opacity: 1;
+  }
+}
+@keyframes drop {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.9);
+  }
+}
+@keyframes fill-room {
+  from {
+    scale: 0.4667 1;
+  }
+}
+@keyframes from-right {
+  from {
+    transform: translateX(64px) scale(0.85);
+  }
+}
+@keyframes from-left {
+  from {
+    transform: translateX(-64px) scale(0.85);
   }
 }
