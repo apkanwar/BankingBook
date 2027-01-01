@@ -41,15 +41,6 @@
       "./plugins/withAndroidPortrait",
       "./plugins/withAndroidR8",
       [
-        "expo-build-properties",
-        {
-          "android": {
-            "enableMinifyInReleaseBuilds": true,
-            "extraProguardRules": "-keep class com.swmansion.worklets.** { *; }\n-assumenosideeffects class android.view.Window {\n  void setStatusBarColor(int);\n  void setNavigationBarColor(int);\n}\n-assumevalues class com.facebook.react.views.view.WindowUtilKt {\n  static boolean isEdgeToEdgeFeatureFlagOn return true;\n}"
-          }
-        }
-      ],
-      [
         "expo-quick-actions",
         {
           "androidIcons": {
