@@ -184,9 +184,15 @@ export interface RemainingMonth {
 /** Every savings control in both apps sits on a 5-point step (the dashboard
  *  slider is `step={5}`), so the plan quantizes to the same grid — an off-step
  *  rate like 50.77% is a value the user cannot even dial back in by hand.
- *  Floors rather than rounds: a rate above what the math needs would tighten
- *  the budget more than the goal actually asks for. */
+ *  Rounds up: a rate below what the math needs would miss the goal it's for.
+ *  Only a month's own ceiling rounds down. */
 export const SAVINGS_STEP = 5;
+/** Up to the next step. Cent rounding can put a rate a hair over one it
+ *  really sits on, which mustn't cost a whole step. */
+export const ceilSavingsPercent = (pct: number): number =>
+  Math.max(0, Math.ceil((pct - RATE_TOLERANCE) / SAVINGS_STEP) * SAVINGS_STEP);
+/** Two rates closer than this (in points) are the same rate. */
+export const RATE_TOLERANCE = 0.01;
 export const floorSavingsPercent = (pct: number): number =>
   // The epsilon absorbs float noise only — a ceiling like 1 − 3600/4000 lands
   // on 9.999999999999998 and would otherwise floor a full step down to 5%.
@@ -204,16 +210,19 @@ export interface CatchUpResult {
   requiredToDate: number;
   savedSoFar: number;
   /** The shortfall that survives because months hit their own ceilings —
-   *  measured on the unquantized spread. The slack left by flooring to
-   *  SAVINGS_STEP is deliberately NOT counted here: it is at most a few points
-   *  of one month's income, it lands back in the following months' plans, and
-   *  folding it in would fire the UI's "can't be recovered this year" warning
-   *  over nothing but rounding. */
+   *  measured on the unquantized spread. The slack left when every month is
+   *  at its ceiling, rounded down to SAVINGS_STEP, is deliberately NOT counted
+   *  here: it is at most a few points of one month's income, and folding it in
+   *  would fire the UI's "can't be recovered this year" warning over nothing
+   *  but rounding. */
   unrecoverable: number;
   /** Suggested savings % per remaining month, keyed by YYYY-MM. */
   perMonth: {
     month: string;
     suggestedPercent: number;
+    /** What the month needs before rounding to a step: a month already set to
+     *  at least this is fine as it is. */
+    exactPercent: number;
     /** This month is contributing everything it physically can and there was
      *  still shortfall left to place — the plan is shifting load onto later
      *  months, not easing off. A month sitting at 0% because the goal is
@@ -284,6 +293,22 @@ export function savingsCatchUp(
     open = open.filter((m) => !capped.includes(m));
   }
 
+  // Round up to a step, except where that would breach the month's ceiling.
+  const top = (m: RemainingMonth) => floorSavingsPercent(ceiling(m));
+  const suggested = new Map(
+    remaining.map((m) => [m.month, Math.min(ceilSavingsPercent(pct.get(m.month)!), top(m))]),
+  );
+  // What a ceiling rounded off goes to the month asking the least of itself.
+  const planned = (rates: Map<string, number>) =>
+    sum(remaining.map((m) => (m.projectedIncome * rates.get(m.month)!) / 100));
+  while (planned(pct) - planned(suggested) > 0.01) {
+    const next = remaining
+      .filter((m) => m.projectedIncome > 0 && suggested.get(m.month)! < top(m))
+      .sort((a, b) => suggested.get(a.month)! - suggested.get(b.month)!)[0];
+    if (!next) break;
+    suggested.set(next.month, suggested.get(next.month)! + SAVINGS_STEP);
+  }
+
   return {
     yearIncome: round2(yearIncome),
     requiredYearSavings,
@@ -292,13 +317,12 @@ export function savingsCatchUp(
     unrecoverable: round2(Math.max(0, shortfall)),
     perMonth: remaining.map((m) => ({
       month: m.month,
-      // Flooring can never breach a month's ceiling, so quantizing here leaves
-      // the cap intact.
-      suggestedPercent: floorSavingsPercent(pct.get(m.month) ?? 0),
+      suggestedPercent: suggested.get(m.month)!,
+      exactPercent: round2(pct.get(m.month)!),
       // Catches the fully-spent month too (ceiling 0, so it never even enters
       // the water-filling) — the case the UI most needs to tell apart from
       // easing off.
-      atCeiling: hadShortfall && (pct.get(m.month) ?? 0) >= ceiling(m) - 1e-9,
+      atCeiling: hadShortfall && pct.get(m.month)! >= ceiling(m) - 1e-9,
     })),
   };
 }

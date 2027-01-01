@@ -76,7 +76,7 @@ test("set above what's needed: it says you can save less", async ({ open, page, 
   await open("/dashboard", { now: NOW });
   await openNotifications(page);
   await expect(page.getByText("You Can Save Less in November")).toBeVisible();
-  await expect(page.getByText("November: 50% → 30%")).toBeVisible();
+  await expect(page.getByText("November: 50% → 35%")).toBeVisible(); // 2,500 left / 8,000 is 31.25%
 });
 
 test("a goal the year can't reach suggests changing the goal", async ({ open, page, user }) => {

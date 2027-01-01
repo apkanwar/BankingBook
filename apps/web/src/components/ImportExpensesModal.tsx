@@ -1,9 +1,15 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { X, Upload, Trash2 } from "lucide-react";
 import { formatCAD } from "@bankingbook/ui";
-import { parseScreenshotLines, dedupeScreenshotTxns } from "@bankingbook/core";
+import {
+  parseScreenshotLines,
+  dedupeScreenshotTxns,
+  duplicateNote,
+  findDuplicates,
+  type ExpenseLike,
+} from "@bankingbook/core";
 import { Combobox } from "./Combobox";
 import { inputClass } from "./Modal";
 import { useStore, categoryColor } from "@/lib/store";
@@ -64,6 +70,14 @@ function buildRows(
   });
 }
 
+/** A review row as the duplicate check wants it. */
+const toExpense = (r: ReviewRow) => ({
+  date: r.date,
+  description: r.description,
+  amount: parseFloat(r.amount) || 0,
+  credit: r.isCredit,
+});
+
 export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
   const store = useStore();
   const fileInput = useRef<HTMLInputElement>(null);
@@ -73,6 +87,31 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
   const [mapping, setMapping] = useState<CsvMapping | null>(null);
   const [rows, setRows] = useState<ReviewRow[]>([]);
   const [dragging, setDragging] = useState(false);
+
+  /** What the book already has on these rows' dates. */
+  function inBook(list: ReviewRow[]): ExpenseLike[] {
+    const dates = list.map((r) => r.date).sort();
+    if (dates.length === 0) return [];
+    return [
+      ...store.expenseRowsInRange(dates[0]!, dates[dates.length - 1]!),
+      ...store.plans.flatMap((p) =>
+        p.payments.map((x) => ({ date: x.date, amount: x.amount, description: p.name })),
+      ),
+    ];
+  }
+  // Worked out from the rows as they are now, so edits count.
+  const duplicates = useMemo(
+    () => findDuplicates(rows.map(toExpense), inBook(rows)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inBook only reads the store
+    [rows, store],
+  );
+
+  /** Review these, with what's already in the book left unticked. */
+  function review(txns: Txn[]) {
+    const list = buildRows(txns, store.descriptions, store.merchantRules, store.categoryFor);
+    const found = findDuplicates(list.map(toExpense), inBook(list));
+    setRows(list.map((r, i) => (found[i]?.sameName ? { ...r, include: false } : r)));
+  }
 
   // Close on Escape (this modal has its own overlay, not the shared Modal).
   useEffect(() => {
@@ -126,7 +165,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
       }
       setSource(null);
       setMapping(null);
-      setRows(buildRows(unique, store.descriptions, store.merchantRules, store.categoryFor));
+      review(unique);
       setStatus("review");
     } catch {
       setStatus("error");
@@ -147,19 +186,10 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
           return;
         }
         setMapping(null);
-        setRows(
-          buildRows(result.txns, store.descriptions, store.merchantRules, store.categoryFor),
-        );
+        review(result.txns);
       } else {
         setMapping(result.mapping);
-        setRows(
-          buildRows(
-            txnsFromCsv(result.table, result.mapping),
-            store.descriptions,
-            store.merchantRules,
-            store.categoryFor,
-          ),
-        );
+        review(txnsFromCsv(result.table, result.mapping));
       }
       setStatus("review");
     } catch {
@@ -171,14 +201,7 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
   function updateMapping(next: CsvMapping) {
     setMapping(next);
     if (source?.kind === "csv") {
-      setRows(
-        buildRows(
-          txnsFromCsv(source.table, next),
-          store.descriptions,
-          store.merchantRules,
-          store.categoryFor,
-        ),
-      );
+      review(txnsFromCsv(source.table, next));
     }
   }
 
@@ -420,11 +443,12 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                     </tr>
                   </thead>
                   <tbody>
-                    {rows.map((r) => (
+                    {rows.map((r, i) => (
                       <tr
                         key={r.id}
                         className={`border-t border-gray-100 ${
-                          r.include ? "" : "opacity-40"
+                          // Faded, except the note that says why.
+                          r.include ? "" : "[&>td>*:not([data-note])]:opacity-40"
                         }`}
                       >
                         <td className="py-2">
@@ -445,8 +469,13 @@ export function ImportExpensesModal({ onClose }: { onClose: () => void }) {
                             onChange={(e) => patch(r.id, { description: e.target.value })}
                           />
                           {r.isCredit && (
-                            <span className="mt-0.5 block text-3xs font-medium text-emerald-600">
+                            <span data-note className="mt-0.5 block text-3xs font-medium text-emerald-600">
                               Credit / refund - skipped by default
+                            </span>
+                          )}
+                          {duplicates[i] && (
+                            <span data-note className="mt-0.5 block text-3xs font-medium text-amber-700">
+                              {duplicateNote(duplicates[i])}
                             </span>
                           )}
                         </td>

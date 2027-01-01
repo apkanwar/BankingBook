@@ -342,11 +342,23 @@ export function db(): Db {
 /* ------------------------------------------------------------------ */
 /* Write-through persistence. The store updates local state            */
 /* optimistically (with client-generated UUIDs) and calls these        */
-/* fire-and-forget; failures are logged, not surfaced.                 */
+/* fire-and-forget; onSaveFailed hears about the ones that fail.       */
 /* ------------------------------------------------------------------ */
 
 /** Keeps each row's changes in order, and rows after what they point to. */
-const writes = createWriteQueue((ctx, message) => console.error(`[budget:${ctx}]`, message));
+const writes = createWriteQueue((ctx, message) => {
+  console.error(`[budget:${ctx}]`, message);
+  // A notification staying unread isn't worth interrupting for.
+  if (!ctx.startsWith("notifications.")) for (const warn of saveFailed) warn();
+});
+const saveFailed = new Set<() => void>();
+
+/** Called when a change couldn't be saved: it's on screen but will be gone on
+ *  the next load. Returns the unsubscribe. */
+export function onSaveFailed(warn: () => void): () => void {
+  saveFailed.add(warn);
+  return () => void saveFailed.delete(warn);
+}
 
 export interface NewSeries {
   id: string;

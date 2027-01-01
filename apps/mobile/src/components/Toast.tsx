@@ -39,6 +39,10 @@ export interface ToastOptions {
   action?: { label: string; onPress: () => void };
   /** Shows an ✕ that runs this, then dismisses. */
   onClose?: () => void;
+  /** Stays up until one of its buttons is used (give it `onClose`). */
+  sticky?: boolean;
+  /** Runs once it's gone, whether closed, timed out or replaced by another. */
+  onHide?: () => void;
 }
 
 interface ToastApi {
@@ -58,6 +62,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
   const { inStrip, addButton, besideAdd, sidebarWidth } = useLayout();
   const [toast, setToast] = useState<ToastOptions | null>(null);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const onHide = useRef<(() => void) | undefined>(undefined);
   const [opacity] = useState(() => new Animated.Value(0));
 
   const clearTimer = useCallback(() => {
@@ -67,19 +72,31 @@ export function ToastProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
+  /** The toast that's up is going: tell it, and remember the next one's. */
+  const hidden = useCallback((next?: () => void) => {
+    const last = onHide.current;
+    onHide.current = next;
+    last?.();
+  }, []);
+
   const dismiss = useCallback(() => {
     clearTimer();
+    hidden();
     Animated.timing(opacity, {
       toValue: 0,
       duration: 180,
       easing: Easing.in(Easing.quad),
       useNativeDriver: true,
-    }).start(() => setToast(null));
-  }, [clearTimer, opacity]);
+      // Cut short means another toast is already up.
+    }).start(({ finished }) => {
+      if (finished) setToast(null);
+    });
+  }, [clearTimer, hidden, opacity]);
 
   const showToast = useCallback(
     (options: ToastOptions) => {
       clearTimer();
+      hidden(options.onHide);
       setToast(options);
       opacity.setValue(0);
       Animated.timing(opacity, {
@@ -88,9 +105,9 @@ export function ToastProvider({ children }: { children: ReactNode }) {
         easing: Easing.out(Easing.quad),
         useNativeDriver: true,
       }).start();
-      timer.current = setTimeout(dismiss, TOAST_MS);
+      if (!options.sticky) timer.current = setTimeout(dismiss, TOAST_MS);
     },
-    [clearTimer, dismiss, opacity],
+    [clearTimer, dismiss, hidden, opacity],
   );
 
   useEffect(() => clearTimer, [clearTimer]);

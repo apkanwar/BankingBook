@@ -8,7 +8,7 @@
  */
 
 import { round2 } from "./calc";
-import type { CatchUpResult, YearReach } from "./planning";
+import { RATE_TOLERANCE, type CatchUpResult, type YearReach } from "./planning";
 
 const MONTH_NAMES = [
   "January", "February", "March", "April", "May", "June",
@@ -177,6 +177,14 @@ export function savingsPlanAdvice(
   // would leave someone over-saving indefinitely with nothing to say so.
   const delta = round2(suggested - currentPercent);
   if (Math.abs(delta) <= MIN_DELTA) return null;
+  // A higher rate only because it rounds up to a step: what's set is enough.
+  const setTo = (mk: string) =>
+    mk === monthKey ? currentPercent : (input.currentPercentFor?.(mk) ?? currentPercent);
+  if (
+    delta > 0 &&
+    catchUp.perMonth.every((m) => setTo(m.month) >= m.exactPercent - RATE_TOLERANCE)
+  )
+    return null;
 
   // "Behind pace" is the honest gap: what completed months should have saved
   // vs. what they did. The full-year shortfall mostly counts months that
@@ -258,10 +266,7 @@ export function savingsPlanAdvice(
       .map((m) => ({
         month: m.month,
         label: monthName(m.month),
-        currentPercent:
-          m.month === monthKey
-            ? currentPercent
-            : (input.currentPercentFor?.(m.month) ?? currentPercent),
+        currentPercent: setTo(m.month),
         suggestedPercent: m.suggestedPercent,
       })),
     key: `${monthKey}|${suggested}|${currentPercent}`,

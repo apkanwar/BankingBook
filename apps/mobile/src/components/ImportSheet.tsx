@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as DocumentPicker from 'expo-document-picker';
@@ -6,7 +6,13 @@ import * as ImagePicker from 'expo-image-picker';
 import * as Clipboard from 'expo-clipboard';
 import { cacheDirectory, readAsStringAsync, writeAsStringAsync } from 'expo-file-system/legacy';
 import { colors, formatCAD } from '@bankingbook/ui';
-import { parseScreenshotLines, dedupeScreenshotTxns } from '@bankingbook/core';
+import {
+  parseScreenshotLines,
+  dedupeScreenshotTxns,
+  duplicateNote,
+  findDuplicates,
+  type ExpenseLike,
+} from '@bankingbook/core';
 
 import { Button, Input, Sheet } from './ui';
 import { CategoryPicker } from './CategoryPicker';
@@ -37,9 +43,18 @@ interface ReviewRow {
   date: string;
   name: string;
   category: string;
-  amount: number; // positive (spending)
+  amount: number; // positive
+  credit: boolean; // money in
   included: boolean;
 }
+
+/** A review row as the duplicate check wants it. */
+const toExpense = (r: ReviewRow) => ({
+  date: r.date,
+  description: r.name,
+  amount: r.amount,
+  credit: r.credit,
+});
 
 export function ImportSheet({
   visible,
@@ -68,9 +83,35 @@ export function ImportSheet({
         name,
         category,
         amount: Math.abs(t.amount),
+        credit: t.amount >= 0,
         included: t.amount < 0,
       };
     });
+  }
+
+  /** What the book already has on these rows' dates. */
+  function inBook(list: ReviewRow[]): ExpenseLike[] {
+    const dates = list.map((r) => r.date).sort();
+    if (dates.length === 0) return [];
+    return [
+      ...store.expenseRowsInRange(dates[0]!, dates[dates.length - 1]!),
+      ...store.plans.flatMap((p) =>
+        p.payments.map((x) => ({ date: x.date, amount: x.amount, description: p.name })),
+      ),
+    ];
+  }
+  // Worked out from the rows as they are now, so edits count.
+  const duplicates = useMemo(
+    () => findDuplicates(rows.map(toExpense), inBook(rows)),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- inBook only reads the store
+    [rows, store],
+  );
+
+  /** Review these, with what's already in the book left unticked. */
+  function review(txns: Txn[]) {
+    const list = buildRows(txns);
+    const found = findDuplicates(list.map(toExpense), inBook(list));
+    setRows(list.map((r, i) => (found[i]?.sameName ? { ...r, included: false } : r)));
   }
 
   async function pick() {
@@ -94,7 +135,7 @@ export function ImportSheet({
       }
       setParsed(p);
       setMapping(p.kind === 'csv' ? p.mapping : null);
-      setRows(buildRows(txns));
+      review(txns);
       setStatus('review');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read that file.');
@@ -175,7 +216,7 @@ export function ImportSheet({
       }
       setParsed(null);
       setMapping(null);
-      setRows(buildRows(unique));
+      review(unique);
       setStatus('review');
     } catch (e) {
       setError(e instanceof Error ? e.message : 'Could not read that screenshot.');
@@ -187,7 +228,7 @@ export function ImportSheet({
   function applyMapping(next: CsvMapping) {
     if (!parsed || parsed.kind !== 'csv') return;
     setMapping(next);
-    setRows(buildRows(txnsFromCsv(parsed.table, next)));
+    review(txnsFromCsv(parsed.table, next));
   }
 
   function updateRow(id: string, patch: Partial<ReviewRow>) {
@@ -289,7 +330,7 @@ export function ImportSheet({
           </Text>
 
           <ScrollView className="max-h-80" keyboardShouldPersistTaps="handled">
-            {rows.map((r) => (
+            {rows.map((r, i) => (
               <View key={r.id} className="border-b border-gray-100 py-2">
                 <View className="flex-row items-center gap-2">
                   <Pressable onPress={() => updateRow(r.id, { included: !r.included })} hitSlop={6}>
@@ -312,6 +353,11 @@ export function ImportSheet({
                     <Text className="text-xs text-gray-400">
                       {r.date} · {r.category}
                     </Text>
+                    {duplicates[i] ? (
+                      <Text className="text-xs font-medium text-amber-700">
+                        {duplicateNote(duplicates[i])}
+                      </Text>
+                    ) : null}
                   </Pressable>
                   <Text className={`text-sm font-medium ${r.included ? 'text-gray-900' : 'text-gray-400'}`}>
                     {formatCAD(r.amount)}

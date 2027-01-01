@@ -7,6 +7,7 @@ import { BudgetProvider } from "@/lib/store";
 import { InvestmentsProvider } from "@/lib/investments";
 import { useSharing } from "@/lib/sharing";
 import { LoadGate } from "./LoadGate";
+import { SaveFailedNotice } from "./SaveFailedNotice";
 
 /** Where each tab lives on the web. */
 export const TAB_HREF: Record<BookTab, string> = {
@@ -33,6 +34,7 @@ export function BookScope({ children }: { children: ReactNode }) {
       <InvestmentsProvider key={key} ownerId={ownerId}>
         <TabGuard />
         <LoadGate>{children}</LoadGate>
+        <SaveFailedNotice />
       </InvestmentsProvider>
     </BudgetProvider>
   );

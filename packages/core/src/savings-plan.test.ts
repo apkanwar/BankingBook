@@ -5,16 +5,23 @@ import type { CatchUpResult } from "./planning";
 
 const fmt = (n: number) => `$${n.toFixed(2)}`;
 
-const plan = (over: Partial<CatchUpResult> = {}): CatchUpResult => ({
+type Row = CatchUpResult["perMonth"][number];
+type PlanOver = Partial<Omit<CatchUpResult, "perMonth">> & {
+  perMonth?: (Omit<Row, "exactPercent"> & Partial<Row>)[];
+};
+/** Rows need exactly what they suggest unless they say otherwise. */
+const plan = ({ perMonth, ...over }: PlanOver = {}): CatchUpResult => ({
   yearIncome: 48000,
   requiredYearSavings: 12000,
   requiredToDate: 9000,
   savedSoFar: 9000,
   unrecoverable: 0,
-  perMonth: [
-    { month: "2026-11", suggestedPercent: 30, atCeiling: false },
-    { month: "2026-12", suggestedPercent: 30, atCeiling: false },
-  ],
+  perMonth: (
+    perMonth ?? [
+      { month: "2026-11", suggestedPercent: 30, atCeiling: false },
+      { month: "2026-12", suggestedPercent: 30, atCeiling: false },
+    ]
+  ).map((m) => ({ exactPercent: m.suggestedPercent, ...m })),
   ...over,
 });
 
@@ -260,4 +267,22 @@ test("in January, a month that follows the goal isn't called ahead", () => {
     savingsPlanAdvice(input({ catchUp: january, monthKey: "2027-01", currentPercent }));
   assert.equal(at(25), null);
   assert.equal(at(40)?.tone, "ahead"); // set above the goal: still worth saying
+});
+
+test("a goal off the 5% step: on pace stays quiet, short of it asks for the next step", () => {
+  const needs = (exactPercent: number) =>
+    plan({
+      perMonth: ["2026-11", "2026-12"].map((month) => ({
+        month,
+        suggestedPercent: 35,
+        exactPercent,
+        atCeiling: false,
+      })),
+    });
+  const at32 = { currentPercent: 32, goalPercent: 32 };
+  assert.equal(savingsPlanAdvice(input({ catchUp: needs(32), ...at32 })), null);
+  assert.equal(savingsPlanAdvice(input({ catchUp: needs(33), ...at32 }))?.suggestedPercent, 35);
+  // This month is set high enough, but December isn't.
+  const december = { ...at32, currentPercentFor: () => 10 };
+  assert.equal(savingsPlanAdvice(input({ catchUp: needs(32), ...december }))?.suggestedPercent, 35);
 });

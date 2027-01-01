@@ -172,3 +172,42 @@ test("Enter on a focused Cancel cancels", async ({ open, page, user }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByRole("row", { name: /Keep me/ })).toHaveCount(0);
 });
+
+test("a change that couldn't be saved says so, once, until the page reloads", async ({ open, page, context, user, pageErrors }) => {
+  await seed.expenses(user, [{ date: "2026-11-05", description: "Groceries", amount: 50 }]);
+  await open("/expenses", { now: NOW });
+  const notice = page.getByRole("alert").filter({ hasText: "Your Last Change Wasn't Saved" });
+  await expect(notice).toHaveCount(0);
+
+  await context.setOffline(true);
+  for (const name of ["Lost one", "Lost two"]) {
+    await add(page, "Expense");
+    await fillField(dialog(page), "Description", name);
+    await fillField(dialog(page), "Amount", "5");
+    await dialog(page).getByRole("button", { name: "Add Expense" }).click();
+  }
+  await expect(notice).toHaveCount(1);
+  await page.clock.runFor(60_000);
+  await expect(notice).toBeVisible();
+
+  await context.setOffline(false);
+  await notice.getByRole("button", { name: "Reload" }).click();
+  await ready(page);
+  await expect(page.getByText("November 2026 · $50.00 across 1 expense")).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  pageErrors.length = 0; // the failed saves
+});
+
+test("a notification that couldn't be marked read isn't worth a warning", async ({ open, page, pageErrors }) => {
+  await open("/dashboard", { now: NOW });
+  await page.route("**/rest/v1/notifications*", (route) =>
+    route.request().method() === "GET" ? route.continue() : route.abort(),
+  );
+  const tried = page.waitForEvent("requestfailed");
+  await page.getByRole("button", { name: /^Notifications/ }).first().click();
+  await page.getByRole("button", { name: "Mark All as Read" }).click();
+  await tried;
+  await page.waitForTimeout(300);
+  await expect(page.getByText("Your Last Change Wasn't Saved")).toHaveCount(0);
+  pageErrors.length = 0; // the failed save
+});

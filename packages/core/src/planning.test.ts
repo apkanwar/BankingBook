@@ -83,11 +83,11 @@ test("catch-up matches the 50%-goal / 25%-January worked example", () => {
   assert.equal(lockedInSavingsPercent(r), 2);
   assert.equal(r.requiredToDate, 2500); // Jan only — behind pace by $1,250
   assert.equal(r.savedSoFar, 1250);
-  // shortfall 28,750 over 55,000 remaining income → 52.27%, floored to the
+  // shortfall 28,750 over 55,000 remaining income → 52.27%, up to the next
   // 5-point step the savings controls actually offer
-  assert.equal(r.perMonth[0]?.suggestedPercent, 50);
-  // Nothing hit a ceiling, so nothing is unrecoverable — the ~$1,250 of slack
-  // left by flooring is accepted, not reported as a lost cause.
+  assert.equal(r.perMonth[0]?.suggestedPercent, 55);
+  assert.equal(r.perMonth[0]?.exactPercent, 52.27);
+  // Nothing hit a ceiling, so nothing is unrecoverable.
   assert.equal(r.unrecoverable, 0);
   assert.equal(r.perMonth[0]?.atCeiling, false);
 });
@@ -108,8 +108,8 @@ test("suggested rates always land on the 5% step", () => {
   }
 });
 
-test("flooring never breaches a month's own ceiling", () => {
-  // ceiling (1 − 3900/4000) = 2.5% → floors to 0, never up to 5.
+test("rounding up never breaches a month's own ceiling", () => {
+  // ceiling (1 − 3900/4000) = 2.5% → down to 0, never up to 5.
   const r = savingsCatchUp(
     50,
     [{ month: "2026-01", income: 4000, actualSavings: 0 }],
@@ -321,9 +321,9 @@ test("catch-up counts the remaining months' recurring investments as saved", () 
   }));
   const december = (investments?: number) =>
     savingsCatchUp(30, completed, [{ month: "2026-12", projectedIncome: 4000, committed: 2000, investments }]);
-  assert.equal(december().perMonth[0]!.suggestedPercent, 30);
+  assert.equal(december().perMonth[0]!.suggestedPercent, 35);
   // 5.1% invested leaves 25.45% for the savings rate.
-  assert.equal(december(204).perMonth[0]!.suggestedPercent, 25);
+  assert.equal(december(204).perMonth[0]!.suggestedPercent, 30);
   // Investments alone cover it.
   assert.equal(december(1300).perMonth[0]!.suggestedPercent, 0);
 });
@@ -346,4 +346,71 @@ test("catch-up: investments an over-budget month can't afford don't count as sav
   ]);
   assert.equal(r.perMonth[0]!.suggestedPercent, 0);
   assert.equal(r.perMonth[1]!.suggestedPercent, 40); // all $400, not $100
+});
+
+test("catch-up: cent rounding doesn't push a rate up a whole step", () => {
+  // 30% of this income isn't a whole number of cents.
+  const months = ["2026-11", "2026-12"].map((month) => ({ month, projectedIncome: 3333.35, committed: 0 }));
+  const r = savingsCatchUp(30, [], months);
+  assert.deepEqual(r.perMonth.map((m) => m.suggestedPercent), [30, 30]);
+});
+
+test("catch-up: what a full month can't take goes to one with room", () => {
+  // November can save 27% at most, so 25%; December makes up the other 2%.
+  const r = savingsCatchUp(
+    30,
+    [{ month: "2026-10", income: 4000, actualSavings: 1080 }],
+    [
+      { month: "2026-11", projectedIncome: 4000, committed: 2920 },
+      { month: "2026-12", projectedIncome: 4000, committed: 0 },
+    ],
+  );
+  // 3,600 needed - 1,080 saved - 1,080 in November = 1,440 in December: 36%.
+  assert.deepEqual(r.perMonth.map((m) => m.exactPercent), [27, 36]);
+  assert.deepEqual(r.perMonth.map((m) => m.suggestedPercent), [25, 40]);
+});
+
+test("catch-up: following the suggestion reaches the goal, whatever the year looks like", () => {
+  let seed = 7;
+  const random = (max: number) => {
+    seed = (seed * 48271) % 2147483647;
+    return Math.round((seed / 2147483647) * max * 100) / 100;
+  };
+  let reachable = 0;
+  for (let i = 0; i < 3000; i++) {
+    const done = Math.floor(random(11));
+    const income = () => 1500 + random(6000);
+    const completed = Array.from({ length: done }, (_, m) => ({
+      month: `2026-${String(m + 1).padStart(2, "0")}`,
+      income: income(),
+      actualSavings: random(2500) - 400,
+    }));
+    const remaining = Array.from({ length: 12 - done }, (_, m) => ({
+      month: `2026-${String(done + m + 1).padStart(2, "0")}`,
+      projectedIncome: income(),
+      committed: random(5000),
+      investments: i % 3 === 0 ? random(600) : 0,
+    }));
+    const goal = Math.round(random(60));
+    const r = savingsCatchUp(goal, completed, remaining);
+    let saved = completed.reduce((s, m) => s + m.actualSavings, 0);
+    let room = 0;
+    remaining.forEach((m, n) => {
+      const { suggestedPercent } = r.perMonth[n]!;
+      assert.equal(suggestedPercent % 5, 0);
+      const invested = Math.min(m.investments, Math.max(0, m.projectedIncome - m.committed));
+      const asked = (m.projectedIncome * suggestedPercent) / 100;
+      if (suggestedPercent > 0)
+        assert.ok(asked + m.committed + m.investments <= m.projectedIncome + 0.01, "more than the month has");
+      saved += asked + invested;
+      const most = Math.min(90, ((m.projectedIncome - m.committed - m.investments) / m.projectedIncome) * 100);
+      if (suggestedPercent + 5 <= most) room++;
+    });
+    // Short of the goal only if no month could take another step.
+    if (room > 0) {
+      reachable++;
+      assert.ok(saved >= r.requiredYearSavings - 1.5, `${saved} of ${r.requiredYearSavings}`);
+    }
+  }
+  assert.ok(reachable > 1000);
 });

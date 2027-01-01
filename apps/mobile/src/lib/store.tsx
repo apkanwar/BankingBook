@@ -364,8 +364,9 @@ export interface Store {
   /** Real current calendar month's totals (not the selected month) — mirrored
    *  to Siri so "how much did I spend" answers without waking the app. */
   currentMonthPulse: { monthKey: string; spent: number; spendableLeft: number };
-  /** Re-fetch everything from Supabase (pull-to-refresh). */
-  refresh: () => Promise<void>;
+  /** Re-fetch everything from Supabase (pull-to-refresh). False if it couldn't
+   *  be read, which keeps what's on screen. */
+  refresh: () => Promise<boolean>;
   /** Category the user has most often used for this description, if any. */
   categoryFor: (description: string) => string | undefined;
   /** Non-plan expense rows dated within [start, end] inclusive (trip pull). */
@@ -584,13 +585,13 @@ export function BudgetProvider({
       // A failed pull-to-refresh keeps what's already on screen.
       console.error("[budget:load]", e instanceof Error ? e.message : e);
       if (mounted.current) setLoadFailed(true);
-      return;
+      return false;
     }
-    if (!mounted.current) return;
+    if (!mounted.current) return true;
       setLoadFailed(false);
       if (!raw) {
         setLoading(false);
-        return;
+        return true;
       }
       setAuthId(raw.userId);
       setUser({
@@ -743,6 +744,7 @@ export function BudgetProvider({
 
       setLoadedOwner(ownerId);
       setLoading(false);
+      return true;
   }, [supabase, ownerId]);
 
   useEffect(() => {

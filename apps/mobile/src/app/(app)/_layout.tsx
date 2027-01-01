@@ -7,6 +7,7 @@ import { LoadGate } from '@/components/LoadGate';
 import { ToastProvider } from '@/components/Toast';
 import { QuickActionShortcuts } from '@/lib/quick-action-shortcuts';
 import { NotificationSettingsProvider, ReminderScheduler } from '@/lib/reminders';
+import { SaveFailedToast } from '@/lib/save-failed-toast';
 import { SavingsAdviceToast } from '@/lib/savings-advice-toast';
 import { SiriExpenseDrain, SiriLookupMirror, SiriSummaryMirror } from '@/lib/siri-expenses';
 import { useLayout } from '@/lib/layout';
@@ -80,6 +81,7 @@ export default function AppLayout() {
               <ReminderScheduler />
             </OwnBookOnly>
             <SavingsAdviceToast />
+            <SaveFailedToast />
             <QuickActionShortcuts />
             <VerticalBarSync />
             <Stack screenOptions={{ headerShown: false }}>
