@@ -39,6 +39,16 @@
       "./plugins/withPodsDeploymentTarget",
       "./plugins/withSceneDelegate",
       "./plugins/withAndroidPortrait",
+      "./plugins/withAndroidR8",
+      [
+        "expo-build-properties",
+        {
+          "android": {
+            "enableMinifyInReleaseBuilds": true,
+            "extraProguardRules": "-keep class com.swmansion.worklets.** { *; }\n-assumenosideeffects class android.view.Window {\n  void setStatusBarColor(int);\n  void setNavigationBarColor(int);\n}"
+          }
+        }
+      ],
       [
         "expo-quick-actions",
         {
